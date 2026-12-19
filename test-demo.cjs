@@ -33,3 +33,30 @@ console.log(tests+' comprobaciones superadas');
 context.window={location:{}};
 for(const [n,p] of [['Básico',15],['Profesional',25],['Premium',50]])test('Contratar '+n,()=>{run("requestPlan('"+n+"',"+p+")");const url=new URL(context.window.location.href);assert.equal(url.protocol,'mailto:');assert.equal(url.pathname,run('contactEmail'));assert(url.searchParams.get('subject').includes(n));assert(url.searchParams.get('body').includes(n+' · '+p+' €/mes'));assert.equal(get('planText').value,url.searchParams.get('body'));assert.equal(get('openMail').href,url.href);assert.equal(get('contactPlan').hidden,false);assert.equal(run('leads.length'),0)});
 assert(!html.includes('contratación aún no disponible'));console.log(tests+' comprobaciones totales');
+
+function fresh(){run('resetConversation()')}
+for(const yes of ['Si','Sí','sí, por favor','vale','ok','Claro!','👍'])test('Aceptar cita con '+yes,()=>{
+ fresh();ask('No arranca');ask('Hace clic');assert.match(ask(yes),/marca y modelo/);
+ assert.equal(run('booking'),1);assert.match(ask('Seat León'),/horario/);assert(!get('agendaBox').hidden);
+});
+test('Motivo de arranque en el panel',()=>{ask('Martes 16:00');assert.match(run('appointments.at(-1).reason'),/clic/);assert.equal(run('appointments.at(-1).vehicle'),'Seat León')});
+test('Con coche conocido pasa a horarios',()=>{fresh();ask('Seat León');ask('No arranca');ask('Hace clic');assert.match(ask('Sí'),/horario/);assert.match(ask('No gracias'),/no se ha creado/);assert(get('agendaBox').hidden)});
+test('Rechazar oferta no abre agenda',()=>{fresh();ask('No arranca');ask('Hace clic');assert.match(ask('no'),/no se ha creado/);assert.equal(run('booking'),0)});
+test('Sí de diagnóstico y sí de cita',()=>{fresh();ask('Mi coche pierde potencia');assert.match(ask('si'),/protección/);assert.equal(run('booking'),0);assert.match(ask('si'),/marca y modelo/)});
+test('Riesgo cancela el flujo de cita',()=>{fresh();ask('Cambiar aceite');ask('Sí');assert.match(ask('no frena'),/No sigas/);assert.equal(run('booking'),0)});
+test('Reiniciar elimina la pregunta previa',()=>{fresh();ask('Cambiar aceite');fresh();ask('sí');assert.equal(run('booking'),0)});
+test('No arranca y hace clic juntos',()=>{fresh();assert.match(ask('No arranca y hace clic'),/batería bajo carga/);assert.match(ask('sí'),/marca y modelo/)});
+console.log(tests+' comprobaciones finales');
+(async()=>{
+ fresh();
+ for(const q of ['No arranca','Hace clic','Si','Seat León']){
+  get('question').value=q;
+  await get('chat').onsubmit({preventDefault(){}});
+ }
+ test('Chat real del formulario con el diálogo de la captura',()=>{
+  assert.match(get('messages').children.at(-3).textContent,/marca y modelo/);
+  assert.match(get('messages').children.at(-1).textContent,/horario/);
+  assert(!get('agendaBox').hidden);
+ });
+ console.log(tests+' comprobaciones superadas');
+})().catch(err=>{console.error(err);process.exitCode=1});
