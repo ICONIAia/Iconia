@@ -69,8 +69,12 @@ function answer(q){
  return result;
 }
 function workshopReply(q,t){
- if(booking===2){let chosen=availableSlots().find(slot=>normalize(slot)===t);if(chosen)return createAppointment(chosen);if(/horario|hueco|cita|reserv/.test(t))return offerAgenda();return 'Elige un hueco en la agenda de ejemplo o escribe cancelar.'}
- if(booking===1){car=q;return offerAgenda()}
+ if(booking===2){let chosen=availableSlots().find(slot=>normalize(slot)===t);if(chosen)return createAppointment(chosen);if(/\b(?:hablar|persona|humano|contacto)\b/.test(t))return cfg.contact+' (dato de ejemplo). Puedes continuar con la agenda o cancelar.';if(/\b(?:no puedo|no podre|ya no)\b/.test(t)){booking=0;el('agendaBox').hidden=true;return 'De acuerdo, no se ha creado ninguna cita nueva.';}if(/horario|hueco|cita|reserv/.test(t))return offerAgenda();return 'Elige un hueco en la agenda de ejemplo o escribe cancelar.'}
+ if(booking===1){
+ if(/\b(horario|precio|cuanto|contacto|hablar|persona|humano|servicios)\b/.test(t))return 'Antes de elegir horario: '+(/hablar|persona|humano|contacto/.test(t)?cfg.contact:/precio|cuanto/.test(t)?'El precio depende de la inspección.':/servicios/.test(t)?cfg.services:cfg.hours)+' (datos de ejemplo). ¿Qué marca y modelo tiene el coche?';
+ if(!/^[a-z0-9][a-z0-9 .-]{2,45}$/i.test(t)||/\b(?:manana|jueves|lunes|martes|miercoles|viernes|sabado|domingo|gracias|no puedo)\b/.test(t))return 'Para continuar, indica la marca y modelo del coche, o escribe «no sé».';
+ car=q;return offerAgenda()
+}
  if(/\b(cita|reservar|reserva|hueco|agendar)\b/.test(t)){return startVisit()}
  if(/horario|abre|cierra/.test(t))return cfg.hours+' (configuración de ejemplo).';
  if(/contact|telefono/.test(t))return cfg.contact+' (dato de ejemplo, no servicio real).';
