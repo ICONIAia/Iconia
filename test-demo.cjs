@@ -28,5 +28,8 @@ test('Cancelar devuelve el hueco',()=>{run("appointments[0].status='cancelada';r
 test('Almacenamiento de citas locales',()=>assert.equal(JSON.parse(storage.get('iconia_appointments')).length,1));
 test('Consulta desconocida no inventa diagnóstico',()=>{run('resetConversation()');assert.match(ask('no sé qué decirte'),/información suficiente/)});
 test('Agenda cancelada conserva historial y libera hueco',()=>{run('render()');assert.match(get('count').textContent,/0 citas simuladas pendientes/);assert.equal(get('adminBookings').children.length,1)});
-test('Sin datos privados ni cobro activo',()=>{assert(!/ES[0-9]{22}|635871269/.test(html));assert.match(html,/Cobros desactivados/)});
+test('Sin IBAN ni teléfono de cobro',()=>{assert(!/ES[0-9]{22}|\b[67]\d{8}\b/.test(html));assert.match(html,/Cobros desactivados/)});
 console.log(tests+' comprobaciones superadas');
+context.window={location:{}};
+for(const [n,p] of [['Básico',15],['Profesional',25],['Premium',50]])test('Contratar '+n,()=>{run("requestPlan('"+n+"',"+p+")");const url=new URL(context.window.location.href);assert.equal(url.protocol,'mailto:');assert.equal(url.pathname,run('contactEmail'));assert(url.searchParams.get('subject').includes(n));assert(url.searchParams.get('body').includes(n+' · '+p+' €/mes'));assert.equal(get('planText').value,url.searchParams.get('body'));assert.equal(get('openMail').href,url.href);assert.equal(get('contactPlan').hidden,false);assert.equal(run('leads.length'),0)});
+assert(!html.includes('contratación aún no disponible'));console.log(tests+' comprobaciones totales');
