@@ -72,6 +72,8 @@ test('Restaurante móvil distingue comensales, horarios y contacto',()=>{
  send('tres');assert.match(last().textContent,/hora de ejemplo/);
  send('Quiero hablar con alguien');assert.equal(last().className,'humanContact');
 });
+
+for(const [phrase,expected] of [['veo una fuga de gasolina',true],['no huele a gasolina',false],['no huele a gasolina pero sale vapor del motor',true],['no hay fuga de combustible pero no frena',true],['pierde gasoil',true],['cambio de aceite',false]])test('Regresión seguridad: '+phrase,()=>{assert.equal(Boolean(run('safety('+JSON.stringify(phrase)+')')),expected)});
 (async()=>{
  fresh();
  for(const q of ['No arranca','Hace clic','Si','Seat León']){
