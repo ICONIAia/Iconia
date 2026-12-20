@@ -1,5 +1,7 @@
 const fs=require('fs'),vm=require('vm'),assert=require('assert/strict');
 class Element{
+ get options(){return this.children}
+ setAttribute(name,value){this[name]=String(value)}
  constructor(){this.children=[];this.style={};this.hidden=false;this.value='';this.textContent='';this.disabled=false;this.elements={name:{},hours:{},services:{},contact:{}}}
  get childElementCount(){return this.children.length}
  append(...nodes){this.children.push(...nodes)}
@@ -9,6 +11,7 @@ class Element{
 }
 const elements={},storage=new Map(), get=id=>elements[id]??=new Element();
 const context=vm.createContext({document:{getElementById:get,createElement:()=>new Element(),querySelectorAll:()=>[]},localStorage:{getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v)},navigator:{},console,confirm:()=>true});
+context.window={location:{},addEventListener(){}};
 const html=fs.readFileSync('index.html','utf8');
 vm.runInContext(html.match(/<script>([\s\S]*?)<\/script>/)[1],context);
 let tests=0;function test(name,fn){fn();tests++;console.log('PASS '+name)}
@@ -30,7 +33,6 @@ test('Consulta desconocida no inventa diagnóstico',()=>{run('resetConversation(
 test('Agenda cancelada conserva historial y libera hueco',()=>{run('render()');assert.match(get('count').textContent,/0 citas simuladas pendientes/);assert.equal(get('adminBookings').children.length,1)});
 test('Sin IBAN ni teléfono de cobro',()=>{assert(!/ES[0-9]{22}|\b[67]\d{8}\b/.test(html));assert.match(html,/Cobros desactivados/)});
 console.log(tests+' comprobaciones superadas');
-context.window={location:{}};
 for(const [n,p] of [['Básico',15],['Profesional',25],['Premium',50]])test('Contratar '+n,()=>{run("requestPlan('"+n+"',"+p+")");const url=new URL(context.window.location.href);assert.equal(url.protocol,'mailto:');assert.equal(url.pathname,run('contactEmail'));assert(url.searchParams.get('subject').includes(n));assert(url.searchParams.get('body').includes(n+' · '+p+' €/mes'));assert.equal(get('planText').value,url.searchParams.get('body'));assert.equal(get('openMail').href,url.href);assert.equal(get('contactPlan').hidden,false);assert.equal(run('leads.length'),0)});
 assert(!html.includes('contratación aún no disponible'));console.log(tests+' comprobaciones totales');
 
@@ -52,7 +54,24 @@ test('Preferencia de día no reserva sin confirmación',()=>{fresh();ask('Seat L
 test('Cancelar antes de indicar vehículo',()=>{fresh();ask('Pedir cita');assert.equal(run('booking'),1);assert.match(ask('ya no puedo ir'),/no se ha creado/);assert.equal(run('booking'),0);assert(get('agendaBox').hidden)});
 test('Precio durante agenda conserva motivo y no reserva',()=>{fresh();ask('Seat León');ask('Cambiar aceite');ask('sí');const n=run('appointments.length');assert.match(ask('cuanto cuesta'),/precio depende/);assert.equal(run('booking'),2);assert.equal(run('appointments.length'),n);assert.equal(run('visitReason'),'revision');ask('ya no puedo ir');assert.equal(run('booking'),0)});
 test('Cambiar horario sin crear otra solicitud',()=>{fresh();ask('Seat León');ask('Cambiar aceite');ask('sí');const n=run('appointments.length');assert.match(ask('otra hora'),/horario/);assert.equal(run('booking'),2);assert.equal(run('appointments.length'),n);assert.equal(run('visitReason'),'revision');ask('ya no puedo ir')});
-test('Fallo al guardar cancelación se comunica en ambos paneles',()=>{run('render()');const record=get('adminBookings').children.find(d=>d.children.length===3);assert(record);const original=context.localStorage.setItem;context.localStorage.setItem=()=>{throw Error('quota')};const create=context.document.createElement;context.document.createElement=()=>{const e=create();e.setAttribute=()=>{};return e};try{record.children[2].onclick();assert.match(get('adminBookings').children.at(-1).textContent,/Cancelación temporal/);assert.match(get('clientBookings').children.at(-1).textContent,/Cancelación temporal/)}finally{context.localStorage.setItem=original;context.document.createElement=create}});
+test('Fallo al guardar cancelación se comunica en ambos paneles',()=>{run('render()');const cancel=get('adminBookings').children.flatMap(d=>d.children).find(b=>b.textContent==='Cancelar solicitud de ejemplo');assert(cancel);const original=context.localStorage.setItem;context.localStorage.setItem=()=>{throw Error('quota')};try{cancel.onclick();assert.match(get('adminBookings').children.at(-1).textContent,/Cancelación temporal/);assert.match(get('clientBookings').children.at(-1).textContent,/Cancelación temporal/)}finally{context.localStorage.setItem=original}});
+test('Restaurante móvil distingue comensales, horarios y contacto',()=>{
+ const mobile=fs.readFileSync('movil/index.html','utf8');
+ const nodes={},select={add(){},value:'2',selectedIndex:2};
+ const doc={querySelector:s=>s==='select'?select:(nodes[s]??=new Element()),createElement:()=>new Element()};
+ const app=vm.createContext({document:doc,Option:class {},navigator:{}});
+ vm.runInContext(mobile.match(/<script>([\s\S]*?)<\/script>/)[1],app);
+ const send=text=>{nodes.input.value=text;nodes.form.onsubmit({preventDefault(){}})};
+ const last=()=>nodes['#log'].children.at(-1);
+ for(const [text,n] of [['Quiero reservar para una persona',1],['Mesa para dos',2],['Reservar para 12 personas',12]]){
+  select.onchange();send(text);assert.match(last().textContent,/hora de ejemplo/);
+  nodes['#tips'].children[0].onclick();assert(last().textContent.includes('Mesa para '+n+' ·'));
+  assert.match(last().textContent,/No se ha reservado/);
+ }
+ select.onchange();send('Reservar');send('13');assert.match(last().textContent,/1 y 12/);
+ send('tres');assert.match(last().textContent,/hora de ejemplo/);
+ send('Quiero hablar con alguien');assert.equal(last().className,'humanContact');
+});
 (async()=>{
  fresh();
  for(const q of ['No arranca','Hace clic','Si','Seat León']){
