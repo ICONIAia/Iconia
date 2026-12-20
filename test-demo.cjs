@@ -133,6 +133,33 @@ test('La agenda nunca sustituye un hueco ocupado por otro al actualizar',()=>{
   run("appointments=previous;save('iconia_appointments',appointments);render();renderAgenda()");delete context.previous;
  }
 });
+test('Enlaces directos, historial, sección activa y fragmentos desconocidos',()=>{
+ const ids=['home','demo','client','admin'];
+ const sections=ids.map(id=>({id}));
+ const buttons=ids.map(id=>{
+  assert(html.includes('aria-controls="'+id+'"'));
+  const b=new Element();b.getAttribute=()=>id;b.removeAttribute=k=>delete b[k];return b;
+ });
+ const handlers={},location={hash:'#/client'},nodes={};
+ const doc={getElementById:id=>nodes[id]??=new Element(),createElement:()=>new Element(),
+  querySelectorAll:q=>q==='main>section'?sections:q==='nav button[aria-controls]'?buttons:[]};
+ const app=vm.createContext({document:doc,window:{location,addEventListener:(k,fn)=>handlers[k]=fn},
+  localStorage:{getItem:()=>null},navigator:{},console});
+ vm.runInContext(html.match(/<script>([\s\S]*?)<\/script>/)[1],app);
+ const check=id=>{
+  assert.deepEqual(sections.filter(s=>!s.hidden).map(s=>s.id),[id]);
+  assert.deepEqual(buttons.filter(b=>b['aria-current']==='page').map(b=>b.getAttribute()),[id]);
+ };
+ check('client');assert.match(doc.title,/Cliente/);
+ app.show('demo');check('demo');assert.equal(location.hash,'#/demo');
+ nodes.question.value='Borrador ficticio';
+ location.hash='#/admin';handlers.hashchange();check('admin');
+ location.hash='#/demo';handlers.hashchange();check('demo');
+ assert.equal(nodes.question.value,'Borrador ficticio');
+ for(const hash of ['#/constructor','#/desconocido','']){
+  location.hash=hash;handlers.hashchange();check('home');assert.equal(location.hash,hash);
+ }
+});
 test('Cliente anuncia un único resumen de citas simuladas',()=>{
  const panel=html.split('<section id="client"')[1].split('</section>')[0];
  assert.equal((panel.match(/id="clientBookingsSummary"/g)||[]).length,1);
