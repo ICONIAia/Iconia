@@ -35,7 +35,7 @@ main{box-shadow:0 18px 56px #092f361f}
 button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid #8e7ae2;outline-offset:2px}
 @media(min-width:700px) and (min-height:630px){body{padding:3vh 0}main{height:94vh;height:94dvh;border-radius:28px;overflow:hidden}}
 @media(max-height:500px){select{margin:2px 0}}
-</style></head>
+.humanContact{background:#fff;border:1px solid #85cdb8;border-radius:18px;padding:16px;margin:12px 0;color:#112d32;font-size:15px;line-height:1.45;overflow-wrap:anywhere}.humanContact a{display:block;color:#11594f;font-size:16px;font-weight:650;padding:11px 0;user-select:text}.humanContact button{display:block;margin-top:12px;background:#11594f;color:white;min-height:44px}</style></head>
 <body><main><header><svg class="waves" viewBox="0 0 640 440" preserveAspectRatio="none" aria-hidden="true" focusable="false"><defs><linearGradient id="tide"><stop stop-color="#65f3ca" stop-opacity="0"/><stop offset=".37" stop-color="#5aefc5"/><stop offset=".75" stop-color="#96bbff"/><stop offset="1" stop-color="#d0b1ff"/></linearGradient></defs><g stroke="url(#tide)" fill="none" stroke-width="1.25"><path d="M0 392 C220 420 280 -170 440 140 S620 140 700 -25"/><path d="M0 395 C220 411 280 -153 440 145 S620 133 700 -19"/><path d="M0 398 C220 402 280 -136 440 150 S620 126 700 -13"/><path d="M0 401 C220 393 280 -119 440 155 S620 119 700 -7"/><path d="M0 404 C220 384 280 -102 440 160 S620 112 700 -1"/><path d="M0 407 C220 375 280 -85 440 165 S620 105 700 5"/><path d="M0 410 C220 366 280 -68 440 170 S620 98 700 11"/><path d="M0 413 C220 357 280 -51 440 175 S620 91 700 17"/><path d="M0 416 C220 348 280 -34 440 180 S620 84 700 23"/><path d="M0 419 C220 339 280 -17 440 185 S620 77 700 29"/><path d="M0 422 C220 330 280 0 440 190 S620 70 700 35"/><path d="M0 425 C220 321 280 17 440 195 S620 63 700 41"/><path d="M0 428 C220 312 280 34 440 200 S620 56 700 47"/><path d="M0 431 C220 303 280 51 440 205 S620 49 700 53"/><path d="M0 434 C220 294 280 68 440 210 S620 42 700 59"/><path d="M0 437 C220 285 280 85 440 215 S620 35 700 65"/><path d="M0 440 C220 276 280 102 440 220 S620 28 700 71"/><path d="M0 443 C220 267 280 119 440 225 S620 21 700 77"/><path d="M0 446 C220 258 280 136 440 230 S620 14 700 83"/><path d="M0 449 C220 249 280 153 440 235 S620 7 700 89"/><path d="M0 452 C220 240 280 170 440 240 S620 0 700 95"/><path d="M0 455 C220 231 280 187 440 245 S620 -7 700 101"/><path d="M0 458 C220 222 280 204 440 250 S620 -14 700 107"/><path d="M0 461 C220 213 280 221 440 255 S620 -21 700 113"/><path d="M0 464 C220 204 280 238 440 260 S620 -28 700 119"/><path d="M0 467 C220 195 280 255 440 265 S620 -35 700 125"/><path d="M0 470 C220 186 280 272 440 270 S620 -42 700 131"/><path d="M0 473 C220 177 280 289 440 275 S620 -49 700 137"/><path d="M0 476 C220 168 280 306 440 280 S620 -56 700 143"/><path d="M0 479 C220 159 280 323 440 285 S620 -63 700 149"/><path d="M0 482 C220 150 280 340 440 290 S620 -70 700 155"/><path d="M0 485 C220 141 280 357 440 295 S620 -77 700 161"/><path d="M0 488 C220 132 280 374 440 300 S620 -84 700 167"/><path d="M0 491 C220 123 280 391 440 305 S620 -91 700 173"/><path d="M0 494 C220 114 280 408 440 310 S620 -98 700 179"/></g></svg><div class="row"><img alt="" src="./icon-192.png"><strong>IconIA</strong><button id="reset">Reiniciar</button><button id="install">Instalar</button></div>
 <select aria-label="Tipo de negocio" id="sector"></select></header>
 <section id="chat"><small>DEMO · Negocio ficticio · Precios de ejemplo</small><div role="log" aria-live="polite" id="log"></div><div id="tips"></div></section>
@@ -43,7 +43,28 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid 
 <small>Sin reservas reales. Evita escribir datos personales.</small></footer></main>
 <dialog><h2>Instalar IconIA</h2><b>iPhone</b><br>Abre esta página en Safari. Pulsa Compartir → Añadir a pantalla de inicio. Activa «Abrir como app web» si aparece y toca Añadir.<br><br><b>Android</b><br>Abre esta página en Chrome. Pulsa ⋮ → Añadir a pantalla de inicio → Instalar.<br><br>
 <span id="offline">La primera visita requiere conexión.</span><br><br><a href="../">Visitar la web de IconIA</a><br><br><button id="close">Cerrar</button></dialog>
-<script>
+<script>const contactEmail='mioaragheorghe9@gmail.com';
+function wantsContact(raw){
+ const t=raw.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,' ').trim();
+ if(/\bno quiero hablar con (?:un |el )?bot\b/.test(t))return true;
+ if(/\bno (?:quiero|necesito|deseo) (?:hablar|contactar|el correo|un asistente)/.test(t))return false;
+ return /\b(?:contacto|contactar(?:os|te|les)?|contactame|contactanos|atencion al cliente|soporte(?: tecnico)?|correo(?: electronico)?|e ?mail|g ?mail|agente|asesor(?:a)?|operador(?:a)?|humano|persona real|asistente humano|hablar con iconia)\b/.test(t)
+ || /\b(?:quiero|necesito) (?:un |una |al |el |a |a una )?(?:asistente|persona|responsable|encargad[oa])\b/.test(t)
+ || /^(?:(?:un|una) )?(?:asistente|persona|responsable|encargado|encargada)(?: por favor| porfa)?$/.test(t)
+ || /\b(?:habl\w*|comunicar\w*|atend\w*|atiend\w*|pasame|pasar\w*|ponme|ponedme|conectar\w*|deriva\w*|escribir\w*|llam\w*|chatear)\b.{0,45}\b(?:alguien|persona|asistente|responsable|encargad[oa]|equipo|dueno|vosotros|iconia|una persona real)\b/.test(t)
+ || /\b(?:quiero hablar|hay alguien|hablar con alguien|que me contesten|no quiero (?:un |hablar con (?:un |el )?)?bot|parlar amb algu|parlar amb un assistent|correu|contacte)\b/.test(t);
+}
+function showContact(container){
+ const card=document.createElement('div');card.className='humanContact';
+ const prompt=document.createElement('strong');prompt.textContent='Habla con el equipo de IconIA';
+ const mail=document.createElement('a');mail.href='mailto:'+contactEmail+'?subject=Consulta%20sobre%20IconIA';mail.textContent=contactEmail;
+ const info=document.createElement('div');info.textContent='Toca el correo y envía tu consulta. Te responderemos por email. El chat no se envía automáticamente.';
+ const copy=document.createElement('button');copy.type='button';copy.textContent='Copiar dirección';
+ const status=document.createElement('div');status.setAttribute('role','status');
+ copy.onclick=async()=>{try{await navigator.clipboard.writeText(contactEmail);status.textContent='Dirección copiada.'}catch{status.textContent='Mantén pulsado el correo o selecciona la dirección para copiarla.'}};
+ card.append(prompt,mail,info,copy,status);container.append(card);container.scrollTop=container.scrollHeight;
+}
+
 const profiles=[
  ['Taller mecánico','Cambio de aceite · 65 €','Revisión · 35 €','Lunes a viernes, 9–18 h','10:00','16:00'],
  ['Peluquería','Corte · 18 €','Color · 40 €','Martes a sábado, 10–19 h','11:30','17:00'],
@@ -57,7 +78,7 @@ const el=s=>document.querySelector(s), sector=el('select'),log=el('#log'),tips=e
 profiles.forEach(([name],i)=>sector.add(new Option(name,i)));
 let profile,party,step,service;
 function say(t,mine=false){const p=document.createElement('p');p.textContent=t;if(mine)p.className='me';log.append(p)}
-function answer(t,options=['Precios','Horario','Reservar']){
+function answer(t,options=['Precios','Horario','Reservar','Hablar con una persona']){
  say(t);tips.replaceChildren();
  for(const label of options){const b=document.createElement('button');b.textContent=label;b.onclick=()=>ask(label);tips.append(b)}
  chat.scrollTop=chat.scrollHeight
@@ -68,6 +89,7 @@ function ask(t){
  say(t,true);const q=t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
  const [name,a,b,h,...times]=profile,restaurant=sector.value==='2';
  const count=q.match(/(?:para |somos |^)(\d{1,2})(?:\s*(?:personas?|comensales?)|$|\s+a las)/);
+ if(wantsContact(t)){if(restaurant&&/alerg|gluten|intoler/.test(q))say('Confirma los alérgenos directamente con el restaurante.');showContact(log);chat.scrollTop=chat.scrollHeight;return}
  if(/cancel|reinicia/.test(q)){step=party=service='';return answer('He descartado la simulación.')}
  if(/horario|abr[ií]|abiert|cerr|que hora/.test(q))return answer(h+'. Horario ficticio.', ['Reservar','Precios']);
  if(restaurant&&/alerg|gluten|intoler/.test(q))return answer('Consulta los ingredientes y la contaminación cruzada directamente con el restaurante. Esta demo no puede verificarlos.');
