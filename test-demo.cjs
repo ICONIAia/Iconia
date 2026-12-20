@@ -55,6 +55,28 @@ test('Cancelar antes de indicar vehículo',()=>{fresh();ask('Pedir cita');assert
 test('Precio durante agenda conserva motivo y no reserva',()=>{fresh();ask('Seat León');ask('Cambiar aceite');ask('sí');const n=run('appointments.length');assert.match(ask('cuanto cuesta'),/precio depende/);assert.equal(run('booking'),2);assert.equal(run('appointments.length'),n);assert.equal(run('visitReason'),'revision');ask('ya no puedo ir');assert.equal(run('booking'),0)});
 test('Cambiar horario sin crear otra solicitud',()=>{fresh();ask('Seat León');ask('Cambiar aceite');ask('sí');const n=run('appointments.length');assert.match(ask('otra hora'),/horario/);assert.equal(run('booking'),2);assert.equal(run('appointments.length'),n);assert.equal(run('visitReason'),'revision');ask('ya no puedo ir')});
 test('Fallo al guardar cancelación se comunica en ambos paneles',()=>{run('render()');const cancel=get('adminBookings').children.flatMap(d=>d.children).find(b=>b.textContent==='Cancelar solicitud de ejemplo');assert(cancel);const original=context.localStorage.setItem;context.localStorage.setItem=()=>{throw Error('quota')};try{cancel.onclick();assert.match(get('adminBookings').children.at(-1).textContent,/Cancelación temporal/);assert.match(get('clientBookings').children.at(-1).textContent,/Cancelación temporal/)}finally{context.localStorage.setItem=original}});
+test('Ambos paneles reflejan agenda vacía, completa y cancelación',()=>{
+ const previous=run('appointments');
+ const check=pattern=>{
+  for(const id of ['clientBookings','adminBookings'])assert.match(get(id+'Summary').textContent,pattern);
+ };
+ try{
+  run('appointments=[];render()');
+  check(/Agenda simulada .*Pendientes: 0 .*Canceladas: 0 .*Horarios libres: 6 de 6/);
+  run("appointments=slots.map(slot=>({slot,status:'pendiente',vehicle:'Demo',reason:'Ejemplo'}));render()");
+  check(/Pendientes: 6 .*Sin horarios libres/);
+  for(const id of ['clientBookings','adminBookings']){
+   assert(!get(id).children.some(row=>row.children.some(c=>c.textContent==='Cambiar horario simulado')));
+  }
+  get('clientBookings').children[0].children.find(c=>c.textContent==='Cancelar solicitud de ejemplo').onclick();
+  check(/Pendientes: 5 .*Canceladas: 1 .*Horarios libres: 1 de 6/);
+  assert(get('adminBookings').children[1].children.some(c=>c.textContent==='Cambiar horario simulado'));
+ }finally{
+  context.previousAppointments=previous;
+  run("appointments=previousAppointments;save('iconia_appointments',appointments);render();renderAgenda()");
+  delete context.previousAppointments;
+ }
+});
 test('Restaurante móvil distingue comensales, horarios y contacto',()=>{
  const mobile=fs.readFileSync('movil/index.html','utf8');
  const nodes={},select={add(){},value:'2',selectedIndex:2};
