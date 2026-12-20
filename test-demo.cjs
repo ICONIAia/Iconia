@@ -55,6 +55,12 @@ test('Cancelar antes de indicar vehículo',()=>{fresh();ask('Pedir cita');assert
 test('Precio durante agenda conserva motivo y no reserva',()=>{fresh();ask('Seat León');ask('Cambiar aceite');ask('sí');const n=run('appointments.length');assert.match(ask('cuanto cuesta'),/precio depende/);assert.equal(run('booking'),2);assert.equal(run('appointments.length'),n);assert.equal(run('visitReason'),'revision');ask('ya no puedo ir');assert.equal(run('booking'),0)});
 test('Cambiar horario sin crear otra solicitud',()=>{fresh();ask('Seat León');ask('Cambiar aceite');ask('sí');const n=run('appointments.length');assert.match(ask('otra hora'),/horario/);assert.equal(run('booking'),2);assert.equal(run('appointments.length'),n);assert.equal(run('visitReason'),'revision');ask('ya no puedo ir')});
 test('Fallo al guardar cancelación se comunica en ambos paneles',()=>{run('render()');const cancel=get('adminBookings').children.flatMap(d=>d.children).find(b=>b.textContent==='Cancelar solicitud de ejemplo');assert(cancel);const original=context.localStorage.setItem;context.localStorage.setItem=()=>{throw Error('quota')};try{cancel.onclick();assert.match(get('adminBookings').children.at(-1).textContent,/Cancelación temporal/);assert.match(get('clientBookings').children.at(-1).textContent,/Cancelación temporal/)}finally{context.localStorage.setItem=original}});
+test('Cliente anuncia un único resumen de citas simuladas',()=>{
+ const panel=html.split('<section id="client"')[1].split('</section>')[0];
+ assert.equal((panel.match(/id="clientBookingsSummary"/g)||[]).length,1);
+ assert.match(panel,/<p [^>]*id="clientBookingsSummary"[^>]*role="status"[^>]*aria-atomic="true"/);
+ assert(!html.includes('clientSummary'));
+});
 test('Ambos paneles reflejan agenda vacía, completa y cancelación',()=>{
  const previous=run('appointments');
  const check=pattern=>{
