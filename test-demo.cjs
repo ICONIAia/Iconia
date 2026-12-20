@@ -47,6 +47,7 @@ test('Riesgo cancela el flujo de cita',()=>{fresh();ask('Cambiar aceite');ask('S
 test('Reiniciar elimina la pregunta previa',()=>{fresh();ask('Cambiar aceite');fresh();ask('sí');assert.equal(run('booking'),0)});
 test('No arranca y hace clic juntos',()=>{fresh();assert.match(ask('No arranca y hace clic'),/batería bajo carga/);assert.match(ask('sí'),/marca y modelo/)});
 console.log(tests+' comprobaciones finales');
+test('León coloquial con precio y motivo hasta panel',()=>{fresh();const a=ask('mi leon 1.6 tdi no tira en cuestas, cuanto vale mirarlo');assert.match(a,/precio de diagnosis/);assert.match(a,/Recupera potencia/);assert.equal(run('car'),'Seat León');ask('no');ask('vale');assert(!get('agendaBox').hidden);ask('Jueves 15:30');assert.equal(run('appointments.at(-1).reason'),'potencia');assert.match(run('appointments.at(-1).vehicle'),/1.6 tdi/)});
 (async()=>{
  fresh();
  for(const q of ['No arranca','Hace clic','Si','Seat León']){
