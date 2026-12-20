@@ -1,0 +1,27 @@
+// !$*UTF8*$!
+{
+archiveVersion = 1; classes = {}; objectVersion = 56;
+objects = {
+000000000000000000000001 = { isa = PBXProject; attributes = { LastUpgradeCheck = 2600; }; buildConfigurationList = 000000000000000000000002; compatibilityVersion = "Xcode 14.0"; developmentRegion = es; knownRegions = (es, Base, ); mainGroup = 000000000000000000000003; productRefGroup = 000000000000000000000004; targets = (000000000000000000000005, ); };
+000000000000000000000003 = { isa = PBXGroup; children = (000000000000000000000006, 000000000000000000000007, 000000000000000000000008, 000000000000000000000004, ); sourceTree = "<group>"; };
+000000000000000000000004 = { isa = PBXGroup; children = (000000000000000000000009, ); name = Products; sourceTree = "<group>"; };
+000000000000000000000005 = { isa = PBXNativeTarget; buildConfigurationList = 00000000000000000000000a; buildPhases = (00000000000000000000000b, 00000000000000000000000c, 00000000000000000000000d, ); buildRules = (); dependencies = (); name = IconIA; productName = IconIA; productReference = 000000000000000000000009; productType = "com.apple.product-type.application"; };
+000000000000000000000006 = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IconIA.swift; sourceTree = "<group>"; };
+00000000000000000000000e = { isa = PBXBuildFile; fileRef = 000000000000000000000006; };
+000000000000000000000007 = { isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+00000000000000000000000f = { isa = PBXBuildFile; fileRef = 000000000000000000000007; };
+000000000000000000000008 = { isa = PBXFileReference; lastKnownFileType = text.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
+000000000000000000000010 = { isa = PBXBuildFile; fileRef = 000000000000000000000008; };
+000000000000000000000009 = { isa = PBXFileReference; explicitFileType = wrapper.application; path = IconIA.app; sourceTree = BUILT_PRODUCTS_DIR; };
+00000000000000000000000b = { isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (00000000000000000000000e, ); runOnlyForDeploymentPostprocessing = 0; };
+00000000000000000000000c = { isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+00000000000000000000000d = { isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (00000000000000000000000f, 000000000000000000000010, ); runOnlyForDeploymentPostprocessing = 0; };
+000000000000000000000002 = { isa = XCConfigurationList; buildConfigurations = (000000000000000000000011, 000000000000000000000012, ); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
+000000000000000000000011 = { isa = XCBuildConfiguration; name = Debug; buildSettings = { SDKROOT = iphoneos; IPHONEOS_DEPLOYMENT_TARGET = 16.0; CLANG_ENABLE_MODULES = YES; SWIFT_OPTIMIZATION_LEVEL = "-Onone"; }; };
+000000000000000000000012 = { isa = XCBuildConfiguration; name = Release; buildSettings = { SDKROOT = iphoneos; IPHONEOS_DEPLOYMENT_TARGET = 16.0; CLANG_ENABLE_MODULES = YES; SWIFT_OPTIMIZATION_LEVEL = "-O"; }; };
+00000000000000000000000a = { isa = XCConfigurationList; buildConfigurations = (000000000000000000000013, 000000000000000000000014, ); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
+000000000000000000000013 = { isa = XCBuildConfiguration; name = Debug; buildSettings = { PRODUCT_NAME = IconIA; PRODUCT_BUNDLE_IDENTIFIER = com.iconiaia.asistente; GENERATE_INFOPLIST_FILE = YES; INFOPLIST_KEY_UILaunchScreen_Generation = YES; INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES; ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon; MARKETING_VERSION = 1.0; CURRENT_PROJECT_VERSION = 1; TARGETED_DEVICE_FAMILY = 1; CODE_SIGN_STYLE = Automatic; SWIFT_VERSION = 5.0; }; };
+000000000000000000000014 = { isa = XCBuildConfiguration; name = Release; buildSettings = { PRODUCT_NAME = IconIA; PRODUCT_BUNDLE_IDENTIFIER = com.iconiaia.asistente; GENERATE_INFOPLIST_FILE = YES; INFOPLIST_KEY_UILaunchScreen_Generation = YES; INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES; ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon; MARKETING_VERSION = 1.0; CURRENT_PROJECT_VERSION = 1; TARGETED_DEVICE_FAMILY = 1; CODE_SIGN_STYLE = Automatic; SWIFT_VERSION = 5.0; }; };
+};
+rootObject = 000000000000000000000001;
+}
