@@ -52,7 +52,7 @@ function startVisit(){
  return '¿Qué marca y modelo tiene el coche? Usa un ejemplo, como Seat León. Luego te muestro los horarios simulados.';
 }
 function answer(q){
- const t=normalize(q).trim(), reply=shortReply(t), warning=safety(t);
+ const t=normalize(q).trim().replace(/\bno (?:tira|tiene fuerza|anda)\b/g,'pierde potencia'), reply=shortReply(t), warning=safety(t);
  if(warning||/\b(cancelar|cancela|reiniciar)\b/.test(t)||((awaitingVisit||booking)&&reply==='no')||/\bno (?:quiero|necesito|deseo) (?:una )?(?:cita|reservar|agendar)\b/.test(t)){
    awaitingVisit=false;booking=0;pending='';el('agendaBox').hidden=true;
    return warning||'De acuerdo, no se ha creado ninguna cita nueva. ¿Qué necesitas?';
@@ -84,6 +84,7 @@ function workshopReply(q,t){
  const eng=t.match(/\b(?:\d[.,]\d(?:\s+(?:tdi|hdi|dci|tsi|tce|diesel|gasolina))?|tdi|hdi|dci|diesel|gasoil|gasoleo|gasolina|tsi|tce)\b/);
  const symptom=/potencia|tiron|turbo|arranc|freno|pastilla|humo|aceite|revision|distribucion|correa|neumatic|rueda|itv|ruido|vibra|calienta|refrigerante|embrague|bateria/.test(t);
  if(model){car=model[0].replace(/\s+(?:pierde|no|hace|tiene|con|del|de|me|se|marca|motor|y|en|potencia|humo|freno|ruido|aceite|arranca)\b.*$/,'').replace(/^./,x=>x.toUpperCase());if(eng){motor=eng[0];pending=''}else if(!symptom){pending='motor';return 'Entendido, '+car+'. ¿Qué motor lleva?'}}
+ if(!model&&/\bleon\b/.test(t)&&eng)car='Seat León';
  if(eng){motor=eng[0];pending='';if(!symptom)return 'Anotado: '+(car||'tu coche')+' · '+motor+'. ¿Qué síntomas notas?'}
  if(pending==='motor'&&!symptom&&!model&&/\b(no se|no lo se|desconozco)\b/.test(t)){pending='';return 'No pasa nada. Describe el problema y cuándo aparece.'}
  if(model&&!symptom)return 'Anotado: '+car+'. ¿Qué síntomas notas?';
@@ -91,7 +92,7 @@ function workshopReply(q,t){
  if(issue==='arranque'&&/clic|gira|bateria|luces|silencio/.test(t)){issue='';return /clic|no gira|silencio/.test(t)?'Empezaríamos por medir la batería bajo carga y revisar bornes, masa y circuito de arranque. ¿Quieres una cita de ejemplo?':'Si el motor gira pero no arranca, comprobaríamos códigos, alimentación de combustible y sincronización. ¿Quieres una cita de ejemplo?'}
  if(issue==='humo'&&/blanco|azul|negro/.test(t)){issue='';if(/blanco/.test(t))return 'El humo blanco en frío podría ser condensación; si persiste en caliente, habría que comprobar refrigerante y combustión. ¿Pierde refrigerante?';if(/azul/.test(t))return 'El humo azulado puede indicar consumo de aceite. Comprobaríamos nivel, fugas y ventilación del cárter antes de confirmar la causa.';return 'El humo negro puede relacionarse con exceso de combustible o poco aire. Revisaríamos admisión, sensores e inyección.'}
  if(issue==='relleno'&&/amarill|varilla|nivel|aviso/.test(t)){issue='';return 'Comprobaríamos nivel y especificación de aceite antes de rellenar, sin superar el máximo. Si baja repetidamente, revisaríamos fugas o consumo.'}
- if(/potencia|tiron|turbo/.test(t)){issue='potencia';return 'Para '+(car||'tu coche')+(motor?' '+motor:'')+', algunas posibilidades son una fuga de admisión, problemas en el control del turbo, caudalímetro o alimentación. ¿Recupera potencia al apagar y arrancar?'}
+ if(/potencia|tiron|turbo/.test(t)){issue='potencia';return (/precio|cuanto|coste|presupuesto/.test(t)?'El precio de diagnosis depende del taller; no hay tarifa real en esta demo. ':'')+'Para '+(car||'tu coche')+(motor?' '+motor:'')+', algunas posibilidades son una fuga de admisión, problemas en el control del turbo, caudalímetro o alimentación. ¿Recupera potencia al apagar y arrancar?'}
  if(/no arranc|arranque|no enciend/.test(t)&&/clic/.test(t)){issue='arranque';visitReason='Arranque · hace clic';return workshopReply(q,'clic')}
  if(/no arranc|arranque|no enciend/.test(t)){issue='arranque';return 'Podría ser batería, conexiones, motor de arranque o combustible. ¿Gira el motor o solo hace clic?'}
  if(/freno|pastilla/.test(t)){issue='freno';return 'Revisaríamos discos, pastillas y pinzas. ¿Hay ruido, vibración o pedal blando?'}
