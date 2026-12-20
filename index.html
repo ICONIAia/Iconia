@@ -59,6 +59,7 @@ function answer(q){
  }
  if(awaitingVisit&&reply==='yes')return startVisit();
  if(booking===1&&reply==='yes')return startVisit();
+ if((booking||awaitingVisit)&&/\b(?:ya no puedo|no podre ir|no puedo ir)\b/.test(t)){booking=0;awaitingVisit=false;pending='';el('agendaBox').hidden=true;return 'De acuerdo, no se ha creado ninguna cita nueva. Puedes solicitar otra cuando quieras.';}
  if(booking===1&&/^(?:no (?:lo )?se|no me acuerdo)$/.test(t))return offerAgenda();
  const before=issue;
  const result=workshopReply(q,t);
@@ -69,6 +70,7 @@ function answer(q){
  return result;
 }
 function workshopReply(q,t){
+ if(booking===2&&/\b(?:precio|cuanto|coste|presupuesto)\b/.test(t))return 'El precio depende de la inspección; no hay tarifa real en esta demo. Puedes continuar eligiendo un horario de ejemplo.';
  if(booking===2){let chosen=availableSlots().find(slot=>normalize(slot)===t);if(chosen)return createAppointment(chosen);const day=t.match(/\b(lunes|martes|miercoles|jueves|viernes|sabado|domingo)\b/)?.[0];if(day){const matches=availableSlots().filter(slot=>normalize(slot).startsWith(day));return matches.length?'Para ese día hay estos horarios de ejemplo: '+matches.join(', ')+'. Escribe el horario completo para guardar la solicitud simulada.':'No hay huecos de ejemplo ese día. Elige otro día de la agenda.';}if(/\bmanana\b/.test(t))return 'La agenda de ejemplo no tiene fechas reales. Indica un día de la semana y te mostraré los huecos ficticios.';if(/\b(?:hablar|persona|humano|contacto)\b/.test(t))return cfg.contact+' (dato de ejemplo). Puedes continuar con la agenda o cancelar.';if(/\b(?:no puedo|no podre|ya no)\b/.test(t)){booking=0;el('agendaBox').hidden=true;return 'De acuerdo, no se ha creado ninguna cita nueva.';}if(/horario|hueco|cita|reserv/.test(t))return offerAgenda();return 'Elige un hueco en la agenda de ejemplo o escribe cancelar.'}
  if(booking===1){
  if(/\b(horario|precio|cuanto|contacto|hablar|persona|humano|servicios)\b/.test(t))return 'Antes de elegir horario: '+(/hablar|persona|humano|contacto/.test(t)?cfg.contact:/precio|cuanto/.test(t)?'El precio depende de la inspección.':/servicios/.test(t)?cfg.services:cfg.hours)+' (datos de ejemplo). ¿Qué marca y modelo tiene el coche?';
