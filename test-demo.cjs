@@ -79,6 +79,34 @@ for(const panel of ['clientBookings','adminBookings'])test('Cambio explícito y 
   run("appointments=previous;save('iconia_appointments',appointments);render();renderAgenda()");delete context.previous;
  }
 });
+test('Filtros independientes de agenda conservan historial y totales',()=>{
+ const previous=run('appointments');
+ const client=get('clientBookingsFilter'),admin=get('adminBookingsFilter');
+ const visible=id=>get(id).children.filter(row=>!row.hidden);
+ try{
+  for(const id of ['clientBookings','adminBookings']){
+   assert(html.includes('id="'+id+'Filter" aria-controls="'+id+'"'));
+  }
+  run("appointments=['pendiente','cancelada'].map((status,i)=>({slot:slots[i],status,vehicle:'Demo',reason:'Ejemplo'}));render()");
+  client.value='pendiente';client.onchange();
+  assert.equal(visible('clientBookings').length,1);
+  assert.equal(visible('adminBookings').length,2);
+  admin.value='cancelada';admin.onchange();
+  assert.match(visible('adminBookings')[0].children[1].textContent,/Cancelada/);
+  assert.match(get('clientBookingsSummary').textContent,/Pendientes: 1 .*Canceladas: 1/);
+  visible('clientBookings')[0].children.find(b=>b.textContent==='Cancelar solicitud de ejemplo').onclick();
+  assert.equal(visible('clientBookings').length,0);
+  assert.match(get('clientBookingsResults').textContent,/No hay citas pendientes/);
+  assert.equal(visible('adminBookings').length,2);
+  client.value='';client.onchange();
+  assert.equal(visible('clientBookings').length,2);
+  assert.equal(get('clientBookingsResults').textContent,'');
+  assert(run('appointments.length===2 && availableSlots().length===slots.length'));
+ }finally{
+  client.value=admin.value='';context.previous=previous;
+  run("appointments=previous;save('iconia_appointments',appointments);render();renderAgenda()");delete context.previous;
+ }
+});
 test('Cliente anuncia un único resumen de citas simuladas',()=>{
  const panel=html.split('<section id="client"')[1].split('</section>')[0];
  assert.equal((panel.match(/id="clientBookingsSummary"/g)||[]).length,1);
