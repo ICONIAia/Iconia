@@ -85,16 +85,25 @@ function answer(t,options=['Precios','Horario','Reservar','Hablar con una person
 }
 function reset(){profile=profiles[sector.selectedIndex];party=step=service='';input.value='';log.replaceChildren();answer('¡Hola! Soy el asistente de IconIA para este negocio de ejemplo. ¿Quieres consultar precios, ver el horario o simular una reserva?')}
 function slots(){step='time';answer('Elige una hora de ejemplo para un día de apertura.',profile.slice(4))}
+function partySize(q){
+ const words=['','uno','dos','tres','cuatro','cinco','seis','siete','ocho','nueve','diez','once','doce'];
+ const text=q.trim().replace(/\s+/g,' ').replace(/[.!?]+$/,'').replace(/,? por favor$/,'');
+ const match=text.match(/(?:^|\bpara |\bsomos )(\d{1,2}|[a-z]+)(?: (?:personas?|comensales?))?(?=$| a las \d)/);
+ if(!match)return null;
+ const token=match[1];
+ const size=/^\d+$/.test(token)?Number(token):['un','una'].includes(token)?1:words.indexOf(token);
+ return size>=1&&size<=12?size:null
+}
 function ask(t){
  say(t,true);const q=t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
  const [name,a,b,h,...times]=profile,restaurant=sector.value==='2';
- const count=q.match(/(?:para |somos |^)(\d{1,2})(?:\s*(?:personas?|comensales?)|$|\s+a las)/);
+ const count=restaurant ? partySize(q) : null;
  if(wantsContact(t)){if(restaurant&&/alerg|gluten|intoler/.test(q))say('Confirma los alérgenos directamente con el restaurante.');showContact(log);chat.scrollTop=chat.scrollHeight;return}
  if(/cancel|reinicia/.test(q)){step=party=service='';return answer('He descartado la simulación.')}
  if(/horario|abr[ií]|abiert|cerr|que hora/.test(q))return answer(h+'. Horario ficticio.', ['Reservar','Precios']);
  if(restaurant&&/alerg|gluten|intoler/.test(q))return answer('Consulta los ingredientes y la contaminación cruzada directamente con el restaurante. Esta demo no puede verificarlos.');
  if(step==='time'&&times.includes(t)){step='';return answer('Simulación terminada · '+name+' · '+(restaurant?'Mesa para '+party:service)+' · '+t+'. No se ha reservado ni enviado nada.', ['Otra reserva','Horario'])}
- if(restaurant&&(step==='party'||/mesa|reserv|cita/.test(q))&&count&&+count[1]>0&&+count[1]<=12){party=count[1];return slots()}
+ if(restaurant&&(step==='party'||/mesa|reserv|cita/.test(q))&&count!==null){party=count;return slots()}
  if(!restaurant&&[a,b].includes(t)){service=t;return slots()}
  if(/precio|cuanto|cuesta|vale|servicio|menu|carta|tarifa/.test(q))return answer(a+' / '+b+'. Precios ficticios.',restaurant?['Reservar','Horario']:[a,b]);
  if(/reserv|cita|mesa|turno|hueco/.test(q)){
