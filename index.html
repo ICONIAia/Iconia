@@ -98,7 +98,7 @@ for(const [name,price] of [['Básico',15],['Profesional',25],['Premium',50]]){
  d.querySelector('button').onclick=()=>requestPlan(name,price);
  el('plans').append(d)
 }
-for(const k of ['name','hours','services','contact'])el('config').elements[k].value=String(cfg[k]||'');el('config').onsubmit=e=>{e.preventDefault();const candidate=Object.fromEntries([...new FormData(e.target)].map(([k,v])=>[k,String(v).trim()]));if(Object.values(candidate).some(v=>!v)){el('configStatus').textContent='Completa todos los campos sin dejar espacios vacíos.';return}const ok=save('iconia_config',candidate);cfg=candidate;el('botname').textContent=cfg.name;el('configStatus').textContent=ok?'Configuración guardada en este navegador.':'Configuración temporal; almacenamiento no disponible.'};let issue='',booking=0,car='',motor='',pending='';
+for(const k of ['name','hours','services','contact'])el('config').elements[k].value=String(cfg[k]||'');el('config').onsubmit=e=>{e.preventDefault();const candidate=Object.fromEntries([...new FormData(e.target)].map(([k,v])=>[k,String(v).trim()]));if(Object.values(candidate).some(v=>!v)){el('configStatus').textContent='Completa todos los campos sin dejar espacios vacíos.';return}if(!validConfig(candidate)){el('configStatus').textContent='Nombre: máximo 80 caracteres; horario y contacto: 160; servicios: 500.';return}const ok=save('iconia_config',candidate);cfg=candidate;el('botname').textContent=cfg.name;el('configStatus').textContent=ok?'Configuración guardada en este navegador.':'Configuración temporal; almacenamiento no disponible.'};let issue='',booking=0,car='',motor='',pending='';
 const slots=['Lunes 09:00','Lunes 11:30','Martes 16:00','Miércoles 10:00','Jueves 15:30','Viernes 12:00'];
 const normalize=q=>q.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
 function availableSlots(){return slots.filter(s=>!appointments.some(a=>a.slot===s&&a.status==='pendiente'))}
@@ -204,6 +204,7 @@ el('backupImport').onchange=async e=>{const file=e.target.files[0];e.target.valu
 function paymentReadiness(service,legal,verified){return service===true&&legal===true&&verified===true}
 
 el('paymentChecklist').onchange=()=>{const f=el('paymentChecklist').elements;el('paymentChecklistStatus').textContent=paymentReadiness(f.service.checked,f.legal.checked,f.verified.checked)?'Simulación completa. Cobros y accesos reales siguen bloqueados.':'Requisitos pendientes. Cobros reales bloqueados.'};
+function validConfig(c){return ['name','hours','services','contact'].every(k=>typeof c[k]==='string'&&c[k].trim().length>0&&c[k].length<=({name:80,hours:160,services:500,contact:160}[k]))}
 function leadKey(value){return normalize(String(value)).trim().replace(/\s+/g,' ')}
 function commercialSummary(){const prices={'Básico':15,'Profesional':25,'Premium':50};const interested=leads.filter(l=>l.status==='interesado');return {total:leads.length,interested:interested.length,potential:interested.reduce((sum,l)=>sum+(prices[l.plan]||0),0)}}
 function exportData(){let a=document.createElement('a');let url=URL.createObjectURL(new Blob([JSON.stringify({tipo:'SOLO DATOS FICTICIOS LOCALES',leads,appointments},null,2)],{type:'application/json'}));a.href=url;a.download='iconia-demostracion.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)}
