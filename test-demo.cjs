@@ -55,6 +55,30 @@ test('Cancelar antes de indicar vehículo',()=>{fresh();ask('Pedir cita');assert
 test('Precio durante agenda conserva motivo y no reserva',()=>{fresh();ask('Seat León');ask('Cambiar aceite');ask('sí');const n=run('appointments.length');assert.match(ask('cuanto cuesta'),/precio depende/);assert.equal(run('booking'),2);assert.equal(run('appointments.length'),n);assert.equal(run('visitReason'),'revision');ask('ya no puedo ir');assert.equal(run('booking'),0)});
 test('Cambiar horario sin crear otra solicitud',()=>{fresh();ask('Seat León');ask('Cambiar aceite');ask('sí');const n=run('appointments.length');assert.match(ask('otra hora'),/horario/);assert.equal(run('booking'),2);assert.equal(run('appointments.length'),n);assert.equal(run('visitReason'),'revision');ask('ya no puedo ir')});
 test('Fallo al guardar cancelación se comunica en ambos paneles',()=>{run('render()');const cancel=get('adminBookings').children.flatMap(d=>d.children).find(b=>b.textContent==='Cancelar solicitud de ejemplo');assert(cancel);const original=context.localStorage.setItem;context.localStorage.setItem=()=>{throw Error('quota')};try{cancel.onclick();assert.match(get('adminBookings').children.at(-1).textContent,/Cancelación temporal/);assert.match(get('clientBookings').children.at(-1).textContent,/Cancelación temporal/)}finally{context.localStorage.setItem=original}});
+for(const panel of ['clientBookings','adminBookings'])test('Cambio explícito y reversible en '+panel,()=>{
+ const before=run('appointments'),saveItem=context.localStorage.setItem;
+ const controls=()=>get(panel).children[0].children;
+ try{
+  run("appointments=[{slot:slots[0],status:'pendiente',vehicle:'Demo',reason:'Ejemplo'}];render()");
+  const [select,move,notice]=controls().slice(-3);
+  assert.equal(select.options[0].value,'');assert(move.disabled);
+  select.value=run('slots[1]');select.onchange();assert(!move.disabled);
+  select.value='';select.onchange();assert(move.disabled);
+  select.value=run('slots[1]');select.onchange();
+  context.localStorage.setItem=()=>{throw Error('quota')};
+  move.onclick();assert(run('appointments[0].slot===slots[0]'));assert.match(notice.textContent,/Se conserva/);
+  context.localStorage.setItem=saveItem;
+  run("appointments.push({slot:slots[1],status:'pendiente',vehicle:'Demo',reason:'Otra'})");
+  move.onclick();assert(run('appointments[0].slot===slots[0]'));assert.match(get(panel+'Summary').textContent,/Revisa/);
+  const [retry,submit]=controls().slice(-3);
+  retry.value=run('slots[2]');retry.onchange();submit.onclick();
+  assert(run('appointments.length===2 && appointments[0].slot===slots[2] && availableSlots().includes(slots[0])'));
+  assert.match(get(panel+'Summary').textContent,/Cambio simulado/);
+ }finally{
+  context.localStorage.setItem=saveItem;context.previous=before;
+  run("appointments=previous;save('iconia_appointments',appointments);render();renderAgenda()");delete context.previous;
+ }
+});
 test('Cliente anuncia un único resumen de citas simuladas',()=>{
  const panel=html.split('<section id="client"')[1].split('</section>')[0];
  assert.equal((panel.match(/id="clientBookingsSummary"/g)||[]).length,1);
