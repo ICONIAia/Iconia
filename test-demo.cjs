@@ -107,6 +107,32 @@ test('Filtros independientes de agenda conservan historial y totales',()=>{
   run("appointments=previous;save('iconia_appointments',appointments);render();renderAgenda()");delete context.previous;
  }
 });
+test('La agenda nunca sustituye un hueco ocupado por otro al actualizar',()=>{
+ const previous=run('appointments'),select=get('slot'),button=get('bookBtn');
+ const submit=()=>get('agendaForm').onsubmit({preventDefault(){}});
+ try{
+  fresh();run("appointments=[];save('iconia_appointments',appointments);offerAgenda()");
+  assert.equal(select.options[0].value,'');assert(button.disabled);
+  submit();assert.equal(run('appointments.length'),0);
+  select.value=run('slots[2]');select.onchange();assert(!button.disabled);
+  storage.set('iconia_appointments',JSON.stringify([{slot:select.value,status:'pendiente'}]));
+  submit();
+  assert.equal(run('appointments.length'),1);assert.equal(select.value,'');assert(button.disabled);
+  assert.match(get('agendaStatus').textContent,/ya no está libre/);
+  select.value=run('slots[3]');select.onchange();assert.equal(get('agendaStatus').textContent,'');
+  run("storageSyncIconia({key:'iconia_appointments'})");
+  assert(button.disabled);assert.equal(select.value,'');assert.match(get('agendaStatus').textContent,/Vuelve a elegir/);
+  select.value=run('slots[3]');select.onchange();submit();
+  assert(run('appointments.length===2 && appointments[1].slot===slots[3]'));
+  run("appointments=slots.map(slot=>({slot,status:'pendiente'}));renderAgenda()");
+  assert(select.disabled&&button.disabled);assert.match(get('agendaStatus').textContent,/No quedan/);
+  run('appointments.pop();renderAgenda()');
+  assert(!select.disabled&&button.disabled);
+ }finally{
+  context.previous=previous;fresh();
+  run("appointments=previous;save('iconia_appointments',appointments);render();renderAgenda()");delete context.previous;
+ }
+});
 test('Cliente anuncia un único resumen de citas simuladas',()=>{
  const panel=html.split('<section id="client"')[1].split('</section>')[0];
  assert.equal((panel.match(/id="clientBookingsSummary"/g)||[]).length,1);
