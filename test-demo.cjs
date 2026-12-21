@@ -11,9 +11,9 @@ class Element{
 }
 const elements={},storage=new Map(), get=id=>elements[id]??=new Element();
 const context=vm.createContext({document:{getElementById:get,createElement:()=>new Element(),querySelectorAll:()=>[]},localStorage:{getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v)},navigator:{},console,confirm:()=>true});
-const exitHandlers=new Set();
+const exitHandlers=new Set(),storageHandlers=[];
 context.window={location:{},
- addEventListener(type,fn){if(type==='beforeunload')exitHandlers.add(fn)},
+ addEventListener(type,fn){if(type==='storage')storageHandlers.push(fn);if(type==='beforeunload')exitHandlers.add(fn)},
  removeEventListener(type,fn){if(type==='beforeunload')exitHandlers.delete(fn)}
 };
 const html=fs.readFileSync('index.html','utf8');
@@ -360,6 +360,42 @@ test('Deshacer ediciones de Cliente requiere confirmación y conserva los datos 
  }finally{
   context.confirm=ask;context.localStorage.setItem=write;
   run('configTemporary=false;fillConfigForm()');get('configStatus').textContent='';
+ }
+});
+test('Cliente actualiza campos limpios y protege el borrador ante cambios de otra pestaña',()=>{
+ const form=get('config'),key='iconia_config',previous=storage.get(key),initial=run('cfg');
+ const ask=context.confirm,data=context.FormData;
+ function receive(name){
+  storage.set(key,JSON.stringify({...initial,name}));
+  for(const handler of storageHandlers)handler({key});
+ }
+ try{
+  receive('Demo B');
+  assert.equal(form.elements.name.value,'Demo B');
+  assert.equal(get('count-name').textContent,'6 de 80');
+  assert.equal(exitHandlers.size,0);
+  form.elements.name.value='Borrador';form.oninput();
+  receive('Demo C');
+  assert.equal(form.elements.name.value,'Borrador');
+  assert.match(get('configStatus').textContent,/otra pestaña/);
+  assert.equal(exitHandlers.size,1);
+  context.FormData=function(){return Object.entries(form.elements).map(([k,f])=>[k,f.value])};
+  context.confirm=()=>false;
+  form.onsubmit({target:form,preventDefault(){}});
+  assert.equal(JSON.parse(storage.get(key)).name,'Demo C');
+  context.confirm=()=>true;
+  get('undoConfig').onclick();
+  assert.equal(form.elements.name.value,'Demo C');
+  assert.equal(exitHandlers.size,0);
+  form.elements.name.value='Elegida';form.oninput();receive('Demo D');
+  form.onsubmit({target:form,preventDefault(){}});
+  assert.equal(JSON.parse(storage.get(key)).name,'Elegida');
+  assert.equal(exitHandlers.size,0);
+ }finally{
+  context.confirm=ask;context.FormData=data;
+  if(previous===undefined)storage.delete(key);else storage.set(key,previous);
+  context.savedCfg=initial;run('cfg=savedCfg;fillConfigForm();el("botname").textContent=cfg.name');delete context.savedCfg;
+  get('configStatus').textContent='';
  }
 });
 test('Cliente anuncia un único resumen de citas simuladas',()=>{
