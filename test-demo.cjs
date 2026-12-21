@@ -247,6 +247,33 @@ for(const panel of ['clientBookings','adminBookings'])test('Ver cita localiza la
   context.previous=before;run('appointments=previous;render()');delete context.previous;
  }
 });
+for(const panel of ['clientBookings','adminBookings'])test('La cita sigue visible al moverla desde una búsqueda en '+panel,()=>{
+ const before=run('appointments'),saved=storage.get('iconia_appointments');
+ const filter=get(panel+'Filter'),search=get(panel+'Search'),other=get(panel==='clientBookings'?'adminBookingsSearch':'clientBookingsSearch');
+ const values=[filter.value,search.value,other.value];
+ const moveTo=i=>{
+  const row=get(panel).children.find(r=>!r.hidden);
+  const [select,move]=row.children.slice(-3);
+  select.value=run('slots['+i+']');select.onchange();move.onclick();
+ };
+ try{
+  filter.value='pendiente';search.value='lunes';other.value='lunes';
+  run("appointments=[{slot:slots[0],status:'pendiente',vehicle:'Demo',reason:'Ejemplo'}];save('iconia_appointments',appointments);render()");
+  moveTo(2);
+  assert.equal(get(panel).children[0].hidden,false);
+  assert.equal(search.value,'');assert.equal(filter.value,'pendiente');
+  assert.equal(other.value,'lunes');
+  assert.match(get(panel+'Summary').textContent,/limpiado la búsqueda/);
+  search.value='Demo';search.oninput();moveTo(3);
+  assert.equal(search.value,'Demo');
+  assert.equal(get(panel).children[0].hidden,false);
+  assert.equal(JSON.parse(storage.get('iconia_appointments'))[0].slot,run('slots[3]'));
+ }finally{
+  [filter.value,search.value,other.value]=values;
+  if(saved===undefined)storage.delete('iconia_appointments');else storage.set('iconia_appointments',saved);
+  context.previous=before;run('appointments=previous;render();renderAgenda()');delete context.previous;
+ }
+});
 test('Filtros independientes de agenda conservan historial y totales',()=>{
  const previous=run('appointments');
  const client=get('clientBookingsFilter'),admin=get('adminBookingsFilter');
