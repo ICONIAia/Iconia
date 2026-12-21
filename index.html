@@ -448,15 +448,21 @@ function renderBookings(target){
  function applyFilter(){
   reset.disabled=!filter.value&&!search.value;
   const terms=normalize(search.value).split(/\s+/).filter(Boolean);
-  let visible=0;
+  let visible=0,hiddenMatches=0;
   for(const {row,status,keywords} of rows){
-   row.hidden=(!!filter.value&&filter.value!==status)||!terms.every(term=>keywords.includes(term));
+   const matches=terms.every(term=>keywords.includes(term));
+   row.hidden=!matches||(!!filter.value&&filter.value!==status);
    if(!row.hidden)visible++;
+   else if(matches)hiddenMatches++;
   }
+  const otherState=filter.value==='pendiente'?'Canceladas':'Pendientes';
+  const emptySearch=hiddenMatches?
+   'Hay '+hiddenMatches+(hiddenMatches===1?' coincidencia':' coincidencias')+' en «'+otherState+'». Cambia el filtro de estado para ver los resultados.':
+   'Sin coincidencias. Prueba con otro día, hora, vehículo o motivo.';
   const state=filter.value==='pendiente'?'pendientes':'canceladas';
   const text=!rows.length?'No hay solicitudes ficticias guardadas.':
    terms.length?(visible?'Citas simuladas encontradas: '+visible+' de '+rows.length:
-   'Sin coincidencias. Revisa la búsqueda o el filtro de estado.'):
+   emptySearch):
    !filter.value?'':visible?'Citas '+state+' en esta demo: '+visible:
    'No hay citas '+state+' en esta demo. Elige «Todas las citas» para ver el historial.';
   if(results.textContent!==text)results.textContent=text;
