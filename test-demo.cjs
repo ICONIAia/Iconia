@@ -186,6 +186,33 @@ test('Semana simulada en ambos paneles independiente de filtros y sin detalles d
   context.previous=before;run('appointments=previous;render()');delete context.previous;
  }
 });
+for(const panel of ['clientBookings','adminBookings'])test('Buscar citas sin tildes y combinar estado en '+panel,()=>{
+ const before=run('appointments'),filter=get(panel+'Filter'),old=filter.value,search=get(panel+'Search');
+ const other=panel==='clientBookings'?'adminBookings':'clientBookings';
+ const visible=id=>get(id).children.filter(row=>!row.hidden).length;
+ const query=value=>{search.value=value;search.oninput()};
+ const saved=Array.from(storage);
+ try{
+  assert(html.includes('id="'+panel+'Search" aria-controls="'+panel+'"'));
+  filter.value='';
+  run("appointments=['pendiente','cancelada'].map((status,i)=>({slot:slots[3+i],status,vehicle:'León Demo',reason:i?'Aceite':'Revisión'}));render()");
+  const summary=get(panel+'Summary').textContent;
+  query('  LEON   miercoles  ');assert.equal(visible(panel),1);
+  assert.equal(visible(other),2);
+  query('10:00 revision');assert.equal(visible(panel),1);
+  filter.value='cancelada';filter.onchange();
+  assert.equal(visible(panel),0);assert.match(get(panel+'Results').textContent,/Sin coincidencias/);
+  query('aceite');assert.equal(visible(panel),1);
+  assert.match(get(panel+'Results').textContent,/1 de 2/);
+  run('render()');assert.equal(visible(panel),1);
+  assert.equal(get(panel+'Summary').textContent,summary);
+  query('');filter.value='';filter.onchange();assert.equal(visible(panel),2);
+  assert.deepEqual(Array.from(storage),saved);
+ }finally{
+  search.value='';filter.value=old;
+  context.previous=before;run('appointments=previous;render()');delete context.previous;
+ }
+});
 test('Filtros independientes de agenda conservan historial y totales',()=>{
  const previous=run('appointments');
  const client=get('clientBookingsFilter'),admin=get('adminBookingsFilter');
