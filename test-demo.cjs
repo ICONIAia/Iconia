@@ -211,7 +211,16 @@ for(const panel of ['clientBookings','adminBookings'])test('Buscar citas sin til
   assert.equal(visible(other),2);
   query('10:00 revision');assert.equal(visible(panel),1);
   filter.value='cancelada';filter.onchange();
-  assert.equal(visible(panel),0);assert.match(get(panel+'Results').textContent,/Sin coincidencias/);
+  const results=get(panel+'Results');
+  assert.equal(visible(panel),0);assert.match(results.textContent,/1 coincidencia en «Pendientes»/);
+  assert.equal(filter.value,'cancelada');assert.equal(search.value,'10:00 revision');
+  query('sinresultado');assert.match(results.textContent,/Sin coincidencias/);
+  assert.doesNotMatch(results.textContent,/«Pendientes»/);
+  filter.value='pendiente';filter.onchange();query('aceite');
+  assert.match(results.textContent,/1 coincidencia en «Canceladas»/);
+  query('leon');assert.equal(visible(panel),1);
+  assert.doesNotMatch(results.textContent,/«Canceladas»/);
+  filter.value='cancelada';filter.onchange();query('10:00 revision');
   const reset=get(panel+'Reset'),otherSearch=get(other+'Search');
   assert(html.includes('id="'+panel+'Reset" aria-controls="'+panel+'"'));
   assert.equal(reset.disabled,false);
@@ -335,6 +344,20 @@ for(const panel of ['client','admin']){
   }
  });
 }
+test('La búsqueda cuenta solo las citas coincidentes ocultas por estado',()=>{
+ const previous=run('appointments'),filter=get('clientBookingsFilter'),search=get('clientBookingsSearch');
+ const before=[filter.value,search.value];
+ try{
+  filter.value='pendiente';search.value='aceite';
+  run("appointments=['Aceite','Frenos','Aceite'].map((reason,i)=>({slot:slots[i],status:'cancelada',vehicle:'Demo',reason}));render()");
+  assert.match(get('clientBookingsResults').textContent,/2 coincidencias en «Canceladas»/);
+  filter.value='cancelada';filter.onchange();
+  assert.equal(get('clientBookings').children.filter(row=>!row.hidden).length,2);
+ }finally{
+  [filter.value,search.value]=before;
+  context.previous=previous;run('appointments=previous;render()');delete context.previous;
+ }
+});
 test('Filtros independientes de agenda conservan historial y totales',()=>{
  const previous=run('appointments');
  const client=get('clientBookingsFilter'),admin=get('adminBookingsFilter');
