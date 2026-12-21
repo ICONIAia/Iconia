@@ -444,7 +444,21 @@ function renderBookings(target){
   if(!appointments.includes(a)||a.status!=='pendiente')return;
   if(!confirm('¿Cancelar esta cita simulada?\n'+a.slot+'\n\nPulsa Aceptar para liberar el horario de ejemplo.'))return;
   if(!canApplyChange(a))return;
-  a.status='cancelada';const persisted=save('iconia_appointments',appointments);render();renderAgenda();if(!persisted){for(const id of ['clientBookings','adminBookings']){const notice=document.createElement('p');notice.setAttribute('role','status');notice.textContent='Cancelación temporal: no se pudo guardar en este navegador. Puede reaparecer al recargar.';el(id).append(notice)}}};d.append(b);if(!free.length){root.append(d);continue}
+  a.status='cancelada';
+  const persisted=save('iconia_appointments',appointments);
+  render();renderAgenda();
+  if(persisted){
+   summary.textContent+=' Cita simulada cancelada · '+a.slot+'.'+
+    (filter.value==='pendiente'?' Puedes verla en «Canceladas».':'');
+   summary.tabIndex=-1;
+   summary.focus?.();
+   return;
+  }
+  for(const id of ['clientBookings','adminBookings']){
+   const notice=document.createElement('p');notice.setAttribute('role','status');notice.textContent='Cancelación temporal: no se pudo guardar en este navegador. Puede reaparecer al recargar.';el(id).append(notice);
+   if(id===target){notice.tabIndex=-1;notice.focus?.()}
+  }
+ };d.append(b);if(!free.length){root.append(d);continue}
  const change=document.createElement('select');
  change.setAttribute('aria-label','Nuevo horario ficticio para la cita del '+a.slot);
  const prompt=document.createElement('option');
