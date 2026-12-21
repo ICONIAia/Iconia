@@ -396,7 +396,19 @@ test('La agenda nunca sustituye un hueco ocupado por otro al actualizar',()=>{
 });
 test('Enlaces directos, historial, sección activa y fragmentos desconocidos',()=>{
  const ids=['home','demo','client','admin'];
- const sections=ids.map(id=>({id}));
+ const focused=[];
+ const sections=ids.map(id=>({
+  id,
+  querySelector(selector){
+   assert.equal(selector,'h1,h2');
+   assert.equal(this.hidden,false);
+   return {focus(options){
+    assert.equal(this.tabIndex,-1);
+    assert.equal(options.preventScroll,true);
+    focused.push(id);
+   }};
+  }
+ }));
  const buttons=ids.map(id=>{
   assert(html.includes('aria-controls="'+id+'"'));
   const b=new Element();b.getAttribute=()=>id;b.removeAttribute=k=>delete b[k];return b;
@@ -412,7 +424,11 @@ test('Enlaces directos, historial, sección activa y fragmentos desconocidos',()
   assert.deepEqual(buttons.filter(b=>b['aria-current']==='page').map(b=>b.getAttribute()),[id]);
  };
  check('client');assert.match(doc.title,/Cliente/);
+ assert.deepEqual(focused,[]);
  app.show('demo');check('demo');assert.equal(location.hash,'#/demo');
+ assert.deepEqual(focused,['demo']);
+ handlers.hashchange();
+ assert.deepEqual(focused,['demo']);
  nodes.question.value='Borrador ficticio';
  location.hash='#/admin';handlers.hashchange();check('admin');
  location.hash='#/demo';handlers.hashchange();check('demo');
@@ -420,6 +436,9 @@ test('Enlaces directos, historial, sección activa y fragmentos desconocidos',()
  for(const hash of ['#/constructor','#/desconocido','']){
   location.hash=hash;handlers.hashchange();check('home');assert.equal(location.hash,hash);
  }
+ assert.deepEqual(focused,['demo','admin','demo','home']);
+ app.show('client');
+ assert.equal(focused.at(-1),'client');
 });
 test('La demo enlaza a las tarifas de IconIA sin compartir la consulta',()=>{
  const mobile=fs.readFileSync('movil/index.html','utf8');
