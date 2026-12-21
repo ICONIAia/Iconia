@@ -160,6 +160,17 @@ test('Enlaces directos, historial, sección activa y fragmentos desconocidos',()
   location.hash=hash;handlers.hashchange();check('home');assert.equal(location.hash,hash);
  }
 });
+test('La demo enlaza a las tarifas de IconIA sin compartir la consulta',()=>{
+ const mobile=fs.readFileSync('movil/index.html','utf8');
+ const link=mobile.split('<dialog')[0].match(/<a href="([^"]+)">Ver planes de IconIA<\/a>/);
+ assert.ok(link);
+ for(const path of ['movil/','movil/index.html']){
+  const url=new URL(link[1],'https://example.org/Iconia/'+path+'?sector=taller#demo');
+  assert.equal(url.href,'https://example.org/Iconia/#tarifas');
+ }
+ assert.equal(html.split('id="tarifas"').length,2);
+ assert.match(html,/id="tarifas"><h2>Planes mensuales<\/h2><p>7 días de prueba cuando el servicio esté operativo\.<br>Sin tarjeta ni renovación automática\./);
+});
 test('Cliente anuncia un único resumen de citas simuladas',()=>{
  const panel=html.split('<section id="client"')[1].split('</section>')[0];
  assert.equal((panel.match(/id="clientBookingsSummary"/g)||[]).length,1);
