@@ -58,7 +58,7 @@ test('Preferencia de día no reserva sin confirmación',()=>{fresh();ask('Seat L
 test('Cancelar antes de indicar vehículo',()=>{fresh();ask('Pedir cita');assert.equal(run('booking'),1);assert.match(ask('ya no puedo ir'),/no se ha creado/);assert.equal(run('booking'),0);assert(get('agendaBox').hidden)});
 test('Precio durante agenda conserva motivo y no reserva',()=>{fresh();ask('Seat León');ask('Cambiar aceite');ask('sí');const n=run('appointments.length');assert.match(ask('cuanto cuesta'),/precio depende/);assert.equal(run('booking'),2);assert.equal(run('appointments.length'),n);assert.equal(run('visitReason'),'revision');ask('ya no puedo ir');assert.equal(run('booking'),0)});
 test('Cambiar horario sin crear otra solicitud',()=>{fresh();ask('Seat León');ask('Cambiar aceite');ask('sí');const n=run('appointments.length');assert.match(ask('otra hora'),/horario/);assert.equal(run('booking'),2);assert.equal(run('appointments.length'),n);assert.equal(run('visitReason'),'revision');ask('ya no puedo ir')});
-test('Fallo al guardar cancelación se comunica en ambos paneles',()=>{run('render()');const cancel=get('adminBookings').children.flatMap(d=>d.children).find(b=>b.textContent==='Cancelar solicitud de ejemplo');assert(cancel);const original=context.localStorage.setItem;context.localStorage.setItem=()=>{throw Error('quota')};try{cancel.onclick();assert.match(get('adminBookings').children.at(-1).textContent,/Cancelación temporal/);assert.match(get('clientBookings').children.at(-1).textContent,/Cancelación temporal/)}finally{context.localStorage.setItem=original}});
+test('Fallo al guardar cancelación se comunica en ambos paneles',()=>{run('render()');const cancel=get('adminBookings').children.flatMap(d=>d.children).find(b=>b.textContent==='Cancelar solicitud de ejemplo');assert(cancel);const original=context.localStorage.setItem;context.localStorage.setItem=()=>{throw Error('quota')};try{cancel.onclick();assert.doesNotMatch(get('adminBookingsSummary').textContent,/Cita simulada cancelada/);assert.match(get('adminBookings').children.at(-1).textContent,/Cancelación temporal/);assert.match(get('clientBookings').children.at(-1).textContent,/Cancelación temporal/)}finally{context.localStorage.setItem=original}});
 for(const panel of ['clientBookings','adminBookings'])test('Cambio explícito y reversible en '+panel,()=>{
  const before=run('appointments'),saveItem=context.localStorage.setItem;
  const controls=()=>get(panel).children[0].children;
@@ -274,6 +274,33 @@ for(const panel of ['clientBookings','adminBookings'])test('La cita sigue visibl
   context.previous=before;run('appointments=previous;render();renderAgenda()');delete context.previous;
  }
 });
+for(const panel of ['clientBookings','adminBookings']){
+ test(panel+' confirma la cancelación simulada y enfoca el resumen sin quitar filtros',()=>{
+  const previous=run('appointments'),saved=new Map(storage);
+  const filter=get(panel+'Filter'),search=get(panel+'Search'),summary=get(panel+'Summary');
+  const before=[filter.value,search.value,summary.focus];
+  try{
+   let focused=false;
+   summary.focus=()=>{focused=true};
+   filter.value='pendiente';search.value='Demo';
+   run("appointments=[{slot:slots[0],status:'pendiente',vehicle:'Demo',reason:'Ejemplo'}];render()");
+   const row=get(panel).children[0];
+   assert.equal(row.hidden,false);
+   row.children.find(b=>b.textContent==='Cancelar solicitud de ejemplo').onclick();
+   assert.ok(summary.textContent.includes('Cita simulada cancelada · '+run('slots[0]')));
+   assert.match(summary.textContent,/«Canceladas»/);
+   assert.ok(focused);assert.equal(summary.tabIndex,-1);
+   assert.equal(filter.value,'pendiente');assert.equal(search.value,'Demo');
+   assert.equal(get(panel).children[0].hidden,true);
+   filter.value='cancelada';filter.onchange();
+   assert.equal(get(panel).children[0].hidden,false);
+  }finally{
+   [filter.value,search.value,summary.focus]=before;
+   storage.clear();for(const [key,value] of saved)storage.set(key,value);
+   context.previous=previous;run('appointments=previous;render();renderAgenda()');delete context.previous;
+  }
+ });
+}
 test('Filtros independientes de agenda conservan historial y totales',()=>{
  const previous=run('appointments');
  const client=get('clientBookingsFilter'),admin=get('adminBookingsFilter');
