@@ -168,7 +168,7 @@ test('Semana simulada en ambos paneles independiente de filtros y sin detalles d
    const rows=get(id+'Week').children;
    assert.equal(rows.length,6);
    rows.forEach((row,i)=>assert.deepEqual(row.children.map(child=>child.textContent),
-    [run('slots['+i+']'),busy.includes(i)?'Ocupado':'Libre']));
+    [run('slots['+i+']'),...(busy.includes(i)?['Ocupado','Ver cita']:['Libre'])]));
   }
  }
  try{
@@ -221,6 +221,29 @@ for(const panel of ['clientBookings','adminBookings'])test('Buscar citas sin til
   assert.deepEqual(Array.from(storage),saved);
  }finally{
   search.value='';filter.value=old;
+  context.previous=before;run('appointments=previous;render()');delete context.previous;
+ }
+});
+for(const panel of ['clientBookings','adminBookings'])test('Ver cita localiza la pendiente del mismo horario en '+panel,()=>{
+ const before=run('appointments'),filter=get(panel+'Filter'),search=get(panel+'Search');
+ const state=filter.value,query=search.value,saved=Array.from(storage);
+ try{
+  filter.value='cancelada';search.value='Demo';
+  run("appointments=['cancelada','pendiente','pendiente'].map((status,i)=>({slot:slots[i===2?0:3],status,vehicle:'Demo',reason:'Ejemplo'}));render()");
+  const rows=get(panel).children,link=get(panel+'Week').children[3].children[2];
+  assert.ok(link['aria-label'].includes(run('slots[3]')));
+  let focused=false;
+  rows[1].children[0].focus=()=>{focused=true};
+  assert.ok(rows[1].hidden);
+  link.onclick();
+  assert.ok(focused);assert.equal(rows[1].hidden,false);
+  assert.equal(filter.value,'');assert.equal(search.value,'');
+  filter.value='pendiente';search.value='Demo';search.oninput();
+  link.onclick();
+  assert.equal(filter.value,'pendiente');assert.equal(search.value,'Demo');
+  assert.deepEqual(Array.from(storage),saved);
+ }finally{
+  filter.value=state;search.value=query;
   context.previous=before;run('appointments=previous;render()');delete context.previous;
  }
 });

@@ -71,6 +71,8 @@ footer,small{color:#4d6269}a:focus-visible,button:focus-visible{outline:3px soli
 .bookingFilters :is(input,select){min-height:46px;width:100%;margin:6px 0 0}
 .bookingFilters button{min-height:46px}
 @media(max-width:540px){.bookingFilters button{width:100%}}
+.demoWeek button{display:block;width:100%;margin-top:8px;min-height:44px}
+:is(#clientBookings,#adminBookings) .record:focus-within{outline:2px solid #554cc7;outline-offset:2px}
 </style><link rel="icon" href="./movil/icon-192.png"><header><strong><img src="./movil/icon-192.png" alt="">IconIA</strong><nav aria-label="Principal"><button aria-controls="home" aria-current="page" onclick="show('home')">Inicio</button><button aria-controls="demo" onclick="show('demo')">Demo</button><button aria-controls="client" onclick="show('client')">Cliente</button><button aria-controls="admin" onclick="show('admin')">Administración</button></nav></header><main><section id="home"><div class="hero">
 <svg class="waves" viewBox="0 0 640 440" preserveAspectRatio="none" aria-hidden="true" focusable="false"><defs><linearGradient id="tide"><stop stop-color="#65f3ca" stop-opacity="0"/><stop offset=".37" stop-color="#5aefc5"/><stop offset=".75" stop-color="#96bbff"/><stop offset="1" stop-color="#d0b1ff"/></linearGradient></defs><g stroke="url(#tide)" fill="none" stroke-width="1.25"><path d="M0 392 C220 420 280 -170 440 140 S620 140 700 -25"/><path d="M0 395 C220 411 280 -153 440 145 S620 133 700 -19"/><path d="M0 398 C220 402 280 -136 440 150 S620 126 700 -13"/><path d="M0 401 C220 393 280 -119 440 155 S620 119 700 -7"/><path d="M0 404 C220 384 280 -102 440 160 S620 112 700 -1"/><path d="M0 407 C220 375 280 -85 440 165 S620 105 700 5"/><path d="M0 410 C220 366 280 -68 440 170 S620 98 700 11"/><path d="M0 413 C220 357 280 -51 440 175 S620 91 700 17"/><path d="M0 416 C220 348 280 -34 440 180 S620 84 700 23"/><path d="M0 419 C220 339 280 -17 440 185 S620 77 700 29"/><path d="M0 422 C220 330 280 0 440 190 S620 70 700 35"/><path d="M0 425 C220 321 280 17 440 195 S620 63 700 41"/><path d="M0 428 C220 312 280 34 440 200 S620 56 700 47"/><path d="M0 431 C220 303 280 51 440 205 S620 49 700 53"/><path d="M0 434 C220 294 280 68 440 210 S620 42 700 59"/><path d="M0 437 C220 285 280 85 440 215 S620 35 700 65"/><path d="M0 440 C220 276 280 102 440 220 S620 28 700 71"/><path d="M0 443 C220 267 280 119 440 225 S620 21 700 77"/><path d="M0 446 C220 258 280 136 440 230 S620 14 700 83"/><path d="M0 449 C220 249 280 153 440 235 S620 7 700 89"/><path d="M0 452 C220 240 280 170 440 240 S620 0 700 95"/><path d="M0 455 C220 231 280 187 440 245 S620 -7 700 101"/><path d="M0 458 C220 222 280 204 440 250 S620 -14 700 107"/><path d="M0 461 C220 213 280 221 440 255 S620 -21 700 113"/><path d="M0 464 C220 204 280 238 440 260 S620 -28 700 119"/><path d="M0 467 C220 195 280 255 440 265 S620 -35 700 125"/><path d="M0 470 C220 186 280 272 440 270 S620 -42 700 131"/><path d="M0 473 C220 177 280 289 440 275 S620 -49 700 137"/><path d="M0 476 C220 168 280 306 440 280 S620 -56 700 143"/><path d="M0 479 C220 159 280 323 440 285 S620 -63 700 149"/><path d="M0 482 C220 150 280 340 440 290 S620 -70 700 155"/><path d="M0 485 C220 141 280 357 440 295 S620 -77 700 161"/><path d="M0 488 C220 132 280 374 440 300 S620 -84 700 167"/><path d="M0 491 C220 123 280 391 440 305 S620 -91 700 173"/><path d="M0 494 C220 114 280 408 440 310 S620 -98 700 179"/></g></svg>
 <div class="intro"><small>Asistente virtual para negocios</small>
@@ -368,6 +370,7 @@ function renderBookings(target){
  const summary=el(target+'Summary');
  const message='Agenda simulada · Pendientes: '+pending+' · Canceladas: '+cancelled+' · '+(free.length?'Horarios libres: '+free.length+' de '+slots.length:'Sin horarios libres para reservar o cambiar una cita.');
  if(summary.textContent!==message)summary.textContent=message;
+ const pendingRows=new Map();
  const week=el(target+'Week');
  week.replaceChildren();
  for(const slot of slots){
@@ -376,7 +379,26 @@ function renderBookings(target){
   time.textContent=slot;
   state.textContent=isFree?'Libre':'Ocupado';
   if(isFree)item.className='free';
-  item.append(time,state);week.append(item);
+  item.append(time,state);
+  if(!isFree){
+   const view=document.createElement('button');
+   view.type='button';
+   view.textContent='Ver cita';
+   view.setAttribute('aria-label','Ver cita simulada del '+slot);
+   view.onclick=()=>{
+    const match=pendingRows.get(slot);
+    if(!match)return;
+    if(match.row.hidden){
+     search.value='';
+     filter.value='';
+     applyFilter();
+    }
+    match.title.focus({preventScroll:true});
+    match.title.scrollIntoView({block:'center'});
+   };
+   item.append(view);
+  }
+  week.append(item);
  }
  const search=el(target+'Search'),reset=el(target+'Reset');
  const root=el(target),filter=el(target+'Filter'),results=el(target+'Results');
@@ -413,7 +435,10 @@ function renderBookings(target){
   return index<0?slots.length:index;
  }
  const ordered=appointments.slice().sort((a,b)=>weeklyRank(a)-weeklyRank(b));
- for(const a of ordered){let d=document.createElement('div');rows.push({row:d,status:a.status,keywords:normalize([a.slot,a.vehicle,a.reason].join(' '))});d.className='record';let title=document.createElement('strong');title.textContent=a.slot+' · SIMULADA';let p=document.createElement('p');p.textContent=a.vehicle+' · '+a.reason+' · '+(a.status==='cancelada'?'Cancelada':'Pendiente de ejemplo');d.append(title,p);if(a.status==='pendiente'){let b=document.createElement('button');b.className='secondary';b.textContent='Cancelar solicitud de ejemplo';
+ for(const a of ordered){let d=document.createElement('div');rows.push({row:d,status:a.status,keywords:normalize([a.slot,a.vehicle,a.reason].join(' '))});d.className='record';let title=document.createElement('strong');title.textContent=a.slot+' · SIMULADA';let p=document.createElement('p');p.textContent=a.vehicle+' · '+a.reason+' · '+(a.status==='cancelada'?'Cancelada':'Pendiente de ejemplo');d.append(title,p);if(a.status==='pendiente'){
+ title.tabIndex=-1;
+ pendingRows.set(a.slot,{row:d,title});
+ let b=document.createElement('button');b.className='secondary';b.textContent='Cancelar solicitud de ejemplo';
  b.setAttribute('aria-label',b.textContent+' · '+a.slot);
  b.onclick=()=>{
   if(!appointments.includes(a)||a.status!=='pendiente')return;
