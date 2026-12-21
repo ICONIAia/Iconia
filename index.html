@@ -466,9 +466,15 @@ function renderBookings(target){
  for(const slot of free){const o=document.createElement('option');o.value=slot;o.textContent=slot;change.append(o)}
  const move=document.createElement('button');
  move.className='secondary';move.textContent='Cambiar horario simulado';move.disabled=true;
- move.setAttribute('aria-label','Cambiar horario simulado de la cita del '+a.slot);
+ const moveLabel=move.textContent+' de la cita del '+a.slot;
+ move.setAttribute('aria-label',moveLabel);
  const feedback=document.createElement('p');feedback.setAttribute('role','status');
- change.onchange=()=>{move.disabled=!change.value;feedback.textContent=''};
+ change.onchange=()=>{
+  const detail=change.value?'de '+a.slot+' a '+change.value:'';
+  move.disabled=!detail;
+  move.setAttribute('aria-label',detail?move.textContent+' '+detail:moveLabel);
+  feedback.textContent=detail?'Cambio pendiente '+detail+'. Pulsa «'+move.textContent+'» para aplicarlo.':'';
+ };
  move.onclick=()=>{
   const next=change.value;
   if(!next)return;
