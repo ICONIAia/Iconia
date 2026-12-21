@@ -66,8 +66,18 @@ for(const panel of ['clientBookings','adminBookings'])test('Cambio explícito y 
   run("appointments=[{slot:slots[0],status:'pendiente',vehicle:'Demo',reason:'Ejemplo'}];render()");
   const [select,move,notice]=controls().slice(-3);
   assert.equal(select.options[0].value,'');assert(move.disabled);
-  select.value=run('slots[1]');select.onchange();assert(!move.disabled);
+  const initialLabel=move['aria-label'],originalStorage=new Map(storage);
+  for(const next of [1,2]){
+   select.value=run('slots['+next+']');select.onchange();assert(!move.disabled);
+   const detail='de '+run('slots[0]')+' a '+select.value;
+   assert.ok(notice.textContent.includes(detail));
+   assert.ok(notice.textContent.includes(move.textContent));
+   assert.ok(move['aria-label'].includes(detail));
+   assert.ok(run('appointments[0].slot===slots[0]'));
+   assert.deepEqual(storage,originalStorage);
+  }
   select.value='';select.onchange();assert(move.disabled);
+  assert.equal(notice.textContent,'');assert.equal(move['aria-label'],initialLabel);
   select.value=run('slots[1]');select.onchange();
   context.localStorage.setItem=()=>{throw Error('quota')};
   move.onclick();assert(run('appointments[0].slot===slots[0]'));assert.match(notice.textContent,/Se conserva/);
