@@ -192,7 +192,8 @@ test('Restaurante móvil distingue comensales, horarios y contacto',()=>{
  const mobile=fs.readFileSync('movil/index.html','utf8');
  const nodes={},select={add(){},value:'2',selectedIndex:2};
  const doc={querySelector:s=>s==='select'?select:(nodes[s]??=new Element()),createElement:()=>new Element()};
- const app=vm.createContext({document:doc,Option:class {},navigator:{}});
+ const window={location:{hash:'#/restaurante'},addEventListener(){},history:{replaceState(){}}};
+ const app=vm.createContext({document:doc,Option:class {},navigator:{},window});
  vm.runInContext(mobile.match(/<script>([\s\S]*?)<\/script>/)[1],app);
  const send=text=>{nodes.input.value=text;nodes.form.onsubmit({preventDefault(){}})};
  const last=()=>nodes['#log'].children.at(-1);
@@ -206,6 +207,39 @@ test('Restaurante móvil distingue comensales, horarios y contacto',()=>{
  send('Quiero hablar con alguien');assert.equal(last().className,'humanContact');
 });
 (async()=>{
+ {
+  const mobile=fs.readFileSync('movil/index.html','utf8');
+  const nodes={},select={add(){},selectedIndex:0},handlers={};
+  const location={origin:'https://example.test',pathname:'/movil/',search:'?test=privado',hash:'#/academia'};
+  let copied,updated;
+  const window={location,addEventListener:(key,handler)=>handlers[key]=handler,history:{replaceState:(_,title,url)=>updated=url}};
+  const navigator={clipboard:{writeText:async url=>{copied=url}}};
+  const doc={querySelector:s=>s==='select'?select:(nodes[s]??=new Element()),createElement:()=>new Element()};
+  const app=vm.createContext({document:doc,Option:class {},navigator,window});
+  vm.runInContext(mobile.match(/<script>([\s\S]*?)<\/script>/)[1],app);
+  test('Enlaces de los siete sectores y ruta desconocida',()=>{
+   assert.equal(select.selectedIndex,5);
+   const routes=['taller','peluqueria','restaurante','lavadero','estetica','academia','otro'];
+   for(const [index,route] of routes.entries()){
+    location.hash='#/'+route;handlers.hashchange();
+    assert.equal(select.selectedIndex,index);
+    assert.equal(vm.runInContext('profile',app),vm.runInContext('profiles',app)[index]);
+   }
+   location.hash='#/inexistente';handlers.hashchange();assert.equal(select.selectedIndex,0);
+   select.selectedIndex=2;select.onchange();
+   assert.equal(updated,'https://example.test/movil/#/restaurante');
+  });
+  nodes.input.value='Texto ficticio que no se comparte';
+  await nodes['#copySector'].onclick();
+  test('La copia excluye parámetros y conversación',()=>{
+   assert.equal(copied,updated);assert.match(nodes['#sectorStatus'].textContent,/copiado/);
+  });
+  delete navigator.clipboard;
+  await nodes['#copySector'].onclick();
+  test('Sin portapapeles se muestra el enlace limpio',()=>{
+   assert.equal(nodes['#sectorStatus'].textContent,'Copia este enlace de ejemplo: '+updated);
+  });
+ }
  fresh();
  for(const q of ['No arranca','Hace clic','Si','Seat León']){
   get('question').value=q;
