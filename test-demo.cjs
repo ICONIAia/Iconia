@@ -130,6 +130,32 @@ test('Desistir de la cancelación conserva el hueco en ambos paneles sin escribi
   context.previousBookings=previous;run('appointments=previousBookings;render()');delete context.previousBookings;
  }
 });
+for(const panel of ['clientBookings','adminBookings'])test('Orden semanal de pendientes y conservación del historial en '+panel,()=>{
+ const before=run('appointments'),key='iconia_appointments',saved=storage.get(key);
+ const filter=get(panel+'Filter'),oldFilter=filter.value;
+ const visible=()=>get(panel).children.filter(row=>!row.hidden).map(row=>row.children[0].textContent.split(' · ')[0]);
+ const slot=i=>run('slots['+i+']');
+ try{
+  filter.value='';
+  run("appointments=[4,5,1,0,2].map((i,n)=>({slot:slots[i],status:n===0||n===4?'cancelada':'pendiente',vehicle:'Demo',reason:'Ejemplo'}));save('iconia_appointments',appointments)");
+  const original=storage.get(key);
+  run('render()');
+  assert.deepEqual(visible(),[0,1,5,4,2].map(slot));
+  filter.value='cancelada';filter.onchange();
+  assert.deepEqual(visible(),[4,2].map(slot));
+  assert.equal(storage.get(key),original);
+  assert.equal(run('JSON.stringify(appointments)'),original);
+  filter.value='pendiente';filter.onchange();
+  const [select,move]=get(panel).children[0].children.slice(-3);
+  select.value=slot(3);select.onchange();move.onclick();
+  assert.deepEqual(visible(),[1,3,5].map(slot));
+  assert.deepEqual(JSON.parse(storage.get(key)).map(a=>a.slot),[4,5,1,3,2].map(slot));
+ }finally{
+  filter.value=oldFilter;
+  if(saved===undefined)storage.delete(key);else storage.set(key,saved);
+  context.previous=before;run('appointments=previous;render();renderAgenda()');delete context.previous;
+ }
+});
 test('Filtros independientes de agenda conservan historial y totales',()=>{
  const previous=run('appointments');
  const client=get('clientBookingsFilter'),admin=get('adminBookingsFilter');

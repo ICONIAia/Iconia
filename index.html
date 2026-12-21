@@ -301,7 +301,14 @@ function renderBookings(target){
   if(results.textContent!==text)results.textContent=text;
  }
  filter.onchange=applyFilter;
- for(const a of appointments){let d=document.createElement('div');rows.push({row:d,status:a.status});d.className='record';let title=document.createElement('strong');title.textContent=a.slot+' · SIMULADA';let p=document.createElement('p');p.textContent=a.vehicle+' · '+a.reason+' · '+(a.status==='cancelada'?'Cancelada':'Pendiente de ejemplo');d.append(title,p);if(a.status==='pendiente'){let b=document.createElement('button');b.className='secondary';b.textContent='Cancelar solicitud de ejemplo';
+ // Ordenar solo la vista. Las canceladas conservan el orden del historial.
+ function weeklyRank(record){
+  if(record.status!=='pendiente')return slots.length+1;
+  const index=slots.indexOf(record.slot);
+  return index<0?slots.length:index;
+ }
+ const ordered=appointments.slice().sort((a,b)=>weeklyRank(a)-weeklyRank(b));
+ for(const a of ordered){let d=document.createElement('div');rows.push({row:d,status:a.status});d.className='record';let title=document.createElement('strong');title.textContent=a.slot+' · SIMULADA';let p=document.createElement('p');p.textContent=a.vehicle+' · '+a.reason+' · '+(a.status==='cancelada'?'Cancelada':'Pendiente de ejemplo');d.append(title,p);if(a.status==='pendiente'){let b=document.createElement('button');b.className='secondary';b.textContent='Cancelar solicitud de ejemplo';
  b.setAttribute('aria-label',b.textContent+' · '+a.slot);
  b.onclick=()=>{
   if(!appointments.includes(a)||a.status!=='pendiente')return;
