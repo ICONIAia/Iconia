@@ -508,6 +508,28 @@ test('Cliente señala en orden los campos con solo espacios sin perder el borrad
   context.FormData=data;run('fillConfigForm()');status.textContent='';
  }
 });
+test('Probar asistente distingue el borrador de la configuración activa',()=>{
+ const form=get('config'),hint=get('demoConfigHint'),field=form.elements.name;
+ const previous=storage.get('iconia_config'),active=run('cfg'),section=run('activeSection');
+ try{
+  run("show('client')");
+  field.value='Borrador de ejemplo';form.oninput();
+  assert.match(hint.textContent,/sin los cambios del borrador/);
+  assert.equal(hint.hidden,false);
+  assert.ok(html.includes('aria-describedby="demoConfigHint" onclick="show(\'demo\')">Probar asistente'));
+  run("show('demo')");
+  assert.equal(get('botname').textContent,active.name);
+  run("show('client')");
+  assert.equal(field.value,'Borrador de ejemplo');
+  assert.equal(storage.get('iconia_config'),previous);
+  field.value=active.name;form.oninput();
+  assert.equal(hint.hidden,true);assert.equal(hint.textContent,'');
+ }finally{
+  context.priorSection=section;
+  run('fillConfigForm();show(priorSection)');delete context.priorSection;
+  get('configStatus').textContent='';
+ }
+});
 test('Cliente solicita confirmación al salir solo con ediciones pendientes o guardado fallido',()=>{
  const form=get('config'),field=form.elements.name,initial=field.value,original=run('cfg');
  const write=context.localStorage.setItem,oldFormData=context.FormData,previous=storage.get('iconia_config');
@@ -524,8 +546,11 @@ test('Cliente solicita confirmación al salir solo con ediciones pendientes o gu
   field.value='   ';form.oninput();submit();assert.equal(exitHandlers.size,1);
   context.localStorage.setItem=()=>{throw Error('quota')};
   field.value='Demo temporal';form.oninput();submit();assert.equal(exitHandlers.size,1);
+  assert.match(get('demoConfigHint').textContent,/configuración temporal/);
+  assert.equal(get('demoConfigHint').hidden,false);
   form.oninput();assert.equal(exitHandlers.size,1);
   context.localStorage.setItem=write;submit();assert.equal(exitHandlers.size,0);
+  assert.equal(get('demoConfigHint').hidden,true);
  }finally{
   context.localStorage.setItem=write;context.FormData=oldFormData;
   if(previous===undefined)storage.delete('iconia_config');else storage.set('iconia_config',previous);
