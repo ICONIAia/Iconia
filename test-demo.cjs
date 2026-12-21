@@ -156,6 +156,32 @@ for(const panel of ['clientBookings','adminBookings'])test('Orden semanal de pen
   context.previous=before;run('appointments=previous;render();renderAgenda()');delete context.previous;
  }
 });
+test('Semana simulada en ambos paneles independiente de filtros y sin detalles de la cita',()=>{
+ const panels=['clientBookings','adminBookings'],before=run('appointments');
+ const filters=panels.map(id=>get(id+'Filter').value);
+ function check(busy){
+  for(const id of panels){
+   const rows=get(id+'Week').children;
+   assert.equal(rows.length,6);
+   rows.forEach((row,i)=>assert.deepEqual(row.children.map(child=>child.textContent),
+    [run('slots['+i+']'),busy.includes(i)?'Ocupado':'Libre']));
+  }
+ }
+ try{
+  for(const id of panels){
+   assert.equal(html.split('id="'+id+'Week"').length,2);
+   get(id+'Filter').value='cancelada';
+  }
+  run('appointments=[];render()');check([]);
+  run("appointments=slots.map(slot=>({slot,status:'pendiente',vehicle:'Demo',reason:'Ejemplo'}));render()");
+  check([0,1,2,3,4,5]);
+  run("appointments[0].status='cancelada';render()");check([1,2,3,4,5]);
+  run("appointments[4].slot=slots[0];render()");check([0,1,2,3,5]);
+ }finally{
+  panels.forEach((id,i)=>get(id+'Filter').value=filters[i]);
+  context.previous=before;run('appointments=previous;render()');delete context.previous;
+ }
+});
 test('Filtros independientes de agenda conservan historial y totales',()=>{
  const previous=run('appointments');
  const client=get('clientBookingsFilter'),admin=get('adminBookingsFilter');
