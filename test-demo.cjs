@@ -274,6 +274,36 @@ test('La demo enlaza a las tarifas de IconIA sin compartir la consulta',()=>{
  assert.equal(html.split('id="tarifas"').length,2);
  assert.match(html,/id="tarifas"><h2>Planes mensuales<\/h2><p>7 días de prueba cuando el servicio esté operativo\.<br>Sin tarjeta ni renovación automática\./);
 });
+test('Cliente muestra límites compatibles con el guardado y distingue ediciones locales',()=>{
+ const form=get('config'),status=get('configStatus'),original=run('cfg'),oldFormData=context.FormData;
+ const previous=storage.get('iconia_config');
+ try{
+  for(const [key,max] of Object.entries({services:500,name:80,hours:160,contact:160})){
+   const field=form.elements[key];
+   assert.ok(html.includes('name="'+key+'" maxlength="'+max+'"'));
+   assert.ok(html.includes('aria-describedby="count-'+key+'"'));
+   field.maxLength=max;
+   const before=field.value;
+   field.value='x'.repeat(max);form.oninput();
+   assert.equal(get('count-'+key).textContent,max+' de '+max);
+   assert.match(status.textContent,/sin guardar/);
+   field.value=before;form.oninput();assert.equal(status.textContent,'');
+  }
+  assert.equal(storage.get('iconia_config'),previous);
+  context.FormData=function(){return Object.entries(form.elements).map(([k,f])=>[k,f.value])};
+  form.elements.services.value='x'.repeat(500);form.oninput();
+  form.onsubmit({target:form,preventDefault(){}});
+  assert.match(status.textContent,/guardada/);
+  assert.equal(JSON.parse(storage.get('iconia_config')).services.length,500);
+  form.elements.services.value='Demo';form.oninput();
+  assert.match(status.textContent,/sin guardar/);
+ }finally{
+  context.FormData=oldFormData;context.savedCfg=original;
+  run('cfg=savedCfg;fillConfigForm()');delete context.savedCfg;
+  if(previous===undefined)storage.delete('iconia_config');else storage.set('iconia_config',previous);
+  status.textContent='';
+ }
+});
 test('Cliente anuncia un único resumen de citas simuladas',()=>{
  const panel=html.split('<section id="client"')[1].split('</section>')[0];
  assert.equal((panel.match(/id="clientBookingsSummary"/g)||[]).length,1);
