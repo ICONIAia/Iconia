@@ -214,11 +214,22 @@ for(const panel of ['clientBookings','adminBookings'])test('Buscar citas sin til
   const results=get(panel+'Results');
   assert.equal(visible(panel),0);assert.match(results.textContent,/1 coincidencia en «Pendientes»/);
   assert.equal(filter.value,'cancelada');assert.equal(search.value,'10:00 revision');
-  query('sinresultado');assert.match(results.textContent,/Sin coincidencias/);
+  const reveal=get(panel+'Reveal');
+  assert.equal(reveal.hidden,false);assert.match(reveal.textContent,/Pendientes/);
+  let focused=false;
+  results.focus=()=>{focused=true};
+  try{reveal.onclick()}finally{delete results.focus}
+  assert.ok(focused);assert.equal(reveal.hidden,true);
+  assert.equal(filter.value,'pendiente');assert.equal(search.value,'10:00 revision');
+  assert.equal(visible(panel),1);assert.equal(visible(other),2);
+  query('sinresultado');assert.equal(reveal.hidden,true);assert.match(results.textContent,/Sin coincidencias/);
   assert.doesNotMatch(results.textContent,/«Pendientes»/);
   filter.value='pendiente';filter.onchange();query('aceite');
   assert.match(results.textContent,/1 coincidencia en «Canceladas»/);
-  query('leon');assert.equal(visible(panel),1);
+  assert.match(reveal.textContent,/Canceladas/);reveal.onclick();
+  assert.equal(filter.value,'cancelada');assert.equal(search.value,'aceite');
+  assert.equal(visible(panel),1);assert.equal(reveal.hidden,true);
+  query('leon');assert.equal(visible(panel),1);assert.equal(reveal.hidden,true);
   assert.doesNotMatch(results.textContent,/«Canceladas»/);
   filter.value='cancelada';filter.onchange();query('10:00 revision');
   const reset=get(panel+'Reset'),otherSearch=get(other+'Search');
@@ -351,7 +362,7 @@ test('La búsqueda cuenta solo las citas coincidentes ocultas por estado',()=>{
   filter.value='pendiente';search.value='aceite';
   run("appointments=['Aceite','Frenos','Aceite'].map((reason,i)=>({slot:slots[i],status:'cancelada',vehicle:'Demo',reason}));render()");
   assert.match(get('clientBookingsResults').textContent,/2 coincidencias en «Canceladas»/);
-  filter.value='cancelada';filter.onchange();
+  get('clientBookingsReveal').onclick();
   assert.equal(get('clientBookings').children.filter(row=>!row.hidden).length,2);
  }finally{
   [filter.value,search.value]=before;
