@@ -333,6 +333,35 @@ test('Cliente solicita confirmación al salir solo con ediciones pendientes o gu
   get('configStatus').textContent='';
  }
 });
+test('Deshacer ediciones de Cliente requiere confirmación y conserva los datos activos',()=>{
+ const form=get('config'),undo=get('undoConfig'),ask=context.confirm,write=context.localStorage.setItem;
+ const initial=Object.entries(form.elements).map(([key,f])=>[key,f.value]);
+ const bookings=run('JSON.stringify(appointments)');
+ try{
+  context.localStorage.setItem=()=>assert.fail('Deshacer no debe guardar');
+  assert.match(html,/<button type="button" id="undoConfig"/);
+  assert.equal(undo.disabled,true);
+  for(const [key] of initial)form.elements[key].value='Editado';
+  form.oninput();assert.equal(undo.disabled,false);
+  context.confirm=()=>false;undo.onclick();
+  assert.ok(initial.every(([key])=>form.elements[key].value==='Editado'));
+  assert.equal(exitHandlers.size,1);
+  context.confirm=()=>true;undo.onclick();
+  for(const [key,value] of initial){
+   assert.equal(form.elements[key].value,value);
+   assert.equal(get('count-'+key).textContent,value.length+' de '+form.elements[key].maxLength);
+  }
+  assert.equal(undo.disabled,true);assert.equal(exitHandlers.size,0);
+  assert.equal(run('JSON.stringify(appointments)'),bookings);
+  run('configTemporary=true');
+  form.elements.name.value='Borrador';form.oninput();undo.onclick();
+  assert.match(get('configStatus').textContent,/temporal/);
+  assert.equal(exitHandlers.size,1);
+ }finally{
+  context.confirm=ask;context.localStorage.setItem=write;
+  run('configTemporary=false;fillConfigForm()');get('configStatus').textContent='';
+ }
+});
 test('Cliente anuncia un único resumen de citas simuladas',()=>{
  const panel=html.split('<section id="client"')[1].split('</section>')[0];
  assert.equal((panel.match(/id="clientBookingsSummary"/g)||[]).length,1);
