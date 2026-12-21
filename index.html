@@ -271,6 +271,14 @@ if(!navigator.gpu){el('aiStatus').textContent='Modo programado · WebGPU no disp
 function useRules(t){return (awaitingVisit&&!!shortReply(t))||!!safety(t)||booking>0||/cita|reserv|hueco|agendar|horario|abre|cierra|contact|telefono|servicios|precio|presupuesto|coste|cuanto|pago|bizum|cancel|reiniciar|freno|presion de aceite/.test(t)}
 el('chat').onsubmit=async e=>{e.preventDefault();if(busy)return;let q=el('question').value.trim();if(!q)return;let generation=session;msg(q,true);el('question').value='';if(wantsContact(q)){if(safety(normalize(q)))msg(answer(q));showContact(el('messages'));return}const isRule=useRules(normalize(q));let fallback=answer(q),response=fallback;history.push({role:'user',content:q});if(ai&&!isRule&&!awaitingVisit){setBusy(true);try{let result=await ai.chat.completions.create({messages:[{role:'system',content:systemPrompt+' Nombre de ejemplo: '+cfg.name+'. Servicios: '+cfg.services+'. Vehículo conocido: '+car+' '+motor+'.'},...history.slice(-12)],temperature:0.35,max_tokens:180});let generated=result.choices?.[0]?.message?.content?.trim();if(!generated)throw Error('Respuesta vacía');if(/(?:cita|reserva).{0,30}(?:confirmada|reservada)|\d+\s*(?:€|euros)|\b(?:bizum|iban)\b/i.test(generated))throw Error('Respuesta fuera de las condiciones de la demo');response=generated;el('aiStatus').textContent='IA generativa local activa · agenda y seguridad por reglas'}catch(e){el('aiStatus').textContent='Respuesta de respaldo programada. La generación falló o no superó el filtro.'}finally{setBusy(false)}}if(generation!==session)return;awaitingVisit=visitPrompt(response);history.push({role:'assistant',content:response});msg(response)};
 function renderBookings(target){
+ // Comparar justo antes de guardar, incluso si el aviso de otra pestaña sigue pendiente.
+ const version=JSON.stringify(get('iconia_appointments',null));
+ function canApplyChange(record){
+  const current=JSON.stringify(get('iconia_appointments',null));
+  if(version===current&&appointments.includes(record)&&record.status==='pendiente')return true;
+  summary.textContent='La agenda simulada ha cambiado. No se aplicó la acción. Revisa las citas actualizadas antes de volver a intentarlo.';
+  return false;
+ }
  const free=availableSlots();
  const pending=appointments.filter(a=>a.status==='pendiente').length;
  const cancelled=appointments.filter(a=>a.status==='cancelada').length;
@@ -298,6 +306,7 @@ function renderBookings(target){
  b.onclick=()=>{
   if(!appointments.includes(a)||a.status!=='pendiente')return;
   if(!confirm('¿Cancelar esta cita simulada?\n'+a.slot+'\n\nPulsa Aceptar para liberar el horario de ejemplo.'))return;
+  if(!canApplyChange(a))return;
   a.status='cancelada';const persisted=save('iconia_appointments',appointments);render();renderAgenda();if(!persisted){for(const id of ['clientBookings','adminBookings']){const notice=document.createElement('p');notice.setAttribute('role','status');notice.textContent='Cancelación temporal: no se pudo guardar en este navegador. Puede reaparecer al recargar.';el(id).append(notice)}}};d.append(b);if(!free.length){root.append(d);continue}
  const change=document.createElement('select');
  change.setAttribute('aria-label','Nuevo horario ficticio para la cita del '+a.slot);
@@ -312,7 +321,8 @@ function renderBookings(target){
  move.onclick=()=>{
   const next=change.value;
   if(!next)return;
-  if(!appointments.includes(a)||a.status!=='pendiente'||!availableSlots().includes(next)){
+  if(!canApplyChange(a))return;
+  if(!availableSlots().includes(next)){
    render();renderAgenda();
    el(target+'Summary').textContent+=' La cita o el horario han cambiado. Revisa las opciones de ejemplo.';
    return;
