@@ -481,6 +481,33 @@ test('Cliente muestra límites compatibles con el guardado y distingue ediciones
   status.textContent='';
  }
 });
+test('Cliente señala en orden los campos con solo espacios sin perder el borrador',()=>{
+ const form=get('config'),status=get('configStatus'),data=context.FormData;
+ const previous=storage.get('iconia_config'),active=run('cfg');
+ const labels={name:'Nombre del negocio',hours:'Horario',services:'Servicios',contact:'Contacto'};
+ let focused;
+ try{
+  context.FormData=function(){return Object.entries(form.elements).map(([k,f])=>[k,f.value])};
+  for(const key of Object.keys(labels)){
+   form.elements[key].value='   ';
+   form.elements[key].focus=()=>{focused=key};
+  }
+  for(const [key,label] of Object.entries(labels)){
+   form.oninput();
+   const draft=Object.values(form.elements).map(f=>f.value);
+   form.onsubmit({target:form,preventDefault(){}});
+   assert.equal(focused,key);
+   assert.ok(status.textContent.includes(label));
+   assert.deepEqual(Object.values(form.elements).map(f=>f.value),draft);
+   assert.equal(storage.get('iconia_config'),previous);
+   assert.equal(run('cfg'),active);
+   form.elements[key].value='Ejemplo';
+  }
+ }finally{
+  for(const key of Object.keys(labels))delete form.elements[key].focus;
+  context.FormData=data;run('fillConfigForm()');status.textContent='';
+ }
+});
 test('Cliente solicita confirmación al salir solo con ediciones pendientes o guardado fallido',()=>{
  const form=get('config'),field=form.elements.name,initial=field.value,original=run('cfg');
  const write=context.localStorage.setItem,oldFormData=context.FormData,previous=storage.get('iconia_config');
