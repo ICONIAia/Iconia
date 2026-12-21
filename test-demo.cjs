@@ -202,6 +202,17 @@ for(const panel of ['clientBookings','adminBookings'])test('Buscar citas sin til
   query('10:00 revision');assert.equal(visible(panel),1);
   filter.value='cancelada';filter.onchange();
   assert.equal(visible(panel),0);assert.match(get(panel+'Results').textContent,/Sin coincidencias/);
+  const reset=get(panel+'Reset'),otherSearch=get(other+'Search');
+  assert(html.includes('id="'+panel+'Reset" aria-controls="'+panel+'"'));
+  assert.equal(reset.disabled,false);
+  otherSearch.value='aceite';otherSearch.oninput();
+  reset.onclick();
+  assert.equal(search.value,'');assert.equal(filter.value,'');
+  assert.equal(visible(panel),2);assert.equal(reset.disabled,true);
+  assert.equal(get(panel+'Results').textContent,'');
+  assert.equal(otherSearch.value,'aceite');assert.equal(visible(other),1);
+  otherSearch.value='';otherSearch.oninput();
+  filter.value='cancelada';filter.onchange();assert.equal(reset.disabled,false);
   query('aceite');assert.equal(visible(panel),1);
   assert.match(get(panel+'Results').textContent,/1 de 2/);
   run('render()');assert.equal(visible(panel),1);
