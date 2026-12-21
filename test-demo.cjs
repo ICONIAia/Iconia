@@ -252,6 +252,35 @@ test('Filtros independientes de agenda conservan historial y totales',()=>{
   run("appointments=previous;save('iconia_appointments',appointments);render();renderAgenda()");delete context.previous;
  }
 });
+test('Abrir las citas simuladas desde el taller conserva el chat y muestra la nueva solicitud',()=>{
+ const previous=run('appointments'),saved=storage.get('iconia_appointments'),section=run('activeSection');
+ const link=get('viewDemoBookings'),filter=get('clientBookingsFilter'),search=get('clientBookingsSearch');
+ const state=filter.value,query=search.value;
+ try{
+  run("appointments=[];save('iconia_appointments',appointments);show('demo');offerAgenda()");
+  assert.equal(link.hidden,true);
+  filter.value='cancelada';search.value='sin coincidencias';
+  get('slot').value=run('slots[0]');get('slot').onchange();
+  get('agendaForm').onsubmit({preventDefault(){}});
+  assert.equal(link.hidden,false);
+  const last=get('messages').children.at(-1),snapshot=Array.from(storage);
+  assert.match(last.textContent,/SIMULADA/);
+  link.onclick();
+  assert.equal(context.window.location.hash,'#/client');
+  assert.equal(filter.value,'');assert.equal(search.value,'');
+  const rows=get('clientBookings').children;
+  assert.equal(rows.length,1);assert.equal(rows[0].hidden,false);
+  assert.ok(rows[0].children[0].textContent.includes(run('slots[0]')));
+  run("show('demo')");
+  assert.equal(get('messages').children.at(-1),last);
+  assert.deepEqual(Array.from(storage),snapshot);
+ }finally{
+  filter.value=state;search.value=query;
+  if(saved===undefined)storage.delete('iconia_appointments');else storage.set('iconia_appointments',saved);
+  context.previous=previous;context.oldSection=section;
+  run('appointments=previous;show(oldSection);render();renderAgenda()');delete context.previous;delete context.oldSection;
+ }
+});
 test('La agenda nunca sustituye un hueco ocupado por otro al actualizar',()=>{
  const previous=run('appointments'),select=get('slot'),button=get('bookBtn');
  const submit=()=>get('agendaForm').onsubmit({preventDefault(){}});
