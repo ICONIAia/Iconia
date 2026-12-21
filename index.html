@@ -94,12 +94,16 @@ footer,small{color:#4d6269}a:focus-visible,button:focus-visible{outline:3px soli
 <select id="clientBookingsFilter" aria-controls="clientBookings">
 <option value="">Todas las citas</option><option value="pendiente">Pendientes</option><option value="cancelada">Canceladas</option>
 </select>
+<label for="clientBookingsSearch">Buscar en citas simuladas</label>
+<input type="search" id="clientBookingsSearch" aria-controls="clientBookings" placeholder="Día, hora, vehículo o motivo" maxlength="100" autocomplete="off">
 <p id="clientBookingsResults" role="status" aria-atomic="true"></p><div id="clientBookings"></div></div></section><section id="admin" hidden><div class="card"><h2>Panel de administración · demo</h2><p class="notice">Solo datos de prueba de este navegador. No hay acceso privado, usuarios reales ni ingresos registrados.</p><p id="count"></p><p id="commercialSummary" role="status"></p><div id="leads"></div><h3>Seguimiento comercial · datos ficticios</h3><form id="leadForm"><label>Negocio de ejemplo<input name="business" maxlength="80" required placeholder="Taller ficticio A"></label><label>Plan<select name="plan"><option>Básico</option><option>Profesional</option><option>Premium</option></select></label><button>Añadir oportunidad simulada</button></form><p id="leadStatus" role="status"></p><h3>Agenda local</h3><p class="agendaSummary" id="adminBookingsSummary" role="status" aria-atomic="true"></p><details class="demoWeek"><summary>Semana simulada · Ver horarios</summary>
 <small>Horarios de ejemplo sin disponibilidad real.</small>
 <ul id="adminBookingsWeek" aria-label="Horarios simulados de la semana"></ul></details><label for="adminBookingsFilter">Filtrar citas de ejemplo</label>
 <select id="adminBookingsFilter" aria-controls="adminBookings">
 <option value="">Todas las citas</option><option value="pendiente">Pendientes</option><option value="cancelada">Canceladas</option>
 </select>
+<label for="adminBookingsSearch">Buscar en citas simuladas</label>
+<input type="search" id="adminBookingsSearch" aria-controls="adminBookings" placeholder="Día, hora, vehículo o motivo" maxlength="100" autocomplete="off">
 <p id="adminBookingsResults" role="status" aria-atomic="true"></p><div id="adminBookings"></div><div class="row"><button onclick="exportData()">Exportar datos de ejemplo</button><label>Restaurar copia ficticia<input id="backupImport" type="file" accept=".json,application/json"></label><p id="backupStatus" role="status"></p><button class="secondary" onclick="clearData()">Borrar datos de ejemplo</button></div></div><div class="card"><h2>Pagos</h2><p>Bizum preferente; transferencia y Stripe como alternativas previstas. Cobros desactivados hasta que el servicio esté operativo y los requisitos fiscales y legales estén confirmados. <strong>Estado: bloqueado.</strong> Prueba prevista de siete días, sin tarjeta ni renovación automática.</p><h3>Lista de preparación de cobros</h3><p>Simulación de requisitos, no permite activar pagos ni accesos reales.</p><form id="paymentChecklist"><label><input type="checkbox" name="service" style="width:auto"> Servicio operativo comprobado (simulado)</label><label><input type="checkbox" name="legal" style="width:auto"> Requisitos legales y fiscales confirmados (simulado)</label><label><input type="checkbox" name="verified" style="width:auto"> Ingreso verificado (simulado)</label></form><p id="paymentChecklistStatus" role="status">Requisitos pendientes. Cobros reales bloqueados.</p></div></section></main><footer>IconIA · Prototipo local sin autenticación real ni servidor</footer><script>const get=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}},save=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v));return true}catch{return false}};let cfg=get('iconia_config',{name:'Taller Demo',hours:'Lunes a viernes, 9:00–18:00',services:'Mantenimiento, diagnosis y reparación',contact:'Solicita una cita al negocio'});let leads=get('iconia_leads',[]);if(!Array.isArray(leads))leads=[];let appointments=get('iconia_appointments',[]);if(!Array.isArray(appointments))appointments=[];let session=0;const el=id=>document.getElementById(id);
 const sectionTitles={home:'Asistentes para negocios',demo:'Demo del taller',client:'Cliente · demo',admin:'Administración · demo'};
 let activeSection;
@@ -353,21 +357,26 @@ function renderBookings(target){
   if(isFree)item.className='free';
   item.append(time,state);week.append(item);
  }
+ const search=el(target+'Search');
  const root=el(target),filter=el(target+'Filter'),results=el(target+'Results');
  root.replaceChildren();
  const rows=[];
  function applyFilter(){
+  const terms=normalize(search.value).split(/\s+/).filter(Boolean);
   let visible=0;
-  for(const {row,status} of rows){
-   row.hidden=!!filter.value&&filter.value!==status;
+  for(const {row,status,keywords} of rows){
+   row.hidden=(!!filter.value&&filter.value!==status)||!terms.every(term=>keywords.includes(term));
    if(!row.hidden)visible++;
   }
   const state=filter.value==='pendiente'?'pendientes':'canceladas';
   const text=!rows.length?'No hay solicitudes ficticias guardadas.':
+   terms.length?(visible?'Citas simuladas encontradas: '+visible+' de '+rows.length:
+   'Sin coincidencias. Revisa la búsqueda o el filtro de estado.'):
    !filter.value?'':visible?'Citas '+state+' en esta demo: '+visible:
    'No hay citas '+state+' en esta demo. Elige «Todas las citas» para ver el historial.';
   if(results.textContent!==text)results.textContent=text;
  }
+ search.oninput=applyFilter;
  filter.onchange=applyFilter;
  // Ordenar solo la vista. Las canceladas conservan el orden del historial.
  function weeklyRank(record){
@@ -376,7 +385,7 @@ function renderBookings(target){
   return index<0?slots.length:index;
  }
  const ordered=appointments.slice().sort((a,b)=>weeklyRank(a)-weeklyRank(b));
- for(const a of ordered){let d=document.createElement('div');rows.push({row:d,status:a.status});d.className='record';let title=document.createElement('strong');title.textContent=a.slot+' · SIMULADA';let p=document.createElement('p');p.textContent=a.vehicle+' · '+a.reason+' · '+(a.status==='cancelada'?'Cancelada':'Pendiente de ejemplo');d.append(title,p);if(a.status==='pendiente'){let b=document.createElement('button');b.className='secondary';b.textContent='Cancelar solicitud de ejemplo';
+ for(const a of ordered){let d=document.createElement('div');rows.push({row:d,status:a.status,keywords:normalize([a.slot,a.vehicle,a.reason].join(' '))});d.className='record';let title=document.createElement('strong');title.textContent=a.slot+' · SIMULADA';let p=document.createElement('p');p.textContent=a.vehicle+' · '+a.reason+' · '+(a.status==='cancelada'?'Cancelada':'Pendiente de ejemplo');d.append(title,p);if(a.status==='pendiente'){let b=document.createElement('button');b.className='secondary';b.textContent='Cancelar solicitud de ejemplo';
  b.setAttribute('aria-label',b.textContent+' · '+a.slot);
  b.onclick=()=>{
   if(!appointments.includes(a)||a.status!=='pendiente')return;
