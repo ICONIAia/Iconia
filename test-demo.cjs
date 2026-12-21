@@ -11,7 +11,11 @@ class Element{
 }
 const elements={},storage=new Map(), get=id=>elements[id]??=new Element();
 const context=vm.createContext({document:{getElementById:get,createElement:()=>new Element(),querySelectorAll:()=>[]},localStorage:{getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v)},navigator:{},console,confirm:()=>true});
-context.window={location:{},addEventListener(){}};
+const exitHandlers=new Set();
+context.window={location:{},
+ addEventListener(type,fn){if(type==='beforeunload')exitHandlers.add(fn)},
+ removeEventListener(type,fn){if(type==='beforeunload')exitHandlers.delete(fn)}
+};
 const html=fs.readFileSync('index.html','utf8');
 vm.runInContext(html.match(/<script>([\s\S]*?)<\/script>/)[1],context);
 let tests=0;function test(name,fn){fn();tests++;console.log('PASS '+name)}
@@ -302,6 +306,31 @@ test('Cliente muestra límites compatibles con el guardado y distingue ediciones
   run('cfg=savedCfg;fillConfigForm()');delete context.savedCfg;
   if(previous===undefined)storage.delete('iconia_config');else storage.set('iconia_config',previous);
   status.textContent='';
+ }
+});
+test('Cliente solicita confirmación al salir solo con ediciones pendientes o guardado fallido',()=>{
+ const form=get('config'),field=form.elements.name,initial=field.value,original=run('cfg');
+ const write=context.localStorage.setItem,oldFormData=context.FormData,previous=storage.get('iconia_config');
+ const submit=()=>form.onsubmit({target:form,preventDefault(){}});
+ try{
+  assert.equal(exitHandlers.size,0);
+  field.value='Demo editada';form.oninput();form.oninput();
+  assert.equal(exitHandlers.size,1);
+  const event={preventDefault(){this.prevented=true}};
+  for(const handler of exitHandlers)handler(event);
+  assert.equal(event.prevented,true);assert.equal(event.returnValue,true);
+  field.value=initial;form.oninput();assert.equal(exitHandlers.size,0);
+  context.FormData=function(){return Object.entries(form.elements).map(([k,f])=>[k,f.value])};
+  field.value='   ';form.oninput();submit();assert.equal(exitHandlers.size,1);
+  context.localStorage.setItem=()=>{throw Error('quota')};
+  field.value='Demo temporal';form.oninput();submit();assert.equal(exitHandlers.size,1);
+  form.oninput();assert.equal(exitHandlers.size,1);
+  context.localStorage.setItem=write;submit();assert.equal(exitHandlers.size,0);
+ }finally{
+  context.localStorage.setItem=write;context.FormData=oldFormData;
+  if(previous===undefined)storage.delete('iconia_config');else storage.set('iconia_config',previous);
+  context.savedCfg=original;run('cfg=savedCfg;fillConfigForm();el("botname").textContent=cfg.name');delete context.savedCfg;
+  get('configStatus').textContent='';
  }
 });
 test('Cliente anuncia un único resumen de citas simuladas',()=>{
