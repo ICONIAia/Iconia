@@ -311,6 +311,30 @@ for(const panel of ['clientBookings','adminBookings']){
   }
  });
 }
+for(const panel of ['client','admin']){
+ test('Acceso a la agenda de '+panel+' conserva filtros, borrador y ruta',()=>{
+  const section=html.split('<section id="'+panel+'"')[1].split('</section>')[0];
+  const shortcut=section.indexOf('id="'+panel+'AgendaShortcut"');
+  assert.ok(shortcut>0 && shortcut<section.indexOf('<form'));
+  assert.ok(section.includes('id="'+panel+'AgendaTitle" tabindex="-1"'));
+  const title=get(panel+'AgendaTitle'),filter=get(panel+'BookingsFilter'),search=get(panel+'BookingsSearch');
+  const field=get('config').elements.name,hash=context.window.location.hash;
+  const before=[title.focus,title.scrollIntoView,filter.value,search.value,field.value];
+  const events=[];
+  try{
+   filter.value='pendiente';search.value='lunes';field.value='Borrador ficticio';
+   title.focus=options=>events.push(options.preventScroll);
+   title.scrollIntoView=options=>events.push(options.block);
+   get(panel+'AgendaShortcut').onclick();
+   assert.deepEqual(events,[true,'start']);
+   assert.equal(context.window.location.hash,hash);
+   assert.equal(filter.value,'pendiente');assert.equal(search.value,'lunes');
+   assert.equal(field.value,'Borrador ficticio');
+  }finally{
+   [title.focus,title.scrollIntoView,filter.value,search.value,field.value]=before;
+  }
+ });
+}
 test('Filtros independientes de agenda conservan historial y totales',()=>{
  const previous=run('appointments');
  const client=get('clientBookingsFilter'),admin=get('adminBookingsFilter');
