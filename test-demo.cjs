@@ -217,11 +217,18 @@ test('Restaurante móvil distingue comensales, horarios y contacto',()=>{
   const doc={querySelector:s=>s==='select'?select:(nodes[s]??=new Element()),createElement:()=>new Element()};
   const app=vm.createContext({document:doc,Option:class {},navigator,window});
   vm.runInContext(mobile.match(/<script>([\s\S]*?)<\/script>/)[1],app);
-  test('Enlaces de los siete sectores y ruta desconocida',()=>{
+  test('Enlaces desde portada a los siete perfiles móviles y ruta desconocida',()=>{
    assert.equal(select.selectedIndex,5);
    const routes=['taller','peluqueria','restaurante','lavadero','estetica','academia','otro'];
+   const picker=html.split('<details class="sectorPicker">')[1].split('</details>')[0];
+   assert.match(picker,/reservas son simuladas/);
+   const links=Array.from(picker.matchAll(/<a href="([^"]+)">([^<]+)<\/a>/g));
+   assert.equal(links.length,routes.length);
    for(const [index,route] of routes.entries()){
-    location.hash='#/'+route;handlers.hashchange();
+    const url=new URL(links[index][1],'https://example.test/Iconia/');
+    assert.equal(url.href,'https://example.test/Iconia/movil/#/'+route);
+    location.hash=url.hash;handlers.hashchange();
+    assert.equal(links[index][2],vm.runInContext('profile[0]',app));
     assert.equal(select.selectedIndex,index);
     assert.equal(vm.runInContext('profile',app),vm.runInContext('profiles',app)[index]);
    }
