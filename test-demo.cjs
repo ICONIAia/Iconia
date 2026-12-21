@@ -79,6 +79,29 @@ for(const panel of ['clientBookings','adminBookings'])test('Cambio explícito y 
   run("appointments=previous;save('iconia_appointments',appointments);render();renderAgenda()");delete context.previous;
  }
 });
+test('Desistir de la cancelación conserva el hueco en ambos paneles sin escribir',()=>{
+ const previous=run('appointments'),ask=context.confirm,write=context.localStorage.setItem;
+ let writes=0;
+ try{
+  context.localStorage.setItem=()=>{writes++};
+  run("appointments=slots.slice(0,2).map(slot=>({slot,status:'pendiente',vehicle:'Demo',reason:'Ejemplo'}));render()");
+  for(const panel of ['clientBookings','adminBookings']){
+   let prompt='';
+   context.confirm=message=>{prompt=message;return false};
+   const button=get(panel).children[1].children.find(b=>b.textContent==='Cancelar solicitud de ejemplo');
+   const slot=run('slots[1]');
+   assert.ok(button['aria-label'].includes(slot));
+   button.onclick();
+   assert.ok(prompt.includes(slot)&&!prompt.includes(run('slots[0]')));
+   assert.match(prompt,/simulada/i);
+   assert(run("appointments.every(a=>a.status==='pendiente'&&!availableSlots().includes(a.slot))"));
+   assert.equal(writes,0);
+  }
+ }finally{
+  context.confirm=ask;context.localStorage.setItem=write;
+  context.previousBookings=previous;run('appointments=previousBookings;render()');delete context.previousBookings;
+ }
+});
 test('Filtros independientes de agenda conservan historial y totales',()=>{
  const previous=run('appointments');
  const client=get('clientBookingsFilter'),admin=get('adminBookingsFilter');

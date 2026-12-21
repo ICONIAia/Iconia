@@ -293,7 +293,12 @@ function renderBookings(target){
   if(results.textContent!==text)results.textContent=text;
  }
  filter.onchange=applyFilter;
- for(const a of appointments){let d=document.createElement('div');rows.push({row:d,status:a.status});d.className='record';let title=document.createElement('strong');title.textContent=a.slot+' · SIMULADA';let p=document.createElement('p');p.textContent=a.vehicle+' · '+a.reason+' · '+(a.status==='cancelada'?'Cancelada':'Pendiente de ejemplo');d.append(title,p);if(a.status==='pendiente'){let b=document.createElement('button');b.className='secondary';b.textContent='Cancelar solicitud de ejemplo';b.onclick=()=>{a.status='cancelada';const persisted=save('iconia_appointments',appointments);render();renderAgenda();if(!persisted){for(const id of ['clientBookings','adminBookings']){const notice=document.createElement('p');notice.setAttribute('role','status');notice.textContent='Cancelación temporal: no se pudo guardar en este navegador. Puede reaparecer al recargar.';el(id).append(notice)}}};d.append(b);if(!free.length){root.append(d);continue}
+ for(const a of appointments){let d=document.createElement('div');rows.push({row:d,status:a.status});d.className='record';let title=document.createElement('strong');title.textContent=a.slot+' · SIMULADA';let p=document.createElement('p');p.textContent=a.vehicle+' · '+a.reason+' · '+(a.status==='cancelada'?'Cancelada':'Pendiente de ejemplo');d.append(title,p);if(a.status==='pendiente'){let b=document.createElement('button');b.className='secondary';b.textContent='Cancelar solicitud de ejemplo';
+ b.setAttribute('aria-label',b.textContent+' · '+a.slot);
+ b.onclick=()=>{
+  if(!appointments.includes(a)||a.status!=='pendiente')return;
+  if(!confirm('¿Cancelar esta cita simulada?\n'+a.slot+'\n\nPulsa Aceptar para liberar el horario de ejemplo.'))return;
+  a.status='cancelada';const persisted=save('iconia_appointments',appointments);render();renderAgenda();if(!persisted){for(const id of ['clientBookings','adminBookings']){const notice=document.createElement('p');notice.setAttribute('role','status');notice.textContent='Cancelación temporal: no se pudo guardar en este navegador. Puede reaparecer al recargar.';el(id).append(notice)}}};d.append(b);if(!free.length){root.append(d);continue}
  const change=document.createElement('select');
  change.setAttribute('aria-label','Nuevo horario ficticio para la cita del '+a.slot);
  const prompt=document.createElement('option');
