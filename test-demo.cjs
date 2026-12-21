@@ -79,6 +79,34 @@ for(const panel of ['clientBookings','adminBookings'])test('Cambio explícito y 
   run("appointments=previous;save('iconia_appointments',appointments);render();renderAgenda()");delete context.previous;
  }
 });
+for(const panel of ['clientBookings','adminBookings']){
+ for(const action of ['cancelar','mover'])test('Otra pestaña cambia la agenda antes de '+action+' en '+panel,()=>{
+  const before=run('appointments'),ask=context.confirm,key='iconia_appointments',saved=storage.get(key);
+  try{
+   run("appointments=[{id:'demo',slot:slots[0],status:'pendiente',vehicle:'Demo',reason:'Ejemplo'}];save('iconia_appointments',appointments);render()");
+   const controls=get(panel).children[0].children;
+   const updated=JSON.stringify([{...JSON.parse(storage.get(key))[0],slot:run('slots[2]')}]);
+   if(action==='cancelar'){
+    context.confirm=()=>{storage.set(key,updated);return true};
+    controls.find(b=>b.textContent==='Cancelar solicitud de ejemplo').onclick();
+   }else{
+    const [select,move]=controls.slice(-3);
+    select.value=run('slots[1]');select.onchange();
+    storage.set(key,updated);move.onclick();
+   }
+   assert.equal(storage.get(key),updated);
+   assert.match(get(panel+'Summary').textContent,/No se aplicó/);
+   run("storageSyncIconia({key:'iconia_appointments'})");
+   for(const id of ['clientBookings','adminBookings']){
+    assert.ok(get(id).children[0].children[0].textContent.includes(run('slots[2]')));
+   }
+  }finally{
+   context.confirm=ask;
+   if(saved===undefined)storage.delete(key);else storage.set(key,saved);
+   context.previous=before;run('appointments=previous;render();renderAgenda()');delete context.previous;
+  }
+ });
+}
 test('Desistir de la cancelación conserva el hueco en ambos paneles sin escribir',()=>{
  const previous=run('appointments'),ask=context.confirm,write=context.localStorage.setItem;
  let writes=0;
