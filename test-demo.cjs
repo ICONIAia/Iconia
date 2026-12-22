@@ -109,8 +109,19 @@ for(const panel of ['clientBookings','adminBookings']){
     storage.set(key,updated);move.onclick();
    }
    assert.equal(storage.get(key),updated);
-   assert.match(get(panel+'Summary').textContent,/No se aplicó/);
+   const conflict=get(panel+'Conflict'),warning=get(panel+'ConflictText');
+   assert.equal(conflict.hidden,false);
+   assert.match(warning.textContent,/No se aplicó/);
+   assert.ok(warning.textContent.includes(action==='cancelar'?'la cancelación':'el cambio de hora'));
+   assert.ok(warning.textContent.includes(run('slots[0]')));
+   assert.match(get(panel+'Summary').textContent,/Pendientes: 1/);
    run("storageSyncIconia({key:'iconia_appointments'})");
+   assert.equal(conflict.hidden,false);
+   assert.match(warning.textContent,/No se aplicó/);
+   assert.match(get(panel+'Summary').textContent,/Pendientes: 1/);
+   get(panel+'Dismiss').onclick();
+   assert.equal(conflict.hidden,true);
+   assert.equal(storage.get(key),updated);
    for(const id of ['clientBookings','adminBookings']){
     assert.ok(get(id).children[0].children[0].textContent.includes(run('slots[2]')));
    }
