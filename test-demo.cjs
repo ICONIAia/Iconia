@@ -405,6 +405,38 @@ for(const panel of ['clientBookings','adminBookings']){
   }
  });
 }
+for(const panel of ['client','admin']){
+ test('La agenda vacía abre la demo sin enviar solicitudes en '+panel,()=>{
+  const previous=run('appointments'),section=run('activeSection'),saved=new Map(storage);
+  const target=panel+'Bookings',button=get(target+'Start'),search=get(target+'Search');
+  const field=get('question'),before=[field.value,search.value];
+  try{
+   assert.ok(html.includes('id="'+target+'Start" aria-controls="demo" hidden'));
+   run("appointments=[];show('demo')");
+   field.value='Consulta ficticia sin enviar';
+   const messages=get('messages').children.slice(),step=run('booking');
+   run("show('"+panel+"')");
+   assert.equal(button.hidden,false);
+   assert.match(get(target+'Results').textContent,/Pedir cita/);
+   button.onclick();
+   assert.equal(run('activeSection'),'demo');
+   assert.equal(field.value,'Consulta ficticia sin enviar');
+   assert.deepEqual(get('messages').children,messages);
+   assert.equal(run('booking'),step);
+   assert.equal(run('appointments.length'),0);
+   assert.deepEqual(storage,saved);
+   search.value='sin coincidencias';
+   run("appointments=[{slot:slots[0],status:'cancelada',vehicle:'Demo',reason:'Ejemplo'}];render()");
+   assert.equal(button.hidden,true);
+   assert.doesNotMatch(get(target+'Results').textContent,/Pedir cita/);
+  }finally{
+   [field.value,search.value]=before;
+   context.previous=previous;context.oldSection=section;
+   run('appointments=previous;show(oldSection);render();renderAgenda()');
+   delete context.previous;delete context.oldSection;
+  }
+ });
+}
 test('Filtros independientes de agenda conservan historial y totales',()=>{
  const previous=run('appointments');
  const client=get('clientBookingsFilter'),admin=get('adminBookingsFilter');
