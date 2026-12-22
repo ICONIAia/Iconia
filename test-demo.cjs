@@ -955,6 +955,34 @@ test('Restaurante móvil distingue comensales, horarios y contacto',()=>{
 });
 (async()=>{
  {
+  const ask=context.confirm,write=context.localStorage.setItem,status=get('backupStatus');
+  const before=run('JSON.stringify({leads,appointments})'),prior=status.textContent;
+  const prompts=[];
+  let writes=0;
+  context.confirm=message=>{prompts.push(message);return false};
+  context.localStorage.setItem=()=>{writes++};
+  const preview=async leads=>{
+   const data={tipo:'SOLO DATOS FICTICIOS LOCALES',leads,appointments:[]};
+   await get('backupImport').onchange({target:{files:[{size:150,text:async()=>JSON.stringify(data)}]}});
+  };
+  try{
+   await preview([{business:'Ejemplo reservado',plan:'Básico',status:'nuevo'}]);
+   await preview([]);
+   test('Administración compara totales y cancelar una copia vacía conserva los registros',()=>{
+    assert.equal(prompts.length,2);
+    assert.ok(prompts[0].includes('Oportunidades: '+run('leads.length')+' → 1'));
+    assert.ok(prompts[0].includes('Citas simuladas: '+run('appointments.length')+' → 0'));
+    assert.doesNotMatch(prompts[0],/Ejemplo reservado|copia está vacía/);
+    assert.match(prompts[1],/copia está vacía/);
+    assert.match(status.textContent,/Restauración cancelada/);
+    assert.equal(writes,0);
+    assert.equal(run('JSON.stringify({leads,appointments})'),before);
+   });
+  }finally{
+   context.confirm=ask;context.localStorage.setItem=write;status.textContent=prior;
+  }
+ }
+ {
   const mobile=fs.readFileSync('movil/index.html','utf8');
   const nodes={},select={add(){},selectedIndex:0},handlers={};
   const location={origin:'https://example.test',pathname:'/movil/',search:'?test=privado',hash:'#/academia'};
