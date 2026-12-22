@@ -402,7 +402,6 @@ function useRules(t){return (awaitingVisit&&!!shortReply(t))||!!safety(t)||booki
 el('chat').onsubmit=async e=>{e.preventDefault();if(busy)return;let q=el('question').value.trim();if(!q)return;let generation=session;msg(q,true);el('question').value='';if(wantsContact(q)){if(safety(normalize(q)))msg(answer(q));showContact(el('messages'));return}const isRule=useRules(normalize(q));let fallback=answer(q),response=fallback;history.push({role:'user',content:q});if(ai&&!isRule&&!awaitingVisit){setBusy(true);try{let result=await ai.chat.completions.create({messages:[{role:'system',content:systemPrompt+' Nombre de ejemplo: '+cfg.name+'. Servicios: '+cfg.services+'. Vehículo conocido: '+car+' '+motor+'.'},...history.slice(-12)],temperature:0.35,max_tokens:180});let generated=result.choices?.[0]?.message?.content?.trim();if(!generated)throw Error('Respuesta vacía');if(/(?:cita|reserva).{0,30}(?:confirmada|reservada)|\d+\s*(?:€|euros)|\b(?:bizum|iban)\b/i.test(generated))throw Error('Respuesta fuera de las condiciones de la demo');response=generated;el('aiStatus').textContent='IA generativa local activa · agenda y seguridad por reglas'}catch(e){el('aiStatus').textContent='Respuesta de respaldo programada. La generación falló o no superó el filtro.'}finally{setBusy(false)}}if(generation!==session)return;awaitingVisit=visitPrompt(response);history.push({role:'assistant',content:response});msg(response)};
 function renderBookings(target){
  const start=el(target+'Start');
- start.hidden=appointments.length>0;
  start.onclick=()=>show('demo');
  // Comparar justo antes de guardar, incluso si el aviso de otra pestaña sigue pendiente.
  const version=JSON.stringify(get('iconia_appointments',null));
@@ -475,6 +474,8 @@ function renderBookings(target){
    if(!row.hidden)visible++;
    else if(matches)hiddenMatches++;
   }
+  const onlyCancelled=cancelled>0&&pending===0&&filter.value==='pendiente'&&!terms.length;
+  start.hidden=rows.length>0&&!onlyCancelled;
   const otherState=filter.value==='pendiente'?'Canceladas':'Pendientes';
   reveal.hidden=!terms.length||visible>0||!hiddenMatches;
   if(!reveal.hidden)reveal.textContent='Ver coincidencias en «'+otherState+'»';
@@ -486,7 +487,8 @@ function renderBookings(target){
    terms.length?(visible?'Citas simuladas encontradas: '+visible+' de '+rows.length:
    emptySearch):
    !filter.value?'':visible?'Citas '+state+' en esta demo: '+visible:
-   'No hay citas '+state+' en esta demo. Elige «Todas las citas» para ver el historial.';
+   'No hay citas '+state+' en esta demo. Elige «Todas las citas» para ver el historial.'+
+   (onlyCancelled?' Para simular otra cita, abre la demo y pulsa «Pedir cita» con datos ficticios.':'');
   if(results.textContent!==text)results.textContent=text;
  }
  reset.onclick=()=>{
