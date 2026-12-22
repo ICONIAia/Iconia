@@ -274,6 +274,7 @@ el('config').onsubmit=e=>{e.preventDefault();const candidate=Object.fromEntries(
  if(!validConfig(candidate)){el('configStatus').textContent='Nombre: máximo 80 caracteres; horario y contacto: 160; servicios: 500.';return}
  if(configConflict&&!confirm('¿Reemplazar la configuración de la otra pestaña con los cuatro campos de este formulario?'))return;
  const ok=save('iconia_config',candidate);cfg=candidate;configTemporary=!ok;fillConfigForm();el('botname').textContent=cfg.name;el('configStatus').textContent=ok?'Configuración guardada en este navegador.':'Configuración temporal; almacenamiento no disponible.'};let issue='',booking=0,car='',motor='',pending='';
+const failedCancellations=new WeakSet();
 const slots=['Lunes 09:00','Lunes 11:30','Martes 16:00','Miércoles 10:00','Jueves 15:30','Viernes 12:00'];
 const normalize=q=>q.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
 function availableSlots(){return slots.filter(s=>!appointments.some(a=>a.slot===s&&a.status==='pendiente'))}
@@ -536,19 +537,20 @@ function renderBookings(target){
   if(!confirm('¿Cancelar esta cita simulada?\n'+a.slot+'\n\nPulsa Aceptar para liberar el horario de ejemplo.'))return;
   if(!canApplyChange(a,'la cancelación'))return;
   a.status='cancelada';
-  const persisted=save('iconia_appointments',appointments);
-  render();renderAgenda();
-  if(persisted){
-   summary.textContent+=' Cita simulada cancelada · '+a.slot+'.'+
-    (filter.value==='pendiente'?' Puedes verla en «Canceladas».':'');
-   summary.tabIndex=-1;
-   summary.focus?.();
+  if(!save('iconia_appointments',appointments)){
+   a.status='pendiente';
+   failedCancellations.add(a);
+   render();
+   const notices=el(target).children;
+   notices[notices.length-1].focus?.();
    return;
   }
-  for(const id of ['clientBookings','adminBookings']){
-   const notice=document.createElement('p');notice.setAttribute('role','status');notice.textContent='Cancelación temporal: no se pudo guardar en este navegador. Puede reaparecer al recargar.';el(id).append(notice);
-   if(id===target){notice.tabIndex=-1;notice.focus?.()}
-  }
+  failedCancellations.delete(a);
+  render();renderAgenda();
+  summary.textContent+=' Cita simulada cancelada · '+a.slot+'.'+
+   (filter.value==='pendiente'?' Puedes verla en «Canceladas».':'');
+  summary.tabIndex=-1;
+  summary.focus?.();
  };d.append(b);if(!free.length){root.append(d);continue}
  const change=document.createElement('select');
  change.setAttribute('aria-label','Nuevo horario ficticio para la cita del '+a.slot);
@@ -582,6 +584,7 @@ function renderBookings(target){
    feedback.textContent='No se pudo guardar el cambio. Se conserva el horario anterior. Vuelve a intentarlo.';
    return;
   }
+  failedCancellations.delete(a);
   const moved=render()[target].get(next);
   renderAgenda();
   const cleared=moved.row.hidden;
@@ -596,6 +599,15 @@ function renderBookings(target){
  };
  d.append(change,move,feedback)}root.append(d)}
  applyFilter();
+ const failed=appointments.filter(a=>failedCancellations.has(a));
+ if(failed.length){
+  const notice=document.createElement('p');
+  notice.className='notice';
+  notice.setAttribute('role','status');
+  notice.tabIndex=-1;
+  notice.textContent='No se pudo cancelar en la agenda simulada. Siguen pendientes estos horarios: '+failed.map(a=>a.slot).join(', ')+'. Vuelve a intentarlo.';
+  root.append(notice);
+ }
  return pendingRows;
 }
 function render(){const summary=commercialSummary();el('commercialSummary').textContent=summary.total+' oportunidades ficticias · '+summary.interested+' interesadas · '+summary.potential+' €/mes de valor hipotético (no ingresos ni cobros).';el('count').textContent=leads.length+' solicitudes de interés ficticias · '+appointments.filter(a=>a.status==='pendiente').length+' citas simuladas pendientes · 0 cobros en esta demo';el('leads').replaceChildren();if(!leads.length)el('leads').textContent='No hay solicitudes de interés de ejemplo.';for(const l of leads){let d=document.createElement('p');d.textContent=l.business+' · '+(l.plan||'Sin plan')+' · SIMULADA ';const select=document.createElement('select');select.setAttribute('aria-label','Estado de oportunidad ficticia');for(const status of ['nuevo','contactado','interesado','descartado']){const o=document.createElement('option');o.value=status;o.textContent=status;select.append(o)}select.value=l.status||'nuevo';select.onchange=()=>{l.status=select.value;el('leadStatus').textContent=save('iconia_leads',leads)?'Estado guardado localmente.':'Estado temporal.'};d.append(select);const remove=document.createElement('button');remove.type='button';remove.className='secondary';remove.textContent='Eliminar oportunidad ficticia';remove.onclick=()=>{if(!confirm('¿Eliminar esta oportunidad de ejemplo?'))return;const next=leads.filter(item=>item!==l);if(!save('iconia_leads',next)){el('leadStatus').textContent='No se pudo guardar la eliminación.';return}leads=next;render();el('leadStatus').textContent='Oportunidad ficticia eliminada.'};d.append(remove);el('leads').append(d)}return {

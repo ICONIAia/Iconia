@@ -58,7 +58,33 @@ test('Preferencia de día no reserva sin confirmación',()=>{fresh();ask('Seat L
 test('Cancelar antes de indicar vehículo',()=>{fresh();ask('Pedir cita');assert.equal(run('booking'),1);assert.match(ask('ya no puedo ir'),/no se ha creado/);assert.equal(run('booking'),0);assert(get('agendaBox').hidden)});
 test('Precio durante agenda conserva motivo y no reserva',()=>{fresh();ask('Seat León');ask('Cambiar aceite');ask('sí');const n=run('appointments.length');assert.match(ask('cuanto cuesta'),/precio depende/);assert.equal(run('booking'),2);assert.equal(run('appointments.length'),n);assert.equal(run('visitReason'),'revision');ask('ya no puedo ir');assert.equal(run('booking'),0)});
 test('Cambiar horario sin crear otra solicitud',()=>{fresh();ask('Seat León');ask('Cambiar aceite');ask('sí');const n=run('appointments.length');assert.match(ask('otra hora'),/horario/);assert.equal(run('booking'),2);assert.equal(run('appointments.length'),n);assert.equal(run('visitReason'),'revision');ask('ya no puedo ir')});
-test('Fallo al guardar cancelación se comunica en ambos paneles',()=>{run('render()');const cancel=get('adminBookings').children.flatMap(d=>d.children).find(b=>b.textContent==='Cancelar solicitud de ejemplo');assert(cancel);const original=context.localStorage.setItem;context.localStorage.setItem=()=>{throw Error('quota')};try{cancel.onclick();assert.doesNotMatch(get('adminBookingsSummary').textContent,/Cita simulada cancelada/);assert.match(get('adminBookings').children.at(-1).textContent,/Cancelación temporal/);assert.match(get('clientBookings').children.at(-1).textContent,/Cancelación temporal/)}finally{context.localStorage.setItem=original}});
+for(const panel of ['clientBookings','adminBookings'])test('Cancelación fallida y reintento desde '+panel,()=>{
+ const previous=run('appointments'),write=context.localStorage.setItem,backup=new Map(storage);
+ const other=panel==='clientBookings'?'adminBookings':'clientBookings';
+ const cancel=id=>get(id).children[0].children.find(b=>b.textContent==='Cancelar solicitud de ejemplo').onclick();
+ try{
+  run("appointments=[{slot:slots[0],status:'pendiente',vehicle:'Demo',reason:'Ejemplo'}];render()");
+  context.localStorage.setItem=()=>{throw Error('quota')};
+  cancel(panel);
+  assert.equal(run('appointments[0].status'),'pendiente');
+  assert.equal(run('availableSlots().includes(slots[0])'),false);
+  assert.deepEqual(storage,backup);
+  run('render()');
+  for(const id of [panel,other]){
+   assert.match(get(id+'Summary').textContent,/Pendientes: 1 .*Canceladas: 0/);
+   assert.match(get(id).children.at(-1).textContent,/No se pudo cancelar/);
+  }
+  context.localStorage.setItem=write;
+  cancel(other);
+  assert.equal(JSON.parse(storage.get('iconia_appointments'))[0].status,'cancelada');
+  assert.equal(run('availableSlots().includes(slots[0])'),true);
+  for(const id of [panel,other])assert.equal(get(id).children.length,1);
+ }finally{
+  context.localStorage.setItem=write;
+  storage.clear();for(const [key,value] of backup)storage.set(key,value);
+  context.previousBookings=previous;run('appointments=previousBookings;render()');delete context.previousBookings;
+ }
+});
 for(const panel of ['clientBookings','adminBookings'])test('Cambio explícito y reversible en '+panel,()=>{
  const before=run('appointments'),saveItem=context.localStorage.setItem;
  const controls=()=>get(panel).children[0].children;
