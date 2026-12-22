@@ -262,7 +262,12 @@ test('Un solo aviso al salir protege horarios de ambos paneles y ediciones de Cl
   assert.equal(exitHandlers.size,1);
   choose('adminBookings',run('slots[2]'));
   run('render()');
+  field.value='Demo editada';form.oninput();
+  assert.equal(get('clientConfigState').hidden,false);
+  assert.equal(get('clientDraftCount').hidden,false);
   choose('clientBookings','');
+  assert.equal(get('clientConfigState').hidden,false);
+  assert.ok(get('clientDraftCount').hidden);
   assert.equal(exitHandlers.size,1);
   field.value='Demo editada';form.oninput();
   choose('adminBookings','');
@@ -1010,7 +1015,12 @@ test('Cliente solicita confirmación al salir solo con ediciones pendientes o gu
  const submit=()=>form.onsubmit({target:form,preventDefault(){}});
  try{
   assert.equal(exitHandlers.size,0);
+  const state=get('clientConfigState');
+  assert.ok(html.includes('>Cliente<span class="draftCount" id="clientConfigState" hidden>'));
+  assert.ok(state.hidden);
   field.value='Demo editada';form.oninput();form.oninput();
+  assert.equal(state.hidden,false);
+  assert.equal(state.textContent,'Configuración sin guardar');
   assert.equal(exitHandlers.size,1);
   const event={preventDefault(){this.prevented=true}};
   for(const handler of exitHandlers)handler(event);
@@ -1020,10 +1030,18 @@ test('Cliente solicita confirmación al salir solo con ediciones pendientes o gu
   field.value='   ';form.oninput();submit();assert.equal(exitHandlers.size,1);
   context.localStorage.setItem=()=>{throw Error('quota')};
   field.value='Demo temporal';form.oninput();submit();assert.equal(exitHandlers.size,1);
+  assert.equal(state.textContent,'Configuración temporal');
+  assert.equal(state.hidden,false);
+  field.value='Otro borrador';form.oninput();
+  assert.equal(state.textContent,'Configuración sin guardar');
+  field.value='Demo temporal';form.oninput();
+  assert.equal(state.textContent,'Configuración temporal');
   assert.match(get('demoConfigHint').textContent,/configuración temporal/);
   assert.equal(get('demoConfigHint').hidden,false);
   form.oninput();assert.equal(exitHandlers.size,1);
   context.localStorage.setItem=write;submit();assert.equal(exitHandlers.size,0);
+  assert.ok(state.hidden);
+  assert.equal(state.textContent,'');
   assert.equal(get('demoConfigHint').hidden,true);
  }finally{
   context.localStorage.setItem=write;context.FormData=oldFormData;
