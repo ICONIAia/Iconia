@@ -104,7 +104,11 @@ main :is(h1,h2)[tabindex="-1"]:focus-visible{outline:3px solid currentColor;outl
 <form id="config"><label>Nombre del negocio<input name="name" maxlength="80" aria-describedby="count-name" required><small id="count-name"></small></label><label>Horario<input name="hours" maxlength="160" aria-describedby="count-hours" required><small id="count-hours"></small></label><label>Servicios<textarea name="services" maxlength="500" aria-describedby="count-services" required></textarea><small id="count-services"></small></label><label>Contacto<input name="contact" maxlength="160" aria-describedby="count-contact" required><small id="count-contact"></small></label><div class="row"><button type="submit">Guardar configuración local</button>
 <button type="button" id="undoConfig" class="secondary" disabled>Deshacer cambios</button></div></form><p id="configStatus" role="status"></p>
 <p id="demoConfigHint" class="notice" hidden></p>
-<button type="button" aria-describedby="demoConfigHint" onclick="show('demo')">Probar asistente</button><h3 id="clientAgendaTitle" tabindex="-1">Solicitudes de cita de ejemplo</h3><p class="agendaSummary" id="clientBookingsSummary" role="status" aria-atomic="true"></p><details class="demoWeek"><summary>Semana simulada · Ver horarios</summary>
+<button type="button" aria-describedby="demoConfigHint" onclick="show('demo')">Probar asistente</button><h3 id="clientAgendaTitle" tabindex="-1">Solicitudes de cita de ejemplo</h3><p class="agendaSummary" id="clientBookingsSummary" role="status" aria-atomic="true"></p>
+<div id="clientBookingsConflict" class="notice" hidden>
+ <p id="clientBookingsConflictText" tabindex="-1"></p>
+ <button type="button" class="secondary" id="clientBookingsDismiss">Cerrar aviso</button>
+</div><details class="demoWeek"><summary>Semana simulada · Ver horarios</summary>
 <small>Horarios de ejemplo sin disponibilidad real.</small>
 <ul id="clientBookingsWeek" aria-label="Horarios simulados de la semana"></ul></details><div class="bookingFilters">
 <div><label for="clientBookingsFilter">Filtrar citas de ejemplo</label>
@@ -119,7 +123,11 @@ main :is(h1,h2)[tabindex="-1"]:focus-visible{outline:3px solid currentColor;outl
 <button type="button" class="secondary agendaShortcut" id="clientBookingsStart" aria-controls="demo" hidden>Abrir la demo del taller</button>
 <div id="clientBookings"></div></div></section><section id="admin" hidden><div class="card"><h2>Panel de administración · demo</h2><p class="notice">Solo datos de prueba de este navegador. No hay acceso privado, usuarios reales ni ingresos registrados.</p>
 <button type="button" class="secondary agendaShortcut" id="adminAgendaShortcut" aria-controls="adminBookings">Ir a la agenda simulada</button>
-<p id="count"></p><p id="commercialSummary" role="status"></p><div id="leads"></div><h3>Seguimiento comercial · datos ficticios</h3><form id="leadForm"><label>Negocio de ejemplo<input name="business" maxlength="80" required placeholder="Taller ficticio A"></label><label>Plan<select name="plan"><option>Básico</option><option>Profesional</option><option>Premium</option></select></label><button>Añadir oportunidad simulada</button></form><p id="leadStatus" role="status"></p><h3 id="adminAgendaTitle" tabindex="-1">Agenda local</h3><p class="agendaSummary" id="adminBookingsSummary" role="status" aria-atomic="true"></p><details class="demoWeek"><summary>Semana simulada · Ver horarios</summary>
+<p id="count"></p><p id="commercialSummary" role="status"></p><div id="leads"></div><h3>Seguimiento comercial · datos ficticios</h3><form id="leadForm"><label>Negocio de ejemplo<input name="business" maxlength="80" required placeholder="Taller ficticio A"></label><label>Plan<select name="plan"><option>Básico</option><option>Profesional</option><option>Premium</option></select></label><button>Añadir oportunidad simulada</button></form><p id="leadStatus" role="status"></p><h3 id="adminAgendaTitle" tabindex="-1">Agenda local</h3><p class="agendaSummary" id="adminBookingsSummary" role="status" aria-atomic="true"></p>
+<div id="adminBookingsConflict" class="notice" hidden>
+ <p id="adminBookingsConflictText" tabindex="-1"></p>
+ <button type="button" class="secondary" id="adminBookingsDismiss">Cerrar aviso</button>
+</div><details class="demoWeek"><summary>Semana simulada · Ver horarios</summary>
 <small>Horarios de ejemplo sin disponibilidad real.</small>
 <ul id="adminBookingsWeek" aria-label="Horarios simulados de la semana"></ul></details><div class="bookingFilters">
 <div><label for="adminBookingsFilter">Filtrar citas de ejemplo</label>
@@ -405,10 +413,21 @@ function renderBookings(target){
  start.onclick=()=>show('demo');
  // Comparar justo antes de guardar, incluso si el aviso de otra pestaña sigue pendiente.
  const version=JSON.stringify(get('iconia_appointments',null));
- function canApplyChange(record){
+ const conflict=el(target+'Conflict'),warning=el(target+'ConflictText');
+ el(target+'Dismiss').onclick=()=>{
+  conflict.hidden=true;
+  summary.tabIndex=-1;
+  summary.focus?.();
+ };
+ function canApplyChange(record,action){
   const current=JSON.stringify(get('iconia_appointments',null));
-  if(version===current&&appointments.includes(record)&&record.status==='pendiente')return true;
-  summary.textContent='La agenda simulada ha cambiado. No se aplicó la acción. Revisa las citas actualizadas antes de volver a intentarlo.';
+  if(version===current&&appointments.includes(record)&&record.status==='pendiente'){
+   conflict.hidden=true;
+   return true;
+  }
+  warning.textContent='La agenda simulada ha cambiado. No se aplicó '+action+' de la cita del '+record.slot+'. Revisa el horario actualizado antes de volver a intentarlo.';
+  conflict.hidden=false;
+  warning.focus?.();
   return false;
  }
  const free=availableSlots();
@@ -514,7 +533,7 @@ function renderBookings(target){
  b.onclick=()=>{
   if(!appointments.includes(a)||a.status!=='pendiente')return;
   if(!confirm('¿Cancelar esta cita simulada?\n'+a.slot+'\n\nPulsa Aceptar para liberar el horario de ejemplo.'))return;
-  if(!canApplyChange(a))return;
+  if(!canApplyChange(a,'la cancelación'))return;
   a.status='cancelada';
   const persisted=save('iconia_appointments',appointments);
   render();renderAgenda();
@@ -549,7 +568,7 @@ function renderBookings(target){
  move.onclick=()=>{
   const next=change.value;
   if(!next)return;
-  if(!canApplyChange(a))return;
+  if(!canApplyChange(a,'el cambio de hora'))return;
   if(!availableSlots().includes(next)){
    render();renderAgenda();
    el(target+'Summary').textContent+=' La cita o el horario han cambiado. Revisa las opciones de ejemplo.';
