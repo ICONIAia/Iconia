@@ -88,7 +88,7 @@ for(const panel of ['clientBookings','adminBookings'])test('Cancelación fallida
 for(const panel of ['clientBookings','adminBookings'])test('Borradores de horario independientes en '+panel,()=>{
  const previous=run('appointments'),backup=new Map(storage);
  const other=panel==='clientBookings'?'adminBookings':'clientBookings';
- const controls=(id,n)=>get(id).children[n].children.slice(-3);
+ const controls=(id,n)=>get(id).children[n].children.slice(-4);
  const choose=(n,dest)=>{
   const [select,move]=controls(panel,n);
   select.value=run('slots['+dest+']');select.onchange();
@@ -127,7 +127,7 @@ for(const panel of ['clientBookings','adminBookings'])test('Recuperar horarios o
   run("appointments=slots.slice(0,2).map(slot=>({slot,status:'pendiente',vehicle:'Demo',reason:'Ejemplo'}));render()");
   const rows=get(panel).children;
   for(const n of [0,1]){
-   const select=rows[n].children.at(-3);
+   const select=rows[n].children.at(-4);
    select.value=run('slots['+(n+2)+']');select.onchange();
   }
   assert.ok(button.hidden);
@@ -143,7 +143,7 @@ for(const panel of ['clientBookings','adminBookings'])test('Recuperar horarios o
   assert.equal(search.value,'');assert.equal(filter.value,'');
   for(const n of [0,1]){
    assert.ok(!rows[n].hidden);
-   assert.equal(rows[n].children.at(-3).value,run('slots['+(n+2)+']'));
+   assert.equal(rows[n].children.at(-4).value,run('slots['+(n+2)+']'));
    assert.ok(run('appointments['+n+'].slot===slots['+n+']'));
   }
   assert.deepEqual(storage,backup);
@@ -165,7 +165,7 @@ test('El menú cuenta por separado los cambios de hora de cada agenda simulada',
  const previous=run('appointments');
  const client=get('clientDraftCount'),admin=get('adminDraftCount');
  const choose=(panel,index,slot)=>{
-  const select=get(panel+'Bookings').children[index].children.at(-3);
+  const select=get(panel+'Bookings').children[index].children.at(-4);
   select.value=slot;select.onchange();
  };
  try{
@@ -193,9 +193,9 @@ test('Un solo aviso al salir protege horarios de ambos paneles y ediciones de Cl
  const initial=field.value;
  const choose=(panel,value)=>{
   const controls=get(panel).children[0].children;
-  const select=controls.at(-3);
+  const select=controls.at(-4);
   select.value=value;select.onchange();
-  return controls.at(-2);
+  return controls.at(-3);
  };
  try{
   run("appointments=[{slot:slots[0],status:'pendiente',vehicle:'Demo',reason:'Ejemplo'}];render()");
@@ -225,12 +225,44 @@ test('Un solo aviso al salir protege horarios de ambos paneles y ediciones de Cl
   context.previousBookings=previous;run('appointments=previousBookings;render()');delete context.previousBookings;
  }
 });
-for(const panel of ['clientBookings','adminBookings'])test('Cambio explícito y reversible en '+panel,()=>{
+for(const panel of ['clientBookings','adminBookings'])test('Descartar solo el cambio de hora seleccionado en '+panel,()=>{
+ const before=run('appointments'),backup=new Map(storage);
+ const other=panel==='clientBookings'?'adminBookings':'clientBookings';
+ const controls=id=>get(id).children[0].children.slice(-4);
+ try{
+  run("appointments=[{slot:slots[0],status:'pendiente',vehicle:'Demo',reason:'Ejemplo'}];render()");
+  for(const id of [panel,other]){
+   const [select,,,discard]=controls(id);
+   assert.ok(discard.hidden);
+   select.value=run('slots[1]');select.onchange();
+   assert.equal(discard.hidden,false);
+  }
+  const [select,move,notice,discard]=controls(panel);
+  let focused=false;
+  select.focus=()=>{focused=true};
+  assert.ok(discard['aria-label'].includes(run('slots[0]')));
+  discard.onclick();
+  assert.ok(focused&&move.disabled&&discard.hidden);
+  assert.equal(select.value,'');
+  assert.match(notice.textContent,/Cambio descartado/);
+  assert.ok(get(panel.replace('Bookings','DraftCount')).hidden);
+  assert.equal(controls(other)[0].value,run('slots[1]'));
+  assert.ok(run("appointments[0].status==='pendiente'&&appointments[0].slot===slots[0]"));
+  assert.deepEqual(storage,backup);
+  run('render()');
+  assert.ok(controls(panel)[3].hidden);
+  assert.equal(controls(other)[0].value,run('slots[1]'));
+ }finally{
+  context.previousBookings=before;run('appointments=previousBookings;render()');
+ }
+});
+for(const panel of ['clientBookings','adminBookings'])
+test('Cambio explícito y reversible en '+panel,()=>{
  const before=run('appointments'),saveItem=context.localStorage.setItem;
  const controls=()=>get(panel).children[0].children;
  try{
   run("appointments=[{slot:slots[0],status:'pendiente',vehicle:'Demo',reason:'Ejemplo'}];render()");
-  const [select,move,notice]=controls().slice(-3);
+  const [select,move,notice]=controls().slice(-4);
   assert.equal(select.options[0].value,'');assert(move.disabled);
   const initialLabel=move['aria-label'],originalStorage=new Map(storage);
   for(const next of [1,2]){
@@ -250,7 +282,7 @@ for(const panel of ['clientBookings','adminBookings'])test('Cambio explícito y 
   context.localStorage.setItem=saveItem;
   run("appointments.push({slot:slots[1],status:'pendiente',vehicle:'Demo',reason:'Otra'})");
   move.onclick();assert(run('appointments[0].slot===slots[0]'));assert.match(get(panel+'Summary').textContent,/Revisa/);
-  const [retry,submit]=controls().slice(-3);
+  const [retry,submit]=controls().slice(-4);
   retry.value=run('slots[2]');retry.onchange();submit.onclick();
   assert(run('appointments.length===2 && appointments[0].slot===slots[2] && availableSlots().includes(slots[0])'));
   assert.match(get(panel+'Summary').textContent,/Cambio simulado/);
@@ -270,7 +302,7 @@ for(const panel of ['clientBookings','adminBookings']){
     context.confirm=()=>{storage.set(key,updated);return true};
     controls.find(b=>b.textContent==='Cancelar solicitud de ejemplo').onclick();
    }else{
-    const [select,move]=controls.slice(-3);
+    const [select,move]=controls.slice(-4);
     select.value=run('slots[1]');select.onchange();
     storage.set(key,updated);move.onclick();
    }
@@ -337,7 +369,7 @@ for(const panel of ['clientBookings','adminBookings'])test('Orden semanal de pen
   assert.equal(storage.get(key),original);
   assert.equal(run('JSON.stringify(appointments)'),original);
   filter.value='pendiente';filter.onchange();
-  const [select,move]=get(panel).children[0].children.slice(-3);
+  const [select,move]=get(panel).children[0].children.slice(-4);
   select.value=slot(3);select.onchange();move.onclick();
   assert.deepEqual(visible(),[1,3,5].map(slot));
   assert.deepEqual(JSON.parse(storage.get(key)).map(a=>a.slot),[4,5,1,3,2].map(slot));
@@ -469,7 +501,7 @@ for(const panel of ['clientBookings','adminBookings'])test('La cita sigue visibl
  const values=[filter.value,search.value,other.value];
  const moveTo=i=>{
   const row=get(panel).children.find(r=>!r.hidden);
-  const [select,move]=row.children.slice(-3);
+  const [select,move]=row.children.slice(-4);
   select.value=run('slots['+i+']');select.onchange();move.onclick();
  };
  try{
