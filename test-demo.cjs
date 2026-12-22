@@ -117,6 +117,41 @@ for(const panel of ['clientBookings','adminBookings'])test('Borradores de horari
   context.previousBookings=previous;run('appointments=previousBookings;render()');delete context.previousBookings;
  }
 });
+for(const panel of ['clientBookings','adminBookings'])test('Recuperar horarios ocultos sin aplicarlos en '+panel,()=>{
+ const previous=run('appointments'),backup=new Map(storage);
+ const other=panel==='clientBookings'?'adminBookings':'clientBookings';
+ const button=get(panel+'Drafts'),search=get(panel+'Search'),filter=get(panel+'Filter');
+ const oldSearch=search.value,oldFilter=filter.value;
+ try{
+  search.value='';filter.value='';
+  run("appointments=slots.slice(0,2).map(slot=>({slot,status:'pendiente',vehicle:'Demo',reason:'Ejemplo'}));render()");
+  const rows=get(panel).children;
+  for(const n of [0,1]){
+   const select=rows[n].children.at(-3);
+   select.value=run('slots['+(n+2)+']');select.onchange();
+  }
+  assert.ok(button.hidden);
+  search.value='09:00';search.oninput();
+  assert.equal(button.hidden,false);assert.match(button.textContent,/1 cambio de hora/);
+  filter.value='cancelada';filter.onchange();
+  assert.match(button.textContent,/2 cambios de hora/);
+  assert.ok(get(other+'Drafts').hidden);
+  let focused=false;
+  rows[0].children[0].focus=()=>{focused=true};
+  button.onclick();
+  assert.ok(focused&&button.hidden);
+  assert.equal(search.value,'');assert.equal(filter.value,'');
+  for(const n of [0,1]){
+   assert.ok(!rows[n].hidden);
+   assert.equal(rows[n].children.at(-3).value,run('slots['+(n+2)+']'));
+   assert.ok(run('appointments['+n+'].slot===slots['+n+']'));
+  }
+  assert.deepEqual(storage,backup);
+ }finally{
+  search.value=oldSearch;filter.value=oldFilter;
+  context.previousBookings=previous;run('appointments=previousBookings;render()');delete context.previousBookings;
+ }
+});
 for(const panel of ['clientBookings','adminBookings'])test('Cambio explícito y reversible en '+panel,()=>{
  const before=run('appointments'),saveItem=context.localStorage.setItem;
  const controls=()=>get(panel).children[0].children;
