@@ -369,6 +369,35 @@ test('La búsqueda cuenta solo las citas coincidentes ocultas por estado',()=>{
   context.previous=previous;run('appointments=previous;render()');delete context.previous;
  }
 });
+for(const panel of ['clientBookings','adminBookings']){
+ test('Búsqueda por hora compacta y términos literales en '+panel,()=>{
+  const previous=run('appointments'),filter=get(panel+'Filter'),search=get(panel+'Search');
+  const before=[filter.value,search.value],saved=new Map(storage);
+  const query=value=>{
+   search.value=value;search.oninput();
+   return get(panel).children.filter(row=>!row.hidden).map(row=>row.children[0].textContent);
+  };
+  try{
+   filter.value='';
+   run("appointments=slots.slice(0,3).map((slot,i)=>({slot,status:i===2?'cancelada':'pendiente',vehicle:i===2?'Demo 1200':'Demo',reason:'Revisión'}));render()");
+   for(const term of ['900','0900','9.00','9H00','09:00','lunes 0900 revision']){
+    assert.deepEqual(query(term),['Lunes 09:00 · SIMULADA']);
+   }
+   assert.deepEqual(query('1130'),['Lunes 11:30 · SIMULADA']);
+   assert.deepEqual(query('130'),[]);
+   assert.deepEqual(query('1200'),['Martes 16:00 · SIMULADA']);
+   filter.value='pendiente';filter.onchange();
+   assert.deepEqual(query('1600'),[]);
+   get(panel+'Reveal').onclick();
+   assert.equal(search.value,'1600');assert.equal(filter.value,'cancelada');
+   assert.deepEqual(query('1600'),['Martes 16:00 · SIMULADA']);
+   assert.deepEqual(storage,saved);
+  }finally{
+   [filter.value,search.value]=before;
+   context.previous=previous;run('appointments=previous;render()');delete context.previous;
+  }
+ });
+}
 test('Filtros independientes de agenda conservan historial y totales',()=>{
  const previous=run('appointments');
  const client=get('clientBookingsFilter'),admin=get('adminBookingsFilter');
