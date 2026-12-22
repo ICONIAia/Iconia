@@ -966,6 +966,23 @@ test('Restaurante móvil distingue comensales, horarios y contacto',()=>{
    await get('backupImport').onchange({target:{files:[{size:150,text:async()=>JSON.stringify(data)}]}});
   };
   try{
+   for(const [text,expected] of [
+    [async()=>{throw Error('MARCADOR_FICTICIO')},/No se pudo leer/],
+    [async()=>'MARCADOR_FICTICIO',/JSON válido/],
+    [async()=>'{"incompleto":',/JSON válido/],
+    [async()=>'null',/copia de IconIA/]
+   ]){
+    const target={value:'ejemplo.json',files:[{size:50,text}]};
+    await get('backupImport').onchange({target});
+    test('Administración rechaza la copia sin mostrar su contenido · '+expected,()=>{
+     assert.doesNotMatch(status.textContent,/MARCADOR_FICTICIO|SyntaxError|TypeError/);
+     assert.match(status.textContent,expected);
+     assert.equal(target.value,'');
+     assert.equal(prompts.length,0);
+     assert.equal(writes,0);
+     assert.equal(run('JSON.stringify({leads,appointments})'),before);
+    });
+   }
    await preview([{business:'Ejemplo reservado',plan:'Básico',status:'nuevo'}]);
    await preview([]);
    test('Administración compara totales y cancelar una copia vacía conserva los registros',()=>{
