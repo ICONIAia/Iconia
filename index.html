@@ -802,10 +802,13 @@ function exportData(){let a=document.createElement('a');let url=URL.createObject
 function storageSyncIconia(e){if(!['iconia_config','iconia_leads','iconia_appointments',null].includes(e.key))return;cfg=get('iconia_config',{name:'Taller Demo',hours:'Lunes a viernes, 9:00–18:00',services:'Mantenimiento, diagnosis y reparación',contact:'Solicita una cita al negocio'});leads=get('iconia_leads',[]);appointments=get('iconia_appointments',[]);if(!Array.isArray(leads))leads=[];if(!Array.isArray(appointments))appointments=[];el('botname').textContent=cfg.name;render();renderAgenda();}
 window.addEventListener('storage',event=>{
  if(event.key!=='iconia_config'&&event.key!==null)return storageSyncIconia(event);
- const editing=updateConfigCounts()||configTemporary;
+ const fields=el('config').elements;
+ // Si falló el guardado, todo el formulario puede contener datos solo locales.
+ const untouched=configTemporary?[]:configKeys.filter(key=>fields[key].value===String(cfg[key]||''));
  storageSyncIconia(event);
  configTemporary=false;
- if(editing&&updateConfigCounts()){
+ for(const key of untouched)fields[key].value=String(cfg[key]||'');
+ if(updateConfigCounts()){
   configConflict=true;
   el('configStatus').textContent=conflictNotice;
  }else{
