@@ -120,6 +120,7 @@ main :is(h1,h2)[tabindex="-1"]:focus-visible{outline:3px solid currentColor;outl
 <button type="button" class="secondary" id="clientBookingsReset" aria-controls="clientBookings" disabled>Limpiar filtros</button>
 </div>
 <p id="clientBookingsResults" role="status" aria-atomic="true"></p><button type="button" class="secondary agendaShortcut" id="clientBookingsReveal" aria-controls="clientBookings" hidden></button>
+<button type="button" class="secondary agendaShortcut" id="clientBookingsDrafts" aria-controls="clientBookings" hidden></button>
 <button type="button" class="secondary agendaShortcut" id="clientBookingsStart" aria-controls="demo" hidden>Abrir la demo del taller</button>
 <div id="clientBookings"></div></div></section><section id="admin" hidden><div class="card"><h2>Panel de administración · demo</h2><p class="notice">Solo datos de prueba de este navegador. No hay acceso privado, usuarios reales ni ingresos registrados.</p>
 <button type="button" class="secondary agendaShortcut" id="adminAgendaShortcut" aria-controls="adminBookings">Ir a la agenda simulada</button>
@@ -139,6 +140,7 @@ main :is(h1,h2)[tabindex="-1"]:focus-visible{outline:3px solid currentColor;outl
 <button type="button" class="secondary" id="adminBookingsReset" aria-controls="adminBookings" disabled>Limpiar filtros</button>
 </div>
 <p id="adminBookingsResults" role="status" aria-atomic="true"></p><button type="button" class="secondary agendaShortcut" id="adminBookingsReveal" aria-controls="adminBookings" hidden></button>
+<button type="button" class="secondary agendaShortcut" id="adminBookingsDrafts" aria-controls="adminBookings" hidden></button>
 <button type="button" class="secondary agendaShortcut" id="adminBookingsStart" aria-controls="demo" hidden>Abrir la demo del taller</button>
 <div id="adminBookings"></div><div class="row"><button onclick="exportData()">Exportar datos de ejemplo</button><label>Restaurar copia ficticia<input id="backupImport" type="file" accept=".json,application/json"></label><p id="backupStatus" role="status"></p><button class="secondary" onclick="clearData()">Borrar datos de ejemplo</button></div></div><div class="card"><h2>Pagos</h2><p>Bizum preferente; transferencia y Stripe como alternativas previstas. Cobros desactivados hasta que el servicio esté operativo y los requisitos fiscales y legales estén confirmados. <strong>Estado: bloqueado.</strong> Prueba prevista de siete días, sin tarjeta ni renovación automática.</p><h3>Lista de preparación de cobros</h3><p>Simulación de requisitos, no permite activar pagos ni accesos reales.</p><form id="paymentChecklist"><label><input type="checkbox" name="service" style="width:auto"> Servicio operativo comprobado (simulado)</label><label><input type="checkbox" name="legal" style="width:auto"> Requisitos legales y fiscales confirmados (simulado)</label><label><input type="checkbox" name="verified" style="width:auto"> Ingreso verificado (simulado)</label></form><p id="paymentChecklistStatus" role="status">Requisitos pendientes. Cobros reales bloqueados.</p></div></section></main><footer>IconIA · Prototipo local sin autenticación real ni servidor</footer><script>const get=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}},save=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v));return true}catch{return false}};let cfg=get('iconia_config',{name:'Taller Demo',hours:'Lunes a viernes, 9:00–18:00',services:'Mantenimiento, diagnosis y reparación',contact:'Solicita una cita al negocio'});let leads=get('iconia_leads',[]);if(!Array.isArray(leads))leads=[];let appointments=get('iconia_appointments',[]);if(!Array.isArray(appointments))appointments=[];let session=0;const el=id=>document.getElementById(id);
 const sectionTitles={home:'Asistentes para negocios',demo:'Demo del taller',client:'Cliente · demo',admin:'Administración · demo'};
@@ -475,6 +477,17 @@ function renderBookings(target){
  root.replaceChildren();
  const rows=[];
  const reveal=el(target+'Reveal');
+ const showDrafts=el(target+'Drafts');
+ const hiddenDrafts=()=>[...pendingRows.values()].filter(item=>item.row.hidden&&drafts.has(item.record));
+ showDrafts.onclick=()=>{
+  const first=hiddenDrafts()[0];
+  if(!first)return;
+  search.value='';
+  filter.value='';
+  applyFilter();
+  first.title.focus({preventScroll:true});
+  first.title.scrollIntoView({block:'center'});
+ };
  results.tabIndex=-1;
  reveal.onclick=()=>{
   if(reveal.hidden)return;
@@ -497,6 +510,9 @@ function renderBookings(target){
    if(!row.hidden)visible++;
    else if(matches)hiddenMatches++;
   }
+  const count=hiddenDrafts().length;
+  showDrafts.hidden=count===0;
+  if(count)showDrafts.textContent='Limpiar filtros y ver '+(count===1?'1 cambio de hora sin aplicar':count+' cambios de hora sin aplicar');
   const onlyCancelled=cancelled>0&&pending===0&&filter.value==='pendiente'&&!terms.length;
   start.hidden=rows.length>0&&!onlyCancelled;
   const otherState=filter.value==='pendiente'?'Canceladas':'Pendientes';
@@ -531,7 +547,7 @@ function renderBookings(target){
  const ordered=appointments.slice().sort((a,b)=>weeklyRank(a)-weeklyRank(b));
  for(const a of ordered){let d=document.createElement('div');rows.push({row:d,status:a.status,slot:normalize(a.slot),keywords:normalize([a.vehicle,a.reason].join(' '))});d.className='record';let title=document.createElement('strong');title.textContent=a.slot+' · SIMULADA';let p=document.createElement('p');p.textContent=a.vehicle+' · '+a.reason+' · '+(a.status==='cancelada'?'Cancelada':'Pendiente de ejemplo');d.append(title,p);if(a.status==='pendiente'){
  title.tabIndex=-1;
- pendingRows.set(a.slot,{row:d,title});
+ pendingRows.set(a.slot,{row:d,title,record:a});
  let b=document.createElement('button');b.className='secondary';b.textContent='Cancelar solicitud de ejemplo';
  b.setAttribute('aria-label',b.textContent+' · '+a.slot);
  b.onclick=()=>{
