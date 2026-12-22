@@ -1079,6 +1079,38 @@ test('Deshacer ediciones de Cliente requiere confirmación y conserva los datos 
   run('configTemporary=false;fillConfigForm()');get('configStatus').textContent='';
  }
 });
+test('Cliente mantiene la configuración temporal al actualizar otras secciones',()=>{
+ const backup=new Map(storage),previous=run('({appointments,leads,cfg})');
+ const write=context.localStorage.setItem,data=context.FormData,form=get('config');
+ const submit=()=>form.onsubmit({target:form,preventDefault(){}});
+ try{
+  storage.set('iconia_config',JSON.stringify({...previous.cfg,name:'Demo anterior'}));
+  context.FormData=function(){return Object.entries(form.elements).map(([k,f])=>[k,f.value])};
+  context.localStorage.setItem=()=>{throw Error('quota')};
+  form.elements.name.value='Demo temporal';form.oninput();submit();
+  assert.equal(run('cfg.name'),'Demo temporal');
+  for(const key of ['iconia_appointments','iconia_leads']){
+   for(const handler of storageHandlers)handler({key});
+   assert.equal(run('cfg.name'),'Demo temporal');
+   assert.equal(get('botname').textContent,'Demo temporal');
+   assert.equal(form.elements.name.value,'Demo temporal');
+   assert.equal(get('clientConfigState').textContent,'Configuración temporal');
+   assert.equal(JSON.parse(storage.get('iconia_config')).name,'Demo anterior');
+   assert.equal(exitHandlers.size,1);
+  }
+  context.localStorage.setItem=write;submit();
+  assert.equal(JSON.parse(storage.get('iconia_config')).name,'Demo temporal');
+  assert.ok(get('clientConfigState').hidden);
+  assert.equal(exitHandlers.size,0);
+ }finally{
+  context.localStorage.setItem=write;context.FormData=data;
+  storage.clear();for(const [k,v] of backup)storage.set(k,v);
+  context.priorPanelState=previous;
+  run('({appointments,leads,cfg}=priorPanelState);configTemporary=false;fillConfigForm();el("botname").textContent=cfg.name;render();renderAgenda()');
+  delete context.priorPanelState;
+  get('configStatus').textContent='';
+ }
+});
 test('Los cambios de hora sobreviven a notificaciones ajenas a la agenda',()=>{
  const backup=new Map(storage),previous=run('({appointments,leads,cfg})');
  const notify=key=>{for(const handler of storageHandlers)handler({key})};
