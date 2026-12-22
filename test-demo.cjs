@@ -1079,6 +1079,40 @@ test('Deshacer ediciones de Cliente requiere confirmación y conserva los datos 
   run('configTemporary=false;fillConfigForm()');get('configStatus').textContent='';
  }
 });
+test('Los cambios de hora sobreviven a notificaciones ajenas a la agenda',()=>{
+ const backup=new Map(storage),previous=run('({appointments,leads,cfg})');
+ const notify=key=>{for(const handler of storageHandlers)handler({key})};
+ const panels=['clientBookings','adminBookings'];
+ const select=id=>get(id).children[0].children.at(-4);
+ const time=run('slots[0]');
+ try{
+  storage.set('iconia_config',JSON.stringify(previous.cfg));
+  storage.set('iconia_appointments',JSON.stringify([{slot:time,status:'pendiente',vehicle:'Demo',reason:'Ejemplo'}]));
+  notify('iconia_appointments');
+  panels.forEach((id,i)=>{
+   const field=select(id);
+   field.value=run('slots')[i+1];field.onchange();
+  });
+  const saved=storage.get('iconia_appointments');
+  for(const key of ['iconia_config','iconia_leads']){
+   notify(key);
+   panels.forEach((id,i)=>assert.equal(select(id).value,run('slots')[i+1]));
+   assert.equal(exitHandlers.size,1);
+   assert.equal(storage.get('iconia_appointments'),saved);
+  }
+  storage.set('iconia_appointments',JSON.stringify([{slot:time,status:'cancelada',vehicle:'Demo',reason:'Ejemplo'}]));
+  notify('iconia_appointments');
+  assert.equal(run('appointments[0].status'),'cancelada');
+  assert.equal(exitHandlers.size,0);
+  storage.clear();notify(null);
+  assert.equal(run('appointments.length'),0);
+ }finally{
+  storage.clear();for(const [k,v] of backup)storage.set(k,v);
+  context.priorPanelState=previous;
+  run('({appointments,leads,cfg}=priorPanelState);fillConfigForm();el("botname").textContent=cfg.name;render();renderAgenda()');
+  delete context.priorPanelState;
+ }
+});
 test('Cliente conserva los horarios externos al guardar un nombre editado en otra pestaña',()=>{
  const form=get('config'),key='iconia_config',previous=storage.get(key),initial=run('cfg');
  const ask=context.confirm,data=context.FormData;
