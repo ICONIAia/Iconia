@@ -161,6 +161,42 @@ test('Administración explica el alcance de la copia y separa el borrado',()=>{
  assert.ok(html.includes('file.size>200000'));
  assert.match(admin,/id="backupStatus" role="status"[\s\S]*class="backupDelete"[\s\S]*onclick="clearData\(\)"/);
 });
+test('Un solo aviso al salir protege horarios de ambos paneles y ediciones de Cliente',()=>{
+ const previous=run('appointments'),backup=new Map(storage),form=get('config'),field=form.elements.name;
+ const initial=field.value;
+ const choose=(panel,value)=>{
+  const controls=get(panel).children[0].children;
+  const select=controls.at(-3);
+  select.value=value;select.onchange();
+  return controls.at(-2);
+ };
+ try{
+  run("appointments=[{slot:slots[0],status:'pendiente',vehicle:'Demo',reason:'Ejemplo'}];render()");
+  assert.equal(exitHandlers.size,0);
+  choose('clientBookings',run('slots[1]'));
+  assert.equal(exitHandlers.size,1);
+  choose('adminBookings',run('slots[2]'));
+  run('render()');
+  choose('clientBookings','');
+  assert.equal(exitHandlers.size,1);
+  field.value='Demo editada';form.oninput();
+  choose('adminBookings','');
+  assert.equal(exitHandlers.size,1);
+  field.value=initial;form.oninput();
+  assert.equal(exitHandlers.size,0);
+  const move=choose('adminBookings',run('slots[2]'));
+  form.oninput();
+  assert.equal(exitHandlers.size,1);
+  assert.deepEqual(storage,backup);
+  move.onclick();
+  assert.equal(run('appointments[0].slot'),run('slots[2]'));
+  assert.equal(exitHandlers.size,0);
+ }finally{
+  storage.clear();for(const [key,value] of backup)storage.set(key,value);
+  field.value=initial;form.oninput();
+  context.previousBookings=previous;run('appointments=previousBookings;render()');delete context.previousBookings;
+ }
+});
 for(const panel of ['clientBookings','adminBookings'])test('Cambio explícito y reversible en '+panel,()=>{
  const before=run('appointments'),saveItem=context.localStorage.setItem;
  const controls=()=>get(panel).children[0].children;
