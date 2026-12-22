@@ -1079,6 +1079,35 @@ test('Deshacer ediciones de Cliente requiere confirmación y conserva los datos 
   run('configTemporary=false;fillConfigForm()');get('configStatus').textContent='';
  }
 });
+test('Cliente conserva los horarios externos al guardar un nombre editado en otra pestaña',()=>{
+ const form=get('config'),key='iconia_config',previous=storage.get(key),initial=run('cfg');
+ const ask=context.confirm,data=context.FormData;
+ let confirmations=0;
+ try{
+  form.elements.name.value='Negocio ficticio';form.oninput();
+  for(const hours of ['Martes 10:00','Viernes 12:00']){
+   storage.set(key,JSON.stringify({...initial,hours}));
+   for(const handler of storageHandlers)handler({key});
+   assert.equal(form.elements.name.value,'Negocio ficticio');
+   assert.equal(form.elements.hours.value,hours);
+   assert.equal(get('count-hours').textContent,hours.length+' de 160');
+   assert.doesNotMatch(get('demoConfigHint').textContent,/Horario/);
+  }
+  context.confirm=()=>{confirmations++;return true};
+  context.FormData=function(){return Object.entries(form.elements).map(([k,f])=>[k,f.value])};
+  form.onsubmit({target:form,preventDefault(){}});
+  assert.equal(confirmations,1);
+  const saved=JSON.parse(storage.get(key));
+  assert.equal(saved.name,'Negocio ficticio');
+  assert.equal(saved.hours,'Viernes 12:00');
+  assert.equal(exitHandlers.size,0);
+ }finally{
+  context.confirm=ask;context.FormData=data;
+  if(previous===undefined)storage.delete(key);else storage.set(key,previous);
+  context.savedCfg=initial;run('cfg=savedCfg;fillConfigForm();el("botname").textContent=cfg.name');delete context.savedCfg;
+  get('configStatus').textContent='';
+ }
+});
 test('Cliente actualiza campos limpios y protege el borrador ante cambios de otra pestaña',()=>{
  const form=get('config'),key='iconia_config',previous=storage.get(key),initial=run('cfg');
  const ask=context.confirm,data=context.FormData;
