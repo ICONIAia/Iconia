@@ -120,6 +120,7 @@ nav .draftCount:not([hidden]){display:block;font-size:12px;line-height:1.3;margi
 <div class="pricing" id="tarifas"><h2>Planes mensuales</h2><p>7 días de prueba cuando el servicio esté operativo.<br>Sin tarjeta ni renovación automática.</p></div><div class="grid" id="plans"></div><div class="card" id="contactPlan" hidden><h2 id="planTitle"></h2><p>Para solicitar el alta, envía este mensaje a <strong style="overflow-wrap:anywhere">mioaragheorghe9@gmail.com</strong>. Puedes añadir el nombre de tu negocio y tus dudas.</p><label>Mensaje para IconIA<textarea id="planText" rows="5" readonly></textarea></label><div class="row"><a id="openMail" class="mailButton">Abrir correo</a><button type="button" class="secondary" id="copyPlan">Copiar mensaje</button></div><p id="copyStatus" role="status"></p><small>Si tu aplicación de correo no se abre, copia el mensaje y envíalo a la dirección indicada. La solicitud no activa el servicio ni genera cargos.</small></div></section><section id="demo" hidden><div class="card"><h2 id="botname"></h2><div class="notice">Taller ficticio. No introduzcas matrículas, teléfonos, nombres reales ni otros datos personales. La orientación no sustituye una inspección profesional.</div><p><small>La IA local es opcional, experimental y requiere descargar un modelo grande. Puede no funcionar en móviles. Las citas y consultas de seguridad se gestionan con reglas verificables.</small></p><div class="row"><button id="enableAI" type="button">Activar IA local</button><button id="resetChat" class="secondary" type="button">Nueva conversación</button></div><p id="aiStatus" role="status">Modo programado · sin IA generativa activa</p><div id="messages" aria-live="polite"></div><div id="examples" style="display:flex;flex-wrap:wrap;gap:6px;margin:12px 0"></div><form id="chat"><input id="question" aria-label="Tu mensaje" placeholder="Describe qué le ocurre al coche" maxlength="500" required><button id="sendChat">Enviar</button></form><div id="agendaBox" class="record" hidden><h3>Agenda de demostración</h3><p>Horarios ficticios. No se comunica ninguna reserva al taller.</p><form id="agendaForm"><label>Escoge un hueco de ejemplo<select id="slot" aria-describedby="agendaStatus" required></select></label><button id="bookBtn">Guardar solicitud simulada</button></form><p id="agendaStatus" role="status"></p></div>
 <button type="button" class="secondary" id="viewDemoBookings" aria-controls="clientBookings" hidden>Ver todas las citas simuladas en Cliente</button></div></section><section id="client" hidden><div class="card"><h2>Panel de cliente · demo</h2><p class="notice">Configuración local y editable, sin cuenta de usuario ni sincronización. No introduzcas información real.</p>
 <button type="button" class="secondary agendaShortcut" id="clientAgendaShortcut" aria-controls="clientBookings">Ir a la agenda simulada</button>
+<button type="button" class="secondary agendaShortcut" id="clientBookingsReview" aria-controls="clientBookings" hidden>Revisar cambio de hora pendiente</button>
 <form id="config"><label>Nombre del negocio<input name="name" maxlength="80" aria-describedby="count-name" required><small id="count-name"></small></label><label>Horario<input name="hours" maxlength="160" aria-describedby="count-hours" required><small id="count-hours"></small></label><label>Servicios<textarea name="services" maxlength="500" aria-describedby="count-services" required></textarea><small id="count-services"></small></label><label>Contacto<input name="contact" maxlength="160" aria-describedby="count-contact" required><small id="count-contact"></small></label><div class="row"><button type="submit">Guardar configuración local</button>
 <button type="button" id="undoConfig" class="secondary" disabled>Deshacer cambios</button></div></form><p id="configStatus" role="status"></p>
 <p id="demoConfigHint" class="notice" hidden></p>
@@ -143,6 +144,7 @@ nav .draftCount:not([hidden]){display:block;font-size:12px;line-height:1.3;margi
 <button type="button" class="secondary agendaShortcut" id="clientBookingsStart" aria-controls="demo" hidden>Abrir la demo del taller</button>
 <div id="clientBookings"></div></div></section><section id="admin" hidden><div class="card"><h2>Panel de administración · demo</h2><p class="notice">Solo datos de prueba de este navegador. No hay acceso privado, usuarios reales ni ingresos registrados.</p>
 <button type="button" class="secondary agendaShortcut" id="adminAgendaShortcut" aria-controls="adminBookings">Ir a la agenda simulada</button>
+<button type="button" class="secondary agendaShortcut" id="adminBookingsReview" aria-controls="adminBookings" hidden>Revisar cambio de hora pendiente</button>
 <p id="count"></p><p id="commercialSummary" role="status"></p><div id="leads"></div><h3>Seguimiento comercial · datos ficticios</h3><form id="leadForm"><label>Negocio de ejemplo<input name="business" maxlength="80" required placeholder="Taller ficticio A"></label><label>Plan<select name="plan"><option>Básico</option><option>Profesional</option><option>Premium</option></select></label><button>Añadir oportunidad simulada</button></form><p id="leadStatus" role="status"></p><h3 id="adminAgendaTitle" tabindex="-1">Agenda local</h3><p class="agendaSummary" id="adminBookingsSummary" role="status" aria-atomic="true"></p>
 <div id="adminBookingsConflict" class="notice" hidden>
  <p id="adminBookingsConflictText" tabindex="-1"></p>
@@ -275,6 +277,7 @@ function updateExitWarning(){
   const count=appointments.filter(a=>a?.status==='pendiente'&&drafts.has(a)).length;
   const badge=el(panel+'DraftCount');
   badge.hidden=count===0;
+  el(panel+'BookingsReview').hidden=count===0;
   badge.textContent=count===0?'':count===1?'1 cambio de hora sin aplicar':count+' cambios de hora sin aplicar';
   if(count)needed=true;
  }
@@ -546,14 +549,21 @@ function renderBookings(target){
  const reveal=el(target+'Reveal');
  const showDrafts=el(target+'Drafts');
  const hiddenDrafts=()=>[...pendingRows.values()].filter(item=>item.row.hidden&&drafts.has(item.record));
- showDrafts.onclick=()=>{
-  const first=hiddenDrafts()[0];
-  if(!first)return;
-  search.value='';
-  filter.value='';
-  applyFilter();
-  first.title.focus({preventScroll:true});
-  first.title.scrollIntoView({block:'center'});
+ function focusDraft(item,review=false){
+  if(!item)return;
+  if(item.row.hidden){
+   search.value='';
+   filter.value='';
+   applyFilter();
+  }
+  const control=review?item.select:item.title;
+  control.focus({preventScroll:true});
+  control.scrollIntoView({block:'center'});
+ }
+ showDrafts.onclick=()=>focusDraft(hiddenDrafts()[0]);
+ el(target+'Review').onclick=()=>{
+  const visible=[...pendingRows.values()].find(item=>!item.row.hidden&&drafts.has(item.record));
+  focusDraft(visible||hiddenDrafts()[0],true);
  };
  results.tabIndex=-1;
  let revealState;
@@ -644,6 +654,7 @@ function renderBookings(target){
  };d.append(b);
  if(!free.length){drafts.delete(a);root.append(d);continue}
  const change=document.createElement('select');
+ pendingRows.get(a.slot).select=change;
  change.setAttribute('aria-label','Nuevo horario ficticio para la cita del '+a.slot);
  const prompt=document.createElement('option');
  prompt.value='';prompt.textContent='Elige otro horario de ejemplo';change.append(prompt);

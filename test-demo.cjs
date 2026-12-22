@@ -147,6 +147,34 @@ for(const panel of ['clientBookings','adminBookings'])test('Borradores de horari
   context.previousBookings=previous;run('appointments=previousBookings;render()');delete context.previousBookings;
  }
 });
+for(const panel of ['clientBookings','adminBookings'])test('Revisar el cambio visible antes de limpiar filtros en '+panel,()=>{
+ const previous=run('appointments'),backup=new Map(storage);
+ const button=get(panel+'Review'),search=get(panel+'Search'),filter=get(panel+'Filter');
+ const oldSearch=search.value,oldFilter=filter.value;
+ try{
+  search.value='';filter.value='';
+  run("appointments=slots.slice(0,2).map((slot,i)=>({slot,status:'pendiente',vehicle:'Demo'+i,reason:'Ejemplo'}));render()");
+  assert.ok(html.includes('id="'+panel+'Review"'));
+  assert.ok(button.hidden);
+  let focused;
+  for(const n of [0,1]){
+   const select=get(panel).children[n].children.at(-4);
+   select.focus=()=>{focused=n};
+   select.value=run('slots['+(n+2)+']');select.onchange();
+  }
+  assert.equal(button.hidden,false);
+  search.value='Demo1';search.oninput();button.onclick();
+  assert.equal(focused,1);assert.equal(search.value,'Demo1');
+  filter.value='cancelada';filter.onchange();button.onclick();
+  assert.equal(focused,0);assert.equal(search.value,'');assert.equal(filter.value,'');
+  assert.deepEqual(storage,backup);
+  for(const n of [0,1])get(panel).children[n].children.at(-1).onclick();
+  assert.ok(button.hidden);
+ }finally{
+  search.value=oldSearch;filter.value=oldFilter;
+  context.previousBookings=previous;run('appointments=previousBookings;render()');delete context.previousBookings;
+ }
+});
 for(const panel of ['clientBookings','adminBookings'])test('Recuperar horarios ocultos sin aplicarlos en '+panel,()=>{
  const previous=run('appointments'),backup=new Map(storage);
  const other=panel==='clientBookings'?'adminBookings':'clientBookings';
