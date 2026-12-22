@@ -85,6 +85,36 @@ for(const panel of ['clientBookings','adminBookings'])test('Cancelación fallida
   context.previousBookings=previous;run('appointments=previousBookings;render()');delete context.previousBookings;
  }
 });
+for(const panel of ['clientBookings','adminBookings'])test('Aviso de propuestas coincidentes solo en '+panel,()=>{
+ const before=run('appointments'),backup=new Map(storage);
+ const other=panel==='clientBookings'?'adminBookings':'clientBookings';
+ const row=(n,id=panel)=>get(id).children[n].children;
+ const choose=(n,value,id)=>{
+  const select=row(n,id).at(-4);
+  select.value=value;select.onchange();
+ };
+ try{
+  run("appointments=slots.slice(0,2).map(slot=>({slot,status:'pendiente',vehicle:'Demo',reason:'Ejemplo'}));render()");
+  const time=run('slots[2]');
+  choose(0,time);
+  choose(1,time,other);
+  assert.equal(row(0).at(-5).textContent,'');
+  choose(1,time);
+  for(const n of [0,1])assert.ok(row(n).at(-5).textContent.includes(time));
+  assert.equal(row(1,other).at(-5).textContent,'');
+  run('render()');
+  for(const n of [0,1])assert.match(row(n).at(-5).textContent,/Solo una/);
+  choose(1,run('slots[3]'));
+  for(const n of [0,1])assert.equal(row(n).at(-5).textContent,'');
+  choose(1,time);
+  row(1).at(-4).focus=()=>{};
+  row(1).at(-1).onclick();
+  for(const n of [0,1])assert.equal(row(n).at(-5).textContent,'');
+  assert.deepEqual(storage,backup);
+ }finally{
+  context.previousBookings=before;run('appointments=previousBookings;render()');delete context.previousBookings;
+ }
+});
 for(const panel of ['clientBookings','adminBookings'])test('Borradores de horario independientes en '+panel,()=>{
  const previous=run('appointments'),backup=new Map(storage);
  const other=panel==='clientBookings'?'adminBookings':'clientBookings';
