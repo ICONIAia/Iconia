@@ -799,7 +799,13 @@ function validConfig(c){return ['name','hours','services','contact'].every(k=>ty
 function leadKey(value){return normalize(String(value)).trim().replace(/\s+/g,' ')}
 function commercialSummary(){const prices={'Básico':15,'Profesional':25,'Premium':50};const interested=leads.filter(l=>l.status==='interesado');return {total:leads.length,interested:interested.length,potential:interested.reduce((sum,l)=>sum+(prices[l.plan]||0),0)}}
 function exportData(){let a=document.createElement('a');let url=URL.createObjectURL(new Blob([JSON.stringify({tipo:'SOLO DATOS FICTICIOS LOCALES',leads,appointments},null,2)],{type:'application/json'}));a.href=url;a.download='iconia-demostracion.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)}
-function storageSyncIconia(e){if(!['iconia_config','iconia_leads','iconia_appointments',null].includes(e.key))return;cfg=get('iconia_config',{name:'Taller Demo',hours:'Lunes a viernes, 9:00–18:00',services:'Mantenimiento, diagnosis y reparación',contact:'Solicita una cita al negocio'});leads=get('iconia_leads',[]);appointments=get('iconia_appointments',[]);if(!Array.isArray(leads))leads=[];if(!Array.isArray(appointments))appointments=[];el('botname').textContent=cfg.name;render();renderAgenda();}
+function storageSyncIconia(e){if(!['iconia_config','iconia_leads','iconia_appointments',null].includes(e.key))return;cfg=get('iconia_config',{name:'Taller Demo',hours:'Lunes a viernes, 9:00–18:00',services:'Mantenimiento, diagnosis y reparación',contact:'Solicita una cita al negocio'});leads=get('iconia_leads',[]);if(!Array.isArray(leads))leads=[];
+ // Los borradores de horario se asocian a cada objeto de cita en ambos paneles.
+ if(e.key==='iconia_appointments'||e.key===null){
+  appointments=get('iconia_appointments',[]);
+  if(!Array.isArray(appointments))appointments=[];
+ }
+ el('botname').textContent=cfg.name;render();renderAgenda();}
 window.addEventListener('storage',event=>{
  if(event.key!=='iconia_config'&&event.key!==null)return storageSyncIconia(event);
  const fields=el('config').elements;
