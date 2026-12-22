@@ -505,9 +505,10 @@ function renderBookings(target){
   first.title.scrollIntoView({block:'center'});
  };
  results.tabIndex=-1;
+ let revealState;
  reveal.onclick=()=>{
   if(reveal.hidden)return;
-  filter.value=filter.value==='pendiente'?'cancelada':'pendiente';
+  filter.value=revealState;
   applyFilter();
   results.focus?.();
  };
@@ -532,15 +533,19 @@ function renderBookings(target){
   const onlyCancelled=cancelled>0&&pending===0&&filter.value==='pendiente'&&!terms.length;
   start.hidden=rows.length>0&&!onlyCancelled;
   const otherState=filter.value==='pendiente'?'Canceladas':'Pendientes';
-  reveal.hidden=!terms.length||visible>0||!hiddenMatches;
-  if(!reveal.hidden)reveal.textContent='Ver coincidencias en «'+otherState+'»';
-  const emptySearch=hiddenMatches?
+  reveal.hidden=!terms.length||!hiddenMatches;
+  if(!reveal.hidden){
+   revealState=visible?'':(filter.value==='pendiente'?'cancelada':'pendiente');
+   reveal.textContent=visible?'Ver las '+(visible+hiddenMatches)+' coincidencias':'Ver coincidencias en «'+otherState+'»';
+  }
+  const searchHint=hiddenMatches?
    'Hay '+hiddenMatches+(hiddenMatches===1?' coincidencia':' coincidencias')+' en «'+otherState+'».':
    'Sin coincidencias. Prueba con otro día, hora, vehículo o motivo.';
   const state=filter.value==='pendiente'?'pendientes':'canceladas';
   const text=!rows.length?'No hay solicitudes ficticias guardadas. Para simular una cita, abre la demo del taller y pulsa «Pedir cita». Usa solo datos ficticios.':
+   terms.length&&visible&&hiddenMatches?'Citas simuladas visibles: '+visible+'. '+searchHint:
    terms.length?(visible?'Citas simuladas encontradas: '+visible+' de '+rows.length:
-   emptySearch):
+   searchHint):
    !filter.value?'':visible?'Citas '+state+' en esta demo: '+visible:
    'No hay citas '+state+' en esta demo. Elige «Todas las citas» para ver el historial.'+
    (onlyCancelled?' Para simular otra cita, abre la demo y pulsa «Pedir cita» con datos ficticios.':'');
