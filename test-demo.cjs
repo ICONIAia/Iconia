@@ -995,6 +995,26 @@ test('Restaurante móvil distingue comensales, horarios y contacto',()=>{
     assert.equal(writes,0);
     assert.equal(run('JSON.stringify({leads,appointments})'),before);
    });
+   for(const fail of [false,true]){
+    const count=prompts.length;
+    let finish;
+    const slow=new Promise((resolve,reject)=>{
+     finish=()=>fail?reject(Error('Lectura tardía')):resolve(JSON.stringify({
+      tipo:'SOLO DATOS FICTICIOS LOCALES',leads:[],appointments:[]
+     }));
+    });
+    const first=get('backupImport').onchange({target:{files:[{size:100,text:()=>slow}]}});
+    await preview([{business:'Demo reciente',plan:'Básico',status:'nuevo'}]);
+    finish();
+    await first;
+    test('Administración ignora la lectura anterior '+(fail?'fallida':'válida'),()=>{
+     assert.equal(prompts.length,count+1);
+     assert.doesNotMatch(prompts.at(-1),/copia está vacía/);
+     assert.match(status.textContent,/Restauración cancelada/);
+     assert.equal(writes,0);
+     assert.equal(run('JSON.stringify({leads,appointments})'),before);
+    });
+   }
   }finally{
    context.confirm=ask;context.localStorage.setItem=write;status.textContent=prior;
   }
