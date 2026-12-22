@@ -152,6 +152,15 @@ for(const panel of ['clientBookings','adminBookings'])test('Recuperar horarios o
   context.previousBookings=previous;run('appointments=previousBookings;render()');delete context.previousBookings;
  }
 });
+test('Administración explica el alcance de la copia y separa el borrado',()=>{
+ const admin=html.split('<section id="admin"')[1].split('</section>')[0];
+ assert.match(admin,/<label for="backupImport">Restaurar copia ficticia<\/label>/);
+ assert.match(admin,/<input id="backupImport"[^>]*aria-describedby="backupHelp"/);
+ const help=admin.match(/<p id="backupHelp">([^<]+)<\/p>/)[1];
+ assert.match(help,/JSON.*200 000 bytes.*Si confirmas.*sustituirá.*citas simuladas.*oportunidades/);
+ assert.ok(html.includes('file.size>200000'));
+ assert.match(admin,/id="backupStatus" role="status"[\s\S]*class="backupDelete"[\s\S]*onclick="clearData\(\)"/);
+});
 for(const panel of ['clientBookings','adminBookings'])test('Cambio explícito y reversible en '+panel,()=>{
  const before=run('appointments'),saveItem=context.localStorage.setItem;
  const controls=()=>get(panel).children[0].children;
