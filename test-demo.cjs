@@ -678,7 +678,7 @@ test('Enlaces directos, historial, sección activa y fragmentos desconocidos',()
   querySelector(selector){
    assert.equal(selector,'h1,h2');
    assert.equal(this.hidden,false);
-   return {focus(options){
+   return {scrollIntoView(options){assert.equal(options.block,'start')},focus(options){
     assert.equal(this.tabIndex,-1);
     assert.equal(options.preventScroll,true);
     focused.push(id);
@@ -715,6 +715,18 @@ test('Enlaces directos, historial, sección activa y fragmentos desconocidos',()
  assert.deepEqual(focused,['demo','admin','demo','home']);
  app.show('client');
  assert.equal(focused.at(-1),'client');
+ assert.match(html,/<button id="skipContent" type="button">Saltar al contenido<\/button><header>/);
+ for(const section of sections){
+  app.show(section.id);
+  const previous=location.hash;
+  nodes[section.id]=section;
+  focused.length=0;
+  nodes.skipContent.onclick();
+  assert.deepEqual(focused,[section.id]);
+  assert.equal(location.hash,previous);
+  assert.equal(nodes.question.value,'Borrador ficticio');
+  check(section.id);
+ }
 });
 test('La demo enlaza a las tarifas de IconIA sin compartir la consulta',()=>{
  const mobile=fs.readFileSync('movil/index.html','utf8');
