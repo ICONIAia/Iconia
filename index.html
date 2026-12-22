@@ -461,7 +461,9 @@ function renderBookings(target){
   });
   let visible=0,hiddenMatches=0;
   for(const {row,status,keywords,slot} of rows){
-   const matches=terms.every(({term,hour})=>keywords.includes(term)||(hour&&slot.endsWith(' '+hour)));
+   const matches=terms.every(({term,hour})=>
+    keywords.includes(term)||(hour?slot.endsWith(' '+hour):slot.includes(term))
+   );
    row.hidden=!matches||(!!filter.value&&filter.value!==status);
    if(!row.hidden)visible++;
    else if(matches)hiddenMatches++;
@@ -495,7 +497,7 @@ function renderBookings(target){
   return index<0?slots.length:index;
  }
  const ordered=appointments.slice().sort((a,b)=>weeklyRank(a)-weeklyRank(b));
- for(const a of ordered){let d=document.createElement('div');rows.push({row:d,status:a.status,slot:a.slot,keywords:normalize([a.slot,a.vehicle,a.reason].join(' '))});d.className='record';let title=document.createElement('strong');title.textContent=a.slot+' · SIMULADA';let p=document.createElement('p');p.textContent=a.vehicle+' · '+a.reason+' · '+(a.status==='cancelada'?'Cancelada':'Pendiente de ejemplo');d.append(title,p);if(a.status==='pendiente'){
+ for(const a of ordered){let d=document.createElement('div');rows.push({row:d,status:a.status,slot:normalize(a.slot),keywords:normalize([a.vehicle,a.reason].join(' '))});d.className='record';let title=document.createElement('strong');title.textContent=a.slot+' · SIMULADA';let p=document.createElement('p');p.textContent=a.vehicle+' · '+a.reason+' · '+(a.status==='cancelada'?'Cancelada':'Pendiente de ejemplo');d.append(title,p);if(a.status==='pendiente'){
  title.tabIndex=-1;
  pendingRows.set(a.slot,{row:d,title});
  let b=document.createElement('button');b.className='secondary';b.textContent='Cancelar solicitud de ejemplo';

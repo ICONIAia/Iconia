@@ -384,9 +384,16 @@ for(const panel of ['clientBookings','adminBookings']){
     assert.deepEqual(query(term),['Lunes 09:00 · SIMULADA']);
    }
    assert.deepEqual(query('1130'),['Lunes 11:30 · SIMULADA']);
-   assert.deepEqual(query('130'),[]);
+   for(const term of ['130','1:30','lunes 1:30','6:00']){
+    assert.deepEqual(query(term),[]);
+    assert.equal(get(panel+'Reveal').hidden,true);
+   }
+   assert.deepEqual(query('lun 11:30'),['Lunes 11:30 · SIMULADA']);
+   assert.deepEqual(query('9:00'),['Lunes 09:00 · SIMULADA']);
    assert.deepEqual(query('1200'),['Martes 16:00 · SIMULADA']);
    filter.value='pendiente';filter.onchange();
+   assert.deepEqual(query('6:00'),[]);
+   assert.equal(get(panel+'Reveal').hidden,true);
    assert.deepEqual(query('1600'),[]);
    get(panel+'Reveal').onclick();
    assert.equal(search.value,'1600');assert.equal(filter.value,'cancelada');
