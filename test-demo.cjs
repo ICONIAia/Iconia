@@ -673,6 +673,23 @@ test('Cliente señala en orden los campos con solo espacios sin perder el borrad
   context.FormData=data;run('fillConfigForm()');status.textContent='';
  }
 });
+test('Cliente indica solo los campos pendientes sin copiar valores del borrador',()=>{
+ const form=get('config'),hint=get('demoConfigHint'),{hours,contact}=form.elements;
+ const original=hours.value;
+ try{
+  hours.value='Horario ficticio';contact.value='Contacto ficticio';form.oninput();
+  assert.match(hint.textContent,/Sin guardar en Horario, Contacto\./);
+  assert.doesNotMatch(hint.textContent,/ficticio/);
+  hours.value=original;form.oninput();
+  assert.match(hint.textContent,/Sin guardar en Contacto\./);
+  assert.doesNotMatch(hint.textContent,/Horario/);
+ }finally{
+  run('fillConfigForm()');
+  get('configStatus').textContent='';
+ }
+ assert.equal(hint.hidden,true);
+ assert.equal(hint.textContent,'');
+});
 test('Probar asistente distingue el borrador de la configuración activa',()=>{
  const form=get('config'),hint=get('demoConfigHint'),field=form.elements.name;
  const previous=storage.get('iconia_config'),active=run('cfg'),section=run('activeSection');
