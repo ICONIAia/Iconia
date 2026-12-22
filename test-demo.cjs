@@ -161,6 +161,33 @@ test('Administración explica el alcance de la copia y separa el borrado',()=>{
  assert.ok(html.includes('file.size>200000'));
  assert.match(admin,/id="backupStatus" role="status"[\s\S]*class="backupDelete"[\s\S]*onclick="clearData\(\)"/);
 });
+test('El menú cuenta por separado los cambios de hora de cada agenda simulada',()=>{
+ const previous=run('appointments');
+ const client=get('clientDraftCount'),admin=get('adminDraftCount');
+ const choose=(panel,index,slot)=>{
+  const select=get(panel+'Bookings').children[index].children.at(-3);
+  select.value=slot;select.onchange();
+ };
+ try{
+  run("appointments=slots.slice(0,2).map(slot=>({slot,status:'pendiente',vehicle:'Demo',reason:'Ejemplo'}));render()");
+  assert.ok(client.hidden&&admin.hidden);
+  choose('client',0,run('slots[2]'));
+  assert.equal(client.hidden,false);
+  assert.equal(client.textContent,'1 cambio de hora sin aplicar');
+  assert.ok(admin.hidden);
+  choose('client',1,run('slots[3]'));
+  choose('admin',0,run('slots[4]'));
+  run('render()');
+  assert.equal(client.textContent,'2 cambios de hora sin aplicar');
+  assert.equal(admin.textContent,'1 cambio de hora sin aplicar');
+  choose('admin',0,'');
+  assert.ok(admin.hidden);
+  assert.equal(admin.textContent,'');
+  assert.equal(client.hidden,false);
+ }finally{
+  context.previousBookings=previous;run('appointments=previousBookings;render()');
+ }
+});
 test('Un solo aviso al salir protege horarios de ambos paneles y ediciones de Cliente',()=>{
  const previous=run('appointments'),backup=new Map(storage),form=get('config'),field=form.elements.name;
  const initial=field.value;
@@ -190,6 +217,7 @@ test('Un solo aviso al salir protege horarios de ambos paneles y ediciones de Cl
   assert.deepEqual(storage,backup);
   move.onclick();
   assert.equal(run('appointments[0].slot'),run('slots[2]'));
+  assert.ok(get('adminDraftCount').hidden);
   assert.equal(exitHandlers.size,0);
  }finally{
   storage.clear();for(const [key,value] of backup)storage.set(key,value);
