@@ -342,8 +342,17 @@ for(const panel of ['clientBookings','adminBookings'])test('Buscar citas sin til
   assert.match(reveal.textContent,/Canceladas/);reveal.onclick();
   assert.equal(filter.value,'cancelada');assert.equal(search.value,'aceite');
   assert.equal(visible(panel),1);assert.equal(reveal.hidden,true);
-  query('leon');assert.equal(visible(panel),1);assert.equal(reveal.hidden,true);
-  assert.doesNotMatch(results.textContent,/«Canceladas»/);
+  for(const [state,hidden] of [['cancelada','Pendientes'],['pendiente','Canceladas']]){
+   filter.value=state;filter.onchange();query('leon');
+   assert.equal(visible(panel),1);assert.equal(reveal.hidden,false);
+   assert.ok(results.textContent.includes('1 coincidencia en «'+hidden+'»'));
+   assert.match(reveal.textContent,/Ver las 2 coincidencias/);
+   reveal.onclick();
+   assert.equal(filter.value,'');assert.equal(search.value,'leon');
+   assert.equal(visible(panel),2);assert.equal(reveal.hidden,true);
+   assert.doesNotMatch(results.textContent,/«Pendientes»|«Canceladas»/);
+   assert.equal(visible(other),2);assert.deepEqual(Array.from(storage),saved);
+  }
   filter.value='cancelada';filter.onchange();query('10:00 revision');
   const reset=get(panel+'Reset'),otherSearch=get(other+'Search');
   assert(html.includes('id="'+panel+'Reset" aria-controls="'+panel+'"'));
