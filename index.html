@@ -639,7 +639,21 @@ function renderBookings(target){
  const moveLabel=move.textContent+' de la cita del '+a.slot;
  move.setAttribute('aria-label',moveLabel);
  const feedback=document.createElement('p');feedback.setAttribute('role','status');
+ const discard=document.createElement('button');
+ discard.type='button';
+ discard.className='secondary';
+ discard.textContent='Descartar cambio de hora';
+ discard.setAttribute('aria-label',discard.textContent+' de la cita simulada del '+a.slot);
+ discard.hidden=true;
+ discard.onclick=()=>{
+  if(!change.value)return;
+  change.value='';
+  change.onchange();
+  feedback.textContent='Cambio descartado. La cita simulada sigue en '+a.slot+'.';
+  change.focus();
+ };
  change.onchange=()=>{
+  discard.hidden=!change.value;
   if(change.value)drafts.set(a,{from:a.slot,to:change.value});
   else drafts.delete(a);
   updateExitWarning();
@@ -689,7 +703,7 @@ function renderBookings(target){
   moved.title.focus?.({preventScroll:true});
   moved.title.scrollIntoView({block:'center'});
  };
- d.append(change,move,feedback)}root.append(d)}
+ d.append(change,move,feedback,discard)}root.append(d)}
  applyFilter();
  const failed=appointments.filter(a=>failedCancellations.has(a));
  if(failed.length){
