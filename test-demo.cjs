@@ -437,6 +437,33 @@ for(const panel of ['client','admin']){
   }
  });
 }
+for(const panel of ['clientBookings','adminBookings']){
+ test('Ofrecer otra simulación solo al consultar Pendientes sin citas activas en '+panel,()=>{
+  const previous=run('appointments'),saved=new Map(storage);
+  const search=get(panel+'Search'),filter=get(panel+'Filter'),start=get(panel+'Start');
+  const before=[search.value,filter.value];
+  try{
+   search.value='';filter.value='pendiente';
+   run("appointments=[{slot:slots[0],status:'cancelada',vehicle:'Demo',reason:'Ejemplo'}];render()");
+   assert.equal(start.hidden,false);
+   assert.match(get(panel+'Results').textContent,/Todas las citas.*Pedir cita/);
+   for(const term of ['Demo','sinresultado']){
+    search.value=term;search.oninput();assert.equal(start.hidden,true);
+   }
+   search.value='';search.oninput();assert.equal(start.hidden,false);
+   filter.value='cancelada';filter.onchange();assert.equal(start.hidden,true);
+   assert.equal(get(panel).children[0].hidden,false);
+   get(panel+'Reset').onclick();assert.equal(start.hidden,true);
+   filter.value='pendiente';
+   run("appointments.push({slot:slots[1],status:'pendiente',vehicle:'Demo',reason:'Ejemplo'});render()");
+   assert.equal(start.hidden,true);
+   assert.deepEqual(storage,saved);
+  }finally{
+   [search.value,filter.value]=before;
+   context.previous=previous;run('appointments=previous;render()');delete context.previous;
+  }
+ });
+}
 test('Filtros independientes de agenda conservan historial y totales',()=>{
  const previous=run('appointments');
  const client=get('clientBookingsFilter'),admin=get('adminBookingsFilter');
@@ -455,6 +482,7 @@ test('Filtros independientes de agenda conservan historial y totales',()=>{
   visible('clientBookings')[0].children.find(b=>b.textContent==='Cancelar solicitud de ejemplo').onclick();
   assert.equal(visible('clientBookings').length,0);
   assert.match(get('clientBookingsResults').textContent,/No hay citas pendientes/);
+  assert.equal(get('clientBookingsStart').hidden,false);
   assert.equal(visible('adminBookings').length,2);
   client.value='';client.onchange();
   assert.equal(visible('clientBookings').length,2);
