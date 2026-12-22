@@ -85,6 +85,38 @@ for(const panel of ['clientBookings','adminBookings'])test('Cancelación fallida
   context.previousBookings=previous;run('appointments=previousBookings;render()');delete context.previousBookings;
  }
 });
+for(const panel of ['clientBookings','adminBookings'])test('Borradores de horario independientes en '+panel,()=>{
+ const previous=run('appointments'),backup=new Map(storage);
+ const other=panel==='clientBookings'?'adminBookings':'clientBookings';
+ const controls=(id,n)=>get(id).children[n].children.slice(-3);
+ const choose=(n,dest)=>{
+  const [select,move]=controls(panel,n);
+  select.value=run('slots['+dest+']');select.onchange();
+  return move;
+ };
+ try{
+  run("appointments=slots.slice(0,2).map(slot=>({slot,status:'pendiente',vehicle:'Demo',reason:'Ejemplo'}));render()");
+  choose(0,2);
+  choose(1,3).onclick();
+  const [select,move,notice]=controls(panel,0);
+  assert.equal(select.value,run('slots[2]'));
+  assert.ok(!move.disabled&&notice.textContent.includes(select.value));
+  assert.ok(controls(other,0)[1].disabled);
+  assert.equal(JSON.parse(storage.get('iconia_appointments'))[0].slot,run('slots[0]'));
+  choose(1,2).onclick();
+  assert.ok(controls(panel,0)[1].disabled);
+  assert.match(controls(panel,0)[2].textContent,/ya no está libre/);
+  choose(1,3).onclick();
+  assert.ok(controls(panel,0)[1].disabled);
+  choose(0,2);
+  controls(panel,0)[0].value='';controls(panel,0)[0].onchange();
+  run('render()');
+  assert.ok(controls(panel,0)[1].disabled);
+ }finally{
+  storage.clear();for(const [key,value] of backup)storage.set(key,value);
+  context.previousBookings=previous;run('appointments=previousBookings;render()');delete context.previousBookings;
+ }
+});
 for(const panel of ['clientBookings','adminBookings'])test('Cambio explícito y reversible en '+panel,()=>{
  const before=run('appointments'),saveItem=context.localStorage.setItem;
  const controls=()=>get(panel).children[0].children;

@@ -274,6 +274,7 @@ el('config').onsubmit=e=>{e.preventDefault();const candidate=Object.fromEntries(
  if(!validConfig(candidate)){el('configStatus').textContent='Nombre: máximo 80 caracteres; horario y contacto: 160; servicios: 500.';return}
  if(configConflict&&!confirm('¿Reemplazar la configuración de la otra pestaña con los cuatro campos de este formulario?'))return;
  const ok=save('iconia_config',candidate);cfg=candidate;configTemporary=!ok;fillConfigForm();el('botname').textContent=cfg.name;el('configStatus').textContent=ok?'Configuración guardada en este navegador.':'Configuración temporal; almacenamiento no disponible.'};let issue='',booking=0,car='',motor='',pending='';
+const moveDrafts={clientBookings:new WeakMap(),adminBookings:new WeakMap()};
 const failedCancellations=new WeakSet();
 const slots=['Lunes 09:00','Lunes 11:30','Martes 16:00','Miércoles 10:00','Jueves 15:30','Viernes 12:00'];
 const normalize=q=>q.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
@@ -411,6 +412,7 @@ if(!navigator.gpu){el('aiStatus').textContent='Modo programado · WebGPU no disp
 function useRules(t){return (awaitingVisit&&!!shortReply(t))||!!safety(t)||booking>0||/cita|reserv|hueco|agendar|horario|abre|cierra|contact|telefono|servicios|precio|presupuesto|coste|cuanto|pago|bizum|cancel|reiniciar|freno|presion de aceite/.test(t)}
 el('chat').onsubmit=async e=>{e.preventDefault();if(busy)return;let q=el('question').value.trim();if(!q)return;let generation=session;msg(q,true);el('question').value='';if(wantsContact(q)){if(safety(normalize(q)))msg(answer(q));showContact(el('messages'));return}const isRule=useRules(normalize(q));let fallback=answer(q),response=fallback;history.push({role:'user',content:q});if(ai&&!isRule&&!awaitingVisit){setBusy(true);try{let result=await ai.chat.completions.create({messages:[{role:'system',content:systemPrompt+' Nombre de ejemplo: '+cfg.name+'. Servicios: '+cfg.services+'. Vehículo conocido: '+car+' '+motor+'.'},...history.slice(-12)],temperature:0.35,max_tokens:180});let generated=result.choices?.[0]?.message?.content?.trim();if(!generated)throw Error('Respuesta vacía');if(/(?:cita|reserva).{0,30}(?:confirmada|reservada)|\d+\s*(?:€|euros)|\b(?:bizum|iban)\b/i.test(generated))throw Error('Respuesta fuera de las condiciones de la demo');response=generated;el('aiStatus').textContent='IA generativa local activa · agenda y seguridad por reglas'}catch(e){el('aiStatus').textContent='Respuesta de respaldo programada. La generación falló o no superó el filtro.'}finally{setBusy(false)}}if(generation!==session)return;awaitingVisit=visitPrompt(response);history.push({role:'assistant',content:response});msg(response)};
 function renderBookings(target){
+ const drafts=moveDrafts[target];
  const start=el(target+'Start');
  start.onclick=()=>show('demo');
  // Comparar justo antes de guardar, incluso si el aviso de otra pestaña sigue pendiente.
@@ -551,7 +553,8 @@ function renderBookings(target){
    (filter.value==='pendiente'?' Puedes verla en «Canceladas».':'');
   summary.tabIndex=-1;
   summary.focus?.();
- };d.append(b);if(!free.length){root.append(d);continue}
+ };d.append(b);
+ if(!free.length){drafts.delete(a);root.append(d);continue}
  const change=document.createElement('select');
  change.setAttribute('aria-label','Nuevo horario ficticio para la cita del '+a.slot);
  const prompt=document.createElement('option');
@@ -563,11 +566,25 @@ function renderBookings(target){
  move.setAttribute('aria-label',moveLabel);
  const feedback=document.createElement('p');feedback.setAttribute('role','status');
  change.onchange=()=>{
+  if(change.value)drafts.set(a,{from:a.slot,to:change.value});
+  else drafts.delete(a);
   const detail=change.value?'de '+a.slot+' a '+change.value:'';
   move.disabled=!detail;
   move.setAttribute('aria-label',detail?move.textContent+' '+detail:moveLabel);
   feedback.textContent=detail?'Cambio pendiente '+detail+'. Pulsa «'+move.textContent+'» para aplicarlo.':'';
  };
+ const draft=drafts.get(a);
+ if(draft){
+  drafts.delete(a);
+  if(draft.from===a.slot){
+   if(free.includes(draft.to)){
+    change.value=draft.to;
+    change.onchange();
+   }else{
+    feedback.textContent='El horario elegido ya no está libre. Elige otro horario de ejemplo.';
+   }
+  }
+ }
  move.onclick=()=>{
   const next=change.value;
   if(!next)return;
