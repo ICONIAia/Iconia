@@ -213,6 +213,7 @@ for(const [name,price] of [['Básico',15],['Profesional',25],['Premium',50]]){
  el('plans').append(d)
 }
 
+const configLabels={name:'Nombre del negocio',hours:'Horario',services:'Servicios',contact:'Contacto'};
 const configKeys=['name','hours','services','contact'];
 let configTemporary=false,exitWarningActive=false;
 function warnBeforeExit(event){
@@ -228,19 +229,20 @@ function updateExitWarning(needed){
 let configConflict=false;
 const conflictNotice='La configuración cambió en otra pestaña. Conservamos tu edición. Usa «Deshacer cambios» para cargar la versión actual.';
 function updateConfigCounts(){
- let changed=false;
+ const edited=[];
  for(const key of configKeys){
   const field=el('config').elements[key];
   el('count-'+key).textContent=field.value.length+' de '+field.maxLength;
-  if(field.value!==String(cfg[key]||''))changed=true;
+  if(field.value!==String(cfg[key]||''))edited.push(configLabels[key]);
  }
+ const changed=edited.length>0;
  if(!changed)configConflict=false;
  el('undoConfig').disabled=!changed;
  const hint=el('demoConfigHint');
  const source=configTemporary?'configuración temporal':'configuración activa';
  hint.hidden=!changed&&!configTemporary;
  hint.textContent=changed?
-  'La demo usará la '+source+', sin los cambios del borrador. Para probarlos, pulsa «Guardar configuración local».':
+  'Sin guardar en '+edited.join(', ')+'. La demo usará la '+source+', sin los cambios del borrador. Para probarlos, pulsa «Guardar configuración local».':
   configTemporary?'La demo usará la configuración temporal. Puedes perderla al recargar.':'';
  updateExitWarning(changed||configTemporary);
  return changed;
@@ -265,8 +267,7 @@ el('config').oninput=()=>{
 el('config').onsubmit=e=>{e.preventDefault();const candidate=Object.fromEntries([...new FormData(e.target)].map(([k,v])=>[k,String(v).trim()]));
  const empty=configKeys.find(key=>!candidate[key]);
  if(empty){
-  const labels={name:'Nombre del negocio',hours:'Horario',services:'Servicios',contact:'Contacto'};
-  el('configStatus').textContent='Completa «'+labels[empty]+'» para guardar. Escribe algo más que espacios.';
+  el('configStatus').textContent='Completa «'+configLabels[empty]+'» para guardar. Escribe algo más que espacios.';
   e.target.elements[empty].focus?.();
   return;
  }
