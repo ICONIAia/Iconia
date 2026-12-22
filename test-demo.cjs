@@ -723,10 +723,25 @@ test('Enlaces directos, historial, sección activa y fragmentos desconocidos',()
   focused.length=0;
   nodes.skipContent.onclick();
   assert.deepEqual(focused,[section.id]);
+  let menuFocus,position;
+  buttons.forEach(button=>button.focus=()=>{menuFocus=button.getAttribute('aria-controls')});
+  app.window.scrollTo=(x,y)=>{position=[x,y]};
+  const search=doc.getElementById('clientBookingsSearch');
+  const filter=doc.getElementById('adminBookingsFilter');
+  search.value='lunes';filter.value='pendiente';
+  nodes.backToMenu.onclick();
+  assert.equal(menuFocus,section.id);
+  assert.deepEqual(position,[0,0]);
+  assert.equal(search.value,'lunes');
+  assert.equal(filter.value,'pendiente');
   assert.equal(location.hash,previous);
   assert.equal(nodes.question.value,'Borrador ficticio');
   check(section.id);
  }
+});
+test('Un único acceso al menú después de las secciones',()=>{
+ assert.equal((html.match(/id="backToMenu"/g)||[]).length,1);
+ assert.match(html,/<\/section>\s*<button id="backToMenu" type="button" class="secondary">Volver al menú principal<\/button>\s*<\/main>/);
 });
 test('La demo enlaza a las tarifas de IconIA sin compartir la consulta',()=>{
  const mobile=fs.readFileSync('movil/index.html','utf8');
