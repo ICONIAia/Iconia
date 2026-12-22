@@ -112,7 +112,7 @@ main :is(h1,h2)[tabindex="-1"]:focus-visible{outline:3px solid currentColor;outl
 <option value="">Todas las citas</option><option value="pendiente">Pendientes</option><option value="cancelada">Canceladas</option>
 </select></div>
 <div><label for="clientBookingsSearch">Buscar en citas simuladas</label>
-<input type="search" id="clientBookingsSearch" aria-controls="clientBookings" placeholder="Día, hora, vehículo o motivo" maxlength="100" autocomplete="off"></div>
+<input type="search" id="clientBookingsSearch" aria-controls="clientBookings" placeholder="Día, hora (0900), vehículo o motivo" maxlength="100" autocomplete="off"></div>
 <button type="button" class="secondary" id="clientBookingsReset" aria-controls="clientBookings" disabled>Limpiar filtros</button>
 </div>
 <p id="clientBookingsResults" role="status" aria-atomic="true"></p><button type="button" class="secondary agendaShortcut" id="clientBookingsReveal" aria-controls="clientBookings" hidden></button><div id="clientBookings"></div></div></section><section id="admin" hidden><div class="card"><h2>Panel de administración · demo</h2><p class="notice">Solo datos de prueba de este navegador. No hay acceso privado, usuarios reales ni ingresos registrados.</p>
@@ -125,7 +125,7 @@ main :is(h1,h2)[tabindex="-1"]:focus-visible{outline:3px solid currentColor;outl
 <option value="">Todas las citas</option><option value="pendiente">Pendientes</option><option value="cancelada">Canceladas</option>
 </select></div>
 <div><label for="adminBookingsSearch">Buscar en citas simuladas</label>
-<input type="search" id="adminBookingsSearch" aria-controls="adminBookings" placeholder="Día, hora, vehículo o motivo" maxlength="100" autocomplete="off"></div>
+<input type="search" id="adminBookingsSearch" aria-controls="adminBookings" placeholder="Día, hora (0900), vehículo o motivo" maxlength="100" autocomplete="off"></div>
 <button type="button" class="secondary" id="adminBookingsReset" aria-controls="adminBookings" disabled>Limpiar filtros</button>
 </div>
 <p id="adminBookingsResults" role="status" aria-atomic="true"></p><button type="button" class="secondary agendaShortcut" id="adminBookingsReveal" aria-controls="adminBookings" hidden></button><div id="adminBookings"></div><div class="row"><button onclick="exportData()">Exportar datos de ejemplo</button><label>Restaurar copia ficticia<input id="backupImport" type="file" accept=".json,application/json"></label><p id="backupStatus" role="status"></p><button class="secondary" onclick="clearData()">Borrar datos de ejemplo</button></div></div><div class="card"><h2>Pagos</h2><p>Bizum preferente; transferencia y Stripe como alternativas previstas. Cobros desactivados hasta que el servicio esté operativo y los requisitos fiscales y legales estén confirmados. <strong>Estado: bloqueado.</strong> Prueba prevista de siete días, sin tarjeta ni renovación automática.</p><h3>Lista de preparación de cobros</h3><p>Simulación de requisitos, no permite activar pagos ni accesos reales.</p><form id="paymentChecklist"><label><input type="checkbox" name="service" style="width:auto"> Servicio operativo comprobado (simulado)</label><label><input type="checkbox" name="legal" style="width:auto"> Requisitos legales y fiscales confirmados (simulado)</label><label><input type="checkbox" name="verified" style="width:auto"> Ingreso verificado (simulado)</label></form><p id="paymentChecklistStatus" role="status">Requisitos pendientes. Cobros reales bloqueados.</p></div></section></main><footer>IconIA · Prototipo local sin autenticación real ni servidor</footer><script>const get=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}},save=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v));return true}catch{return false}};let cfg=get('iconia_config',{name:'Taller Demo',hours:'Lunes a viernes, 9:00–18:00',services:'Mantenimiento, diagnosis y reparación',contact:'Solicita una cita al negocio'});let leads=get('iconia_leads',[]);if(!Array.isArray(leads))leads=[];let appointments=get('iconia_appointments',[]);if(!Array.isArray(appointments))appointments=[];let session=0;const el=id=>document.getElementById(id);
@@ -455,10 +455,13 @@ function renderBookings(target){
  };
  function applyFilter(){
   reset.disabled=!filter.value&&!search.value;
-  const terms=normalize(search.value).split(/\s+/).filter(Boolean);
+  const terms=normalize(search.value).split(/\s+/).filter(Boolean).map(term=>{
+   const time=term.match(/^(\d{1,2})[.h:]?(\d{2})$/);
+   return {term,hour:time?time[1].padStart(2,'0')+':'+time[2]:null};
+  });
   let visible=0,hiddenMatches=0;
-  for(const {row,status,keywords} of rows){
-   const matches=terms.every(term=>keywords.includes(term));
+  for(const {row,status,keywords,slot} of rows){
+   const matches=terms.every(({term,hour})=>keywords.includes(term)||(hour&&slot.endsWith(' '+hour)));
    row.hidden=!matches||(!!filter.value&&filter.value!==status);
    if(!row.hidden)visible++;
    else if(matches)hiddenMatches++;
@@ -492,7 +495,7 @@ function renderBookings(target){
   return index<0?slots.length:index;
  }
  const ordered=appointments.slice().sort((a,b)=>weeklyRank(a)-weeklyRank(b));
- for(const a of ordered){let d=document.createElement('div');rows.push({row:d,status:a.status,keywords:normalize([a.slot,a.vehicle,a.reason].join(' '))});d.className='record';let title=document.createElement('strong');title.textContent=a.slot+' · SIMULADA';let p=document.createElement('p');p.textContent=a.vehicle+' · '+a.reason+' · '+(a.status==='cancelada'?'Cancelada':'Pendiente de ejemplo');d.append(title,p);if(a.status==='pendiente'){
+ for(const a of ordered){let d=document.createElement('div');rows.push({row:d,status:a.status,slot:a.slot,keywords:normalize([a.slot,a.vehicle,a.reason].join(' '))});d.className='record';let title=document.createElement('strong');title.textContent=a.slot+' · SIMULADA';let p=document.createElement('p');p.textContent=a.vehicle+' · '+a.reason+' · '+(a.status==='cancelada'?'Cancelada':'Pendiente de ejemplo');d.append(title,p);if(a.status==='pendiente'){
  title.tabIndex=-1;
  pendingRows.set(a.slot,{row:d,title});
  let b=document.createElement('button');b.className='secondary';b.textContent='Cancelar solicitud de ejemplo';
