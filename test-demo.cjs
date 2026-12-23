@@ -1472,6 +1472,19 @@ test('Ambos paneles reflejan agenda vacía, completa y cancelación',()=>{
   delete context.previousAppointments;
  }
 });
+test('La demo móvil mantiene márgenes seguros y acceso al formulario con poca altura',()=>{
+ const mobile=fs.readFileSync('movil/index.html','utf8');
+ const css=mobile.split('<style>')[1].split('</style>')[0];
+ assert.ok(mobile.includes('viewport-fit=cover'));
+ for(const side of ['left','right']){
+  assert.ok(css.includes('padding-'+side+':env(safe-area-inset-'+side+',0px)'));
+ }
+ const compact=css.split('@media(max-height:500px)')[1].split('}}')[0];
+ for(const edge of ['top','bottom'])assert.ok(compact.includes('env(safe-area-inset-'+edge));
+ assert.ok(css.includes('header .row{flex-wrap:wrap}'));
+ assert.match(css,/main\{[^}]*overflow-y:auto/);
+ assert.match(css,/#chat\{[^}]*min-height:[1-9]/);
+});
 test('Restaurante móvil distingue comensales, horarios y contacto',()=>{
  const mobile=fs.readFileSync('movil/index.html','utf8');
  const nodes={},select={add(){},value:'2',selectedIndex:2};
