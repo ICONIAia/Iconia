@@ -141,6 +141,7 @@ nav .draftCount:not([hidden]){display:block;font-size:12px;line-height:1.3;margi
 <button type="button" class="secondary" id="clientBookingsReset" aria-controls="clientBookings" disabled>Limpiar filtros</button>
 </div>
 <p id="clientBookingsResults" role="status" aria-atomic="true"></p><button type="button" class="secondary agendaShortcut" id="clientBookingsReveal" aria-controls="clientBookings" hidden></button>
+<button type="button" class="secondary agendaShortcut" id="clientBookingsClearSearch" aria-controls="clientBookings" hidden>Quitar búsqueda</button>
 <button type="button" class="secondary agendaShortcut" id="clientBookingsDrafts" aria-controls="clientBookings" hidden></button>
 <button type="button" class="secondary agendaShortcut" id="clientBookingsStart" aria-controls="demo" hidden>Abrir la demo del taller</button>
 <div id="clientBookings"></div></div></section><section id="admin" hidden><div class="card"><h2>Panel de administración · demo</h2><p class="notice">Solo datos de prueba de este navegador. No hay acceso privado, usuarios reales ni ingresos registrados.</p>
@@ -163,6 +164,7 @@ nav .draftCount:not([hidden]){display:block;font-size:12px;line-height:1.3;margi
 <button type="button" class="secondary" id="adminBookingsReset" aria-controls="adminBookings" disabled>Limpiar filtros</button>
 </div>
 <p id="adminBookingsResults" role="status" aria-atomic="true"></p><button type="button" class="secondary agendaShortcut" id="adminBookingsReveal" aria-controls="adminBookings" hidden></button>
+<button type="button" class="secondary agendaShortcut" id="adminBookingsClearSearch" aria-controls="adminBookings" hidden>Quitar búsqueda</button>
 <button type="button" class="secondary agendaShortcut" id="adminBookingsDrafts" aria-controls="adminBookings" hidden></button>
 <button type="button" class="secondary agendaShortcut" id="adminBookingsStart" aria-controls="demo" hidden>Abrir la demo del taller</button>
 <div id="adminBookings"></div>
@@ -582,6 +584,7 @@ function renderBookings(target){
  const root=el(target),filter=el(target+'Filter'),results=el(target+'Results');
  root.replaceChildren();
  const rows=[];
+ const clearSearch=el(target+'ClearSearch');
  const reveal=el(target+'Reveal');
  const showDrafts=el(target+'Drafts');
  const hiddenDrafts=()=>[...pendingRows.values()].filter(item=>item.row.hidden&&drafts.has(item.record));
@@ -624,6 +627,7 @@ function renderBookings(target){
    if(!row.hidden)visible++;
    else if(matches)hiddenMatches++;
   }
+  clearSearch.hidden=!terms.length||visible>0||!rows.length;
   const count=hiddenDrafts().length;
   showDrafts.hidden=count===0;
   if(count)showDrafts.textContent='Limpiar filtros y ver '+(count===1?'1 cambio de hora sin aplicar':count+' cambios de hora sin aplicar');
@@ -653,6 +657,17 @@ function renderBookings(target){
   filter.value='';
   applyFilter();
   search.focus?.();
+ };
+ function removeQuery(){
+  search.value='';
+  applyFilter();
+  search.focus?.();
+ }
+ clearSearch.onclick=removeQuery;
+ search.onkeydown=event=>{
+  if(event.key!=='Escape'||event.isComposing||!search.value)return;
+  event.preventDefault();
+  removeQuery();
  };
  search.oninput=applyFilter;
  filter.onchange=applyFilter;
