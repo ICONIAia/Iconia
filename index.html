@@ -673,9 +673,19 @@ function renderBookings(target){
   control.scrollIntoView({block:'center'});
  }
  showDrafts.onclick=()=>focusDraft(hiddenDrafts()[0]);
- el(target+'Review').onclick=()=>{
-  const visible=[...pendingRows.values()].find(item=>!item.row.hidden&&drafts.has(item.record));
-  focusDraft(visible||hiddenDrafts()[0],true);
+ const reviewButton=el(target+'Review');
+ const visibleDrafts=()=>[...pendingRows.values()].filter(item=>!item.row.hidden&&drafts.has(item.record));
+ let nextReview=0;
+ function setReviewPosition(index,count){
+  nextReview=count?index%count:0;
+  reviewButton.textContent=count>1?'Revisar cambio visible '+(nextReview+1)+' de '+count:'Revisar cambio de hora pendiente';
+ }
+ reviewButton.onclick=()=>{
+  const item=visibleDrafts()[nextReview]||hiddenDrafts()[0];
+  if(!item)return;
+  focusDraft(item,true);
+  const visible=visibleDrafts();
+  setReviewPosition(visible.indexOf(item)+1,visible.length);
  };
  results.tabIndex=-1;
  let revealState;
@@ -701,6 +711,7 @@ function renderBookings(target){
    else if(matches)hiddenMatches++;
   }
   clearSearch.hidden=!terms.length||visible>0||!rows.length;
+  setReviewPosition(0,visibleDrafts().length);
   const count=hiddenDrafts().length;
   showDrafts.hidden=count===0;
   if(count)showDrafts.textContent='Limpiar filtros y ver '+(count===1?'1 cambio de hora sin aplicar':count+' cambios de hora sin aplicar');
@@ -813,6 +824,7 @@ function renderBookings(target){
   discard.hidden=!change.value;
   if(change.value)drafts.set(a,{from:a.slot,to:change.value});
   else drafts.delete(a);
+  setReviewPosition(0,visibleDrafts().length);
   updateExitWarning();
   const detail=change.value?'de '+a.slot+' a '+change.value:'';
   move.disabled=!detail;
