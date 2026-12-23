@@ -63,12 +63,13 @@ for(const panel of ['clientBookings','adminBookings'])test('Cancelación fallida
  const other=panel==='clientBookings'?'adminBookings':'clientBookings';
  const cancel=id=>get(id).children[0].children.find(b=>b.textContent==='Cancelar solicitud de ejemplo').onclick();
  try{
-  run("appointments=[{slot:slots[0],status:'pendiente',vehicle:'Demo',reason:'Ejemplo'}];render()");
+  run("appointments=[{slot:slots[0],status:'pendiente',vehicle:'Demo',reason:'Ejemplo'}];save('iconia_appointments',appointments);render()");
+  const storedBeforeAction=new Map(storage);
   context.localStorage.setItem=()=>{throw Error('quota')};
   cancel(panel);
   assert.equal(run('appointments[0].status'),'pendiente');
   assert.equal(run('availableSlots().includes(slots[0])'),false);
-  assert.deepEqual(storage,backup);
+  assert.deepEqual(storage,storedBeforeAction);
   run('render()');
   for(const id of [panel,other]){
    assert.match(get(id+'Summary').textContent,/Pendientes: 1 .*Canceladas: 0/);
@@ -125,7 +126,7 @@ for(const panel of ['clientBookings','adminBookings'])test('Borradores de horari
   return move;
  };
  try{
-  run("appointments=slots.slice(0,2).map(slot=>({slot,status:'pendiente',vehicle:'Demo',reason:'Ejemplo'}));render()");
+  run("appointments=slots.slice(0,2).map(slot=>({slot,status:'pendiente',vehicle:'Demo',reason:'Ejemplo'}));save('iconia_appointments',appointments);render()");
   choose(0,2);
   choose(1,3).onclick();
   const [select,move,notice]=controls(panel,0);
@@ -256,7 +257,8 @@ test('Un solo aviso al salir protege horarios de ambos paneles y ediciones de Cl
   return controls.at(-3);
  };
  try{
-  run("appointments=[{slot:slots[0],status:'pendiente',vehicle:'Demo',reason:'Ejemplo'}];render()");
+  run("appointments=[{slot:slots[0],status:'pendiente',vehicle:'Demo',reason:'Ejemplo'}];save('iconia_appointments',appointments);render()");
+  const storedBeforeAction=new Map(storage);
   assert.equal(exitHandlers.size,0);
   choose('clientBookings',run('slots[1]'));
   assert.equal(exitHandlers.size,1);
@@ -277,7 +279,7 @@ test('Un solo aviso al salir protege horarios de ambos paneles y ediciones de Cl
   const move=choose('adminBookings',run('slots[2]'));
   form.oninput();
   assert.equal(exitHandlers.size,1);
-  assert.deepEqual(storage,backup);
+  assert.deepEqual(storage,storedBeforeAction);
   move.onclick();
   assert.equal(run('appointments[0].slot'),run('slots[2]'));
   assert.ok(get('adminDraftCount').hidden);
@@ -324,7 +326,7 @@ test('Cambio explícito y reversible en '+panel,()=>{
  const before=run('appointments'),saveItem=context.localStorage.setItem;
  const controls=()=>get(panel).children[0].children;
  try{
-  run("appointments=[{slot:slots[0],status:'pendiente',vehicle:'Demo',reason:'Ejemplo'}];render()");
+  run("appointments=[{slot:slots[0],status:'pendiente',vehicle:'Demo',reason:'Ejemplo'}];save('iconia_appointments',appointments);render()");
   const [select,move,notice]=controls().slice(-4);
   assert.equal(select.options[0].value,'');assert(move.disabled);
   const initialLabel=move['aria-label'],originalStorage=new Map(storage);
@@ -345,6 +347,7 @@ test('Cambio explícito y reversible en '+panel,()=>{
   context.localStorage.setItem=saveItem;
   run("appointments.push({slot:slots[1],status:'pendiente',vehicle:'Demo',reason:'Otra'})");
   move.onclick();assert(run('appointments[0].slot===slots[0]'));assert.match(get(panel+'Summary').textContent,/Revisa/);
+  run("save('iconia_appointments',appointments);render()");
   const [retry,submit]=controls().slice(-4);
   retry.value=run('slots[2]');retry.onchange();submit.onclick();
   assert(run('appointments.length===2 && appointments[0].slot===slots[2] && availableSlots().includes(slots[0])'));
@@ -355,12 +358,14 @@ test('Cambio explícito y reversible en '+panel,()=>{
  }
 });
 for(const panel of ['clientBookings','adminBookings']){
- for(const action of ['cancelar','mover'])test('Otra pestaña cambia la agenda antes de '+action+' en '+panel,()=>{
+ for(const redraw of [false,true])
+ for(const action of ['cancelar','mover'])test('Otra pestaña cambia la agenda antes de '+action+' en '+panel+(redraw?' con redibujado':''),()=>{
   const before=run('appointments'),ask=context.confirm,key='iconia_appointments',saved=storage.get(key);
   try{
    run("appointments=[{id:'demo',slot:slots[0],status:'pendiente',vehicle:'Demo',reason:'Ejemplo'}];save('iconia_appointments',appointments);render()");
-   const controls=get(panel).children[0].children;
    const updated=JSON.stringify([{...JSON.parse(storage.get(key))[0],slot:run('slots[2]')}]);
+   if(redraw){storage.set(key,updated);run('render()')}
+   const controls=get(panel).children[0].children;
    if(action==='cancelar'){
     context.confirm=()=>{storage.set(key,updated);return true};
     controls.find(b=>b.textContent==='Cancelar solicitud de ejemplo').onclick();
@@ -594,7 +599,7 @@ for(const panel of ['clientBookings','adminBookings']){
    let focused=false;
    summary.focus=()=>{focused=true};
    filter.value='pendiente';search.value='Demo';
-   run("appointments=[{slot:slots[0],status:'pendiente',vehicle:'Demo',reason:'Ejemplo'}];render()");
+   run("appointments=[{slot:slots[0],status:'pendiente',vehicle:'Demo',reason:'Ejemplo'}];save('iconia_appointments',appointments);render()");
    const row=get(panel).children[0];
    assert.equal(row.hidden,false);
    row.children.find(b=>b.textContent==='Cancelar solicitud de ejemplo').onclick();
@@ -753,7 +758,7 @@ test('Filtros independientes de agenda conservan historial y totales',()=>{
   for(const id of ['clientBookings','adminBookings']){
    assert(html.includes('id="'+id+'Filter" aria-controls="'+id+'"'));
   }
-  run("appointments=['pendiente','cancelada'].map((status,i)=>({slot:slots[i],status,vehicle:'Demo',reason:'Ejemplo'}));render()");
+  run("appointments=['pendiente','cancelada'].map((status,i)=>({slot:slots[i],status,vehicle:'Demo',reason:'Ejemplo'}));save('iconia_appointments',appointments);render()");
   client.value='pendiente';client.onchange();
   assert.equal(visible('clientBookings').length,1);
   assert.equal(visible('adminBookings').length,2);
@@ -1263,7 +1268,7 @@ test('Ambos paneles reflejan agenda vacía, completa y cancelación',()=>{
  try{
   run('appointments=[];render()');
   check(/Agenda simulada .*Pendientes: 0 .*Canceladas: 0 .*Horarios libres: 6 de 6/);
-  run("appointments=slots.map(slot=>({slot,status:'pendiente',vehicle:'Demo',reason:'Ejemplo'}));render()");
+  run("appointments=slots.map(slot=>({slot,status:'pendiente',vehicle:'Demo',reason:'Ejemplo'}));save('iconia_appointments',appointments);render()");
   check(/Pendientes: 6 .*Sin horarios libres/);
   for(const id of ['clientBookings','adminBookings']){
    assert(!get(id).children.some(row=>row.children.some(c=>c.textContent==='Cambiar horario simulado')));
