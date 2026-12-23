@@ -660,7 +660,16 @@ for(const panel of ['clientBookings','adminBookings'])test('Ver cita localiza la
   assert.ok(rows[1].hidden);
   link.onclick();
   assert.ok(focused);assert.equal(rows[1].hidden,false);
-  assert.equal(filter.value,'');assert.equal(search.value,'');
+  assert.equal(filter.value,'');assert.equal(search.value,'Demo');
+  for(const status of ['pendiente','cancelada']){
+   filter.value=status;search.value='inexistente';search.oninput();
+   assert.ok(rows[1].hidden);
+   link.onclick();
+   assert.equal(rows[1].hidden,false);
+   assert.equal(filter.value,status==='pendiente'?'pendiente':'');
+   assert.equal(search.value,'');
+   assert.equal(get(panel+'Reset').disabled,status==='cancelada');
+  }
   filter.value='pendiente';search.value='Demo';search.oninput();
   link.onclick();
   assert.equal(filter.value,'pendiente');assert.equal(search.value,'Demo');
