@@ -1277,14 +1277,22 @@ test('Los cambios de hora sobreviven a notificaciones ajenas a la agenda',()=>{
    field.value=run('slots')[i+1];field.onchange();
   });
   const saved=storage.get('iconia_appointments');
+  const controls=panels.map(select),slot=get('slot'),book=get('bookBtn');
+  slot.value=run('slots[3]');slot.onchange();
+  assert.equal(book.disabled,false);
   for(const key of ['iconia_config','iconia_leads']){
    notify(key);
+   assert.equal(slot.value,run('slots[3]'));
+   assert.equal(book.disabled,false);
+   panels.forEach((id,i)=>assert.strictEqual(select(id),controls[i]));
    panels.forEach((id,i)=>assert.equal(select(id).value,run('slots')[i+1]));
    assert.equal(exitHandlers.size,1);
    assert.equal(storage.get('iconia_appointments'),saved);
   }
   storage.set('iconia_appointments',JSON.stringify([{slot:time,status:'cancelada',vehicle:'Demo',reason:'Ejemplo'}]));
   notify('iconia_appointments');
+  assert.equal(slot.value,'');
+  assert.equal(book.disabled,true);
   assert.equal(run('appointments[0].status'),'cancelada');
   assert.equal(exitHandlers.size,0);
   storage.clear();notify(null);
