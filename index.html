@@ -143,6 +143,7 @@ nav .draftCount:not([hidden]){display:block;font-size:12px;line-height:1.3;margi
 </select></div>
 <label class="weekFilter"><input type="checkbox" id="clientBookingsFreeOnly" aria-controls="clientBookingsWeek">Solo horarios libres</label>
 <div role="status" id="clientBookingsWeekStatus"></div>
+<button type="button" class="secondary" id="clientBookingsAlternative" aria-controls="clientBookingsWeek" hidden></button>
 <ul id="clientBookingsWeek" aria-label="Horarios simulados de la semana"></ul></details><div class="bookingFilters">
 <div><label for="clientBookingsFilter">Filtrar citas de ejemplo</label>
 <select id="clientBookingsFilter" aria-controls="clientBookings">
@@ -174,6 +175,7 @@ nav .draftCount:not([hidden]){display:block;font-size:12px;line-height:1.3;margi
 </select></div>
 <label class="weekFilter"><input type="checkbox" id="adminBookingsFreeOnly" aria-controls="adminBookingsWeek">Solo horarios libres</label>
 <div role="status" id="adminBookingsWeekStatus"></div>
+<button type="button" class="secondary" id="adminBookingsAlternative" aria-controls="adminBookingsWeek" hidden></button>
 <ul id="adminBookingsWeek" aria-label="Horarios simulados de la semana"></ul></details><div class="bookingFilters">
 <div><label for="adminBookingsFilter">Filtrar citas de ejemplo</label>
 <select id="adminBookingsFilter" aria-controls="adminBookings">
@@ -581,6 +583,13 @@ function renderBookings(target){
  }
  const week=el(target+'Week'),freeOnly=el(target+'FreeOnly'),weekStatus=el(target+'WeekStatus');
  const period=el(target+'Period');
+ const alternative=el(target+'Alternative');
+ alternative.onclick=()=>{
+  if(alternative.hidden)return;
+  period.value=period.value==='morning'?'afternoon':'morning';
+  filterWeek();
+  period.focus?.();
+ };
  const weekItems=[];
  function filterWeek(){
   let total=0,available=0;
@@ -592,10 +601,16 @@ function renderBookings(target){
     if(isFree)available++;
    }
   }
+  alternative.hidden=!period.value||!freeOnly.checked||available>0||!free.length;
+  if(!alternative.hidden){
+   const other=period.value==='morning'?'tarde':'mañana';
+   alternative.textContent='Ver '+free.length+(free.length===1?' hueco libre':' huecos libres')+' por la '+other;
+  }
   if(period.value){
    const label=period.value==='morning'?'Mañana':'Tarde';
    weekStatus.textContent=label+' · Horarios libres en la simulación: '+available+' de '+total+'.'+
-    (!available&&freeOnly.checked?' Elige otra franja o desmarca «Solo horarios libres» para consultar las citas.':'');
+    (!free.length?' Semana simulada completa.':!alternative.hidden?' Hay disponibilidad en la otra franja.':'')+
+    (!available&&freeOnly.checked?' Desmarca «Solo horarios libres» para consultar las citas.':'');
    return;
   }
   weekStatus.textContent=!freeOnly.checked?'':free.length?
