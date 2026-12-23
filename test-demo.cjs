@@ -1282,6 +1282,31 @@ test('El botón de la agenda indica solo el horario simulado elegido y disponibl
   context.priorAppointments=before;run('appointments=priorAppointments;renderAgenda()');delete context.priorAppointments;
  }
 });
+for(const panel of ['client','admin'])test('Volver desde '+panel+' explica la pérdida de horario en otra pestaña',()=>{
+ const before=run('({appointments,booking,activeSection,leads})'),snapshot=new Map(storage);
+ const select=get('slot'),button=get('bookBtn'),box=get('agendaBox'),hidden=box.hidden;
+ const status=get('agendaStatus'),key='iconia_appointments';
+ try{
+  run("show('demo');appointments=[];offerAgenda()");
+  select.value=run('slots[0]');select.onchange();
+  run("show('"+panel+"')");
+  const saved=JSON.stringify([{slot:select.value,status:'pendiente',vehicle:'Demo',reason:'Ejemplo'}]);
+  storage.set(key,saved);
+  for(const handler of storageHandlers)handler({key,newValue:saved});
+  assert.match(status.textContent,/ya no está libre/);
+  run("show('demo')");
+  assert.match(status.textContent,/ya no está libre/);
+  assert.equal(select.value,'');assert.ok(button.disabled);
+  select.value=run('slots[1]');select.onchange();
+  assert.equal(status.textContent,'');assert.equal(button.disabled,false);
+  assert.equal(storage.get(key),saved);
+ }finally{
+  storage.clear();for(const [k,v] of snapshot)storage.set(k,v);
+  context.priorDemo=before;
+  run('({appointments,booking,leads}=priorDemo);show(priorDemo.activeSection);render();renderAgenda()');
+  box.hidden=hidden;delete context.priorDemo;
+ }
+});
 test('Volver a Demo conserva solo una selección activa y libre sin guardar',()=>{
  const before=run('({appointments,booking,activeSection})'),snapshot=Array.from(storage);
  const select=get('slot'),button=get('bookBtn'),box=get('agendaBox'),hidden=box.hidden;
