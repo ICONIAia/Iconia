@@ -1262,6 +1262,35 @@ test('Actualizar otra cita conserva solo propuestas inequívocas y disponibles',
   delete context.priorPanelState;
  }
 });
+test('Volver a Demo conserva solo una selección activa y libre sin guardar',()=>{
+ const before=run('({appointments,booking,activeSection})'),snapshot=Array.from(storage);
+ const select=get('slot'),button=get('bookBtn'),box=get('agendaBox'),hidden=box.hidden;
+ try{
+  run("show('demo');appointments=[];offerAgenda()");
+  const time=run('slots[1]');
+  select.value=time;select.onchange();
+  for(const panel of ['client','admin']){
+   run("show('"+panel+"');show('demo')");
+   assert.equal(select.value,time);assert.equal(button.disabled,false);
+   assert.equal(run('appointments.length'),0);
+  }
+  assert.match(get('agendaStatus').textContent,/Aún no se ha guardado/);
+  select.value='';select.onchange();
+  assert.equal(get('agendaStatus').textContent,'');assert.ok(button.disabled);
+  select.value=time;select.onchange();
+  run("show('client');appointments=[{slot:slots[1],status:'pendiente',vehicle:'Demo',reason:'Ejemplo'}];show('demo')");
+  assert.equal(select.value,'');assert.equal(button.disabled,true);
+  assert.match(get('agendaStatus').textContent,/ya no está libre/);
+  select.value=run('slots[2]');select.onchange();
+  run("show('admin');booking=0;show('demo')");
+  assert.equal(select.value,'');assert.equal(button.disabled,true);
+  assert.deepEqual(Array.from(storage),snapshot);
+ }finally{
+  context.priorDemo=before;
+  run('({appointments,booking}=priorDemo);show(priorDemo.activeSection);render();renderAgenda()');
+  box.hidden=hidden;delete context.priorDemo;
+ }
+});
 test('Los cambios de hora sobreviven a notificaciones ajenas a la agenda',()=>{
  const backup=new Map(storage),previous=run('({appointments,leads,cfg})');
  const notify=key=>{for(const handler of storageHandlers)handler({key})};
