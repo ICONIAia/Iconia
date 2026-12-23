@@ -665,6 +665,32 @@ for(const panel of ['clientBookings','adminBookings'])test('Ofrecer solo franjas
   context.previous=before;run('appointments=previous;render()');delete context.previous;
  }
 });
+test('Ocupación diaria simulada en Administración sin contar cancelaciones ni borradores',()=>{
+ const before=run('appointments'),saved=Array.from(storage);
+ const list=get('adminDailyOccupancy'),search=get('adminBookingsSearch'),old=search.value;
+ const info=i=>list.children[i].children[1].textContent;
+ try{
+  search.value='Sin coincidencias';
+  run("appointments=['pendiente','cancelada','pendiente'].map((status,i)=>({slot:slots[i],status,vehicle:'Demo',reason:'Ejemplo'}));render()");
+  assert.equal(list.children.length,5);
+  assert.deepEqual(list.children.map(row=>row.children[0].textContent),['Lunes','Martes','Miércoles','Jueves','Viernes']);
+  assert.match(info(0),/1 de 2.*11:30/);
+  assert.match(info(1),/1 de 1.*Día completo/);
+  assert.match(info(2),/0 de 1.*10:00/);
+  const select=get('adminBookings').children[0].children.at(-4);
+  select.value=run('slots[1]');select.onchange();run('render()');
+  assert.match(info(0),/1 de 2.*11:30/);
+  run("appointments[0].status='cancelada';render()");
+  assert.match(info(0),/0 de 2.*09:00/);
+  run("appointments=slots.map(slot=>({slot,status:'pendiente',vehicle:'Demo',reason:'Ejemplo'}));render()");
+  assert.ok(list.children.every((_,i)=>info(i).includes('Día completo')));
+  assert.equal(search.value,'Sin coincidencias');
+  assert.deepEqual(Array.from(storage),saved);
+ }finally{
+  search.value=old;
+  context.previous=before;run('appointments=previous;render()');delete context.previous;
+ }
+});
 for(const panel of ['clientBookings','adminBookings'])test('Consultar solo huecos simulados en '+panel,()=>{
  const before=run('appointments'),saved=Array.from(storage),toggle=get(panel+'FreeOnly');
  const search=get(panel+'Search'),filter=get(panel+'Filter'),old=[search.value,filter.value];
