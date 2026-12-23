@@ -218,7 +218,7 @@ function show(id,fromHistory=false,focusHeading=true){
  });
  document.title='IconIA · '+sectionTitles[id];
  window.scrollTo?.(0,0);
- if(id==='admin'||id==='client')render();if(id==='demo'){el('botname').textContent=cfg.name;if(!el('messages').childElementCount)resetConversation();renderAgenda()}
+ if(id==='admin'||id==='client')render();if(id==='demo'){el('botname').textContent=cfg.name;if(!el('messages').childElementCount)resetConversation();renderAgenda({returning:true})}
  if(heading){
   heading.tabIndex=-1;
   heading.focus({preventScroll:true});
@@ -367,7 +367,7 @@ el('viewDemoBookings').onclick=()=>{
  show('client',false,false); // El acceso directo enfoca la agenda.
  focusAgenda('client');
 };
-function renderAgenda(){
+function renderAgenda({returning=false}={}){
  el('viewDemoBookings').hidden=appointments.length===0;
  const select=el('slot'),button=el('bookBtn'),status=el('agendaStatus');
  const previous=select.value,available=availableSlots();
@@ -379,16 +379,17 @@ function renderAgenda(){
   const option=document.createElement('option');
   option.value=slot;option.textContent=slot;select.append(option);
  }
- select.value='';
+ const keep=returning&&booking===2&&!el('agendaBox').hidden&&!button.disabled&&available.includes(previous);
+ select.value=keep?previous:'';
  select.disabled=!available.length;
- button.disabled=true;
- status.textContent=!available.length?'No quedan huecos ficticios. Cancela uno en el panel para liberar espacio.':
+ button.disabled=!keep;
+ status.textContent=keep?'Hora de ejemplo seleccionada. Aún no se ha guardado la cita simulada.':!available.length?'No quedan huecos ficticios. Cancela uno en el panel para liberar espacio.':
   !previous||booking!==2?'':available.includes(previous)?
   'Se ha actualizado la agenda simulada. Vuelve a elegir una hora.':
   'La hora elegida ya no está libre en la demo. Elige otra.';
  select.onchange=()=>{
   button.disabled=!available.includes(select.value);
-  if(!button.disabled)status.textContent='';
+  if(!button.disabled||keep)status.textContent='';
  };
 }
 function offerAgenda(){booking=2;el('agendaBox').hidden=false;renderAgenda();return 'Selecciona un horario de ejemplo en la agenda que aparece debajo. No es disponibilidad real.'}
