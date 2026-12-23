@@ -517,6 +517,38 @@ test('Semana simulada en ambos paneles independiente de filtros y sin detalles d
   context.previous=before;run('appointments=previous;render()');delete context.previous;
  }
 });
+for(const panel of ['clientBookings','adminBookings'])test('Quitar la búsqueda conserva estado y borrador en '+panel,()=>{
+ const before=run('appointments'),saved=Array.from(storage);
+ const search=get(panel+'Search'),filter=get(panel+'Filter'),clear=get(panel+'ClearSearch');
+ const other=get((panel==='clientBookings'?'adminBookings':'clientBookings')+'Search');
+ const original=[search.value,filter.value,other.value,search.focus];
+ try{
+  assert.ok(html.includes('id="'+panel+'ClearSearch" aria-controls="'+panel+'" hidden'));
+  search.value='';filter.value='pendiente';other.value='ejemplo';
+  run("appointments=['pendiente','cancelada'].map((status,i)=>({slot:slots[i],status,vehicle:'Demo',reason:'Ejemplo'}));render()");
+  const [first,second]=get(panel).children,select=first.children.at(-4);
+  select.value=run('slots[2]');select.onchange();
+  let focus=0,prevented=0;
+  search.focus=()=>focus++;
+  const query=value=>{search.value=value;search.oninput()};
+  query('demo');assert.ok(clear.hidden);
+  query('inexistente');assert.equal(clear.hidden,false);assert.ok(first.hidden);
+  clear.onclick();
+  assert.equal(focus,1);assert.equal(search.value,'');assert.ok(clear.hidden);
+  assert.equal(first.hidden,false);assert.ok(second.hidden);
+  query('inexistente');
+  const event={key:'Escape',preventDefault:()=>prevented++};
+  search.onkeydown({...event,isComposing:true});search.onkeydown({...event,key:'Enter'});
+  assert.equal(search.value,'inexistente');
+  search.onkeydown(event);search.onkeydown(event);
+  assert.equal(prevented,1);assert.equal(search.value,'');assert.ok(clear.hidden);
+  assert.equal(filter.value,'pendiente');assert.equal(other.value,'ejemplo');
+  assert.equal(select.value,run('slots[2]'));assert.deepEqual(Array.from(storage),saved);
+ }finally{
+  [search.value,filter.value,other.value,search.focus]=original;
+  context.priorBookings=before;run('appointments=priorBookings;render()');delete context.priorBookings;
+ }
+});
 for(const panel of ['clientBookings','adminBookings'])test('Buscar citas sin tildes y combinar estado en '+panel,()=>{
  const before=run('appointments'),filter=get(panel+'Filter'),old=filter.value,search=get(panel+'Search');
  const other=panel==='clientBookings'?'adminBookings':'clientBookings';
