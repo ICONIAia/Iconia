@@ -758,7 +758,10 @@ function renderBookings(target){
  b.setAttribute('aria-label',b.textContent+' · '+a.slot);
  b.onclick=()=>{
   if(!appointments.includes(a)||a.status!=='pendiente')return;
-  if(!confirm('¿Cancelar esta cita simulada?\n'+a.slot+'\n\nPulsa Aceptar para liberar el horario de ejemplo.'))return;
+  const count=Object.values(moveDrafts).filter(panelDrafts=>panelDrafts.has(a)).length;
+  const notice=count===0?'':count===1?'Se perderá 1 cambio de hora sin aplicar para esta cita.\n\n':
+   'Se perderán '+count+' cambios de hora sin aplicar para esta cita entre ambos paneles.\n\n';
+  if(!confirm('¿Cancelar esta cita simulada?\n'+a.slot+'\n\n'+notice+'Pulsa Aceptar para liberar el horario de ejemplo.'))return;
   if(!canApplyChange(a,'la cancelación'))return;
   a.status='cancelada';
   if(!save('iconia_appointments',appointments)){

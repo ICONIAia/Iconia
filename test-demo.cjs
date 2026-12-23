@@ -442,6 +442,38 @@ for(const panel of ['clientBookings','adminBookings']){
   }
  });
 }
+test('Cancelar avisa solo de los cambios sin aplicar de esa cita en ambos paneles',()=>{
+ const previous=run('appointments'),ask=context.confirm,saved=Array.from(storage);
+ let message='';
+ try{
+  context.confirm=text=>{message=text;return false};
+  run("appointments=slots.slice(0,2).map(slot=>({slot,status:'pendiente',vehicle:'Demo',reason:'Ejemplo'}));render()");
+  const client=get('clientBookings').children,admin=get('adminBookings').children;
+  const cancel=row=>row.children.find(b=>b.textContent==='Cancelar solicitud de ejemplo').onclick();
+  const propose=(row,slot)=>{
+   const select=row.children.at(-4);
+   select.value=slot;select.onchange();
+   return select;
+  };
+  const first=propose(client[0],run('slots[2]'));
+  cancel(admin[1]);
+  assert.doesNotMatch(message,/sin aplicar/);
+  cancel(admin[0]);
+  assert.match(message,/1 cambio de hora sin aplicar/);
+  assert.ok(!message.includes(first.value));
+  const second=propose(admin[0],run('slots[3]'));
+  cancel(client[0]);
+  assert.match(message,/2 cambios de hora sin aplicar/);
+  assert.ok(!message.includes(second.value));
+  run('render()');
+  assert.equal(get('clientBookings').children[0].children.at(-4).value,run('slots[2]'));
+  assert.equal(get('adminBookings').children[0].children.at(-4).value,run('slots[3]'));
+  assert.deepEqual(Array.from(storage),saved);
+ }finally{
+  context.confirm=ask;
+  context.previous=previous;run('appointments=previous;render()');delete context.previous;
+ }
+});
 test('Desistir de la cancelación conserva el hueco en ambos paneles sin escribir',()=>{
  const previous=run('appointments'),ask=context.confirm,write=context.localStorage.setItem;
  let writes=0;
