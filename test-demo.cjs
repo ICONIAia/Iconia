@@ -1505,6 +1505,49 @@ test('Restaurante móvil distingue comensales, horarios y contacto',()=>{
 });
 (async()=>{
  {
+  const scope='https://example.test/Iconia/movil/',self={registration:{scope}};
+  const urlOf=req=>new URL(req.url||req,scope).pathname;
+  const pages=new Map(['./','./index.html'].map(path=>[urlOf(path),'Anterior']));
+  let reply,writes=0,fail=false;
+  const cache={
+   match:async req=>pages.has(urlOf(req))?new Response(pages.get(urlOf(req))):undefined,
+   put:async(req,res)=>{
+    if(fail)throw Error('Sin espacio');
+    writes++;pages.set(urlOf(req),await res.text());
+   }
+  };
+  vm.runInNewContext(fs.readFileSync('movil/sw.js','utf8'),{
+   self,URL,Response,caches:{open:async()=>cache},
+   fetch:async()=>{if(!reply)throw Error('Sin conexión');return reply.clone()}
+  });
+  async function visit(path,mode='navigate'){
+   const tasks=[];let result;
+   self.onfetch({request:{method:'GET',mode,url:new URL(path,scope).href},
+    waitUntil:p=>tasks.push(p),respondWith:p=>{result=p}});
+   const body=await (await result).text();
+   await Promise.all(tasks);return body;
+  }
+  const htmlPage=body=>new Response(body,{headers:{'Content-Type':'text/html; charset=utf-8'}});
+  reply=htmlPage('Actual');assert.equal(await visit('./'),'Actual');
+  reply=null;assert.equal(await visit('./index.html'),'Actual');
+  const count=writes;
+  reply=htmlPage('Parámetros');await visit('./?ejemplo=1');
+  reply=htmlPage('Otro');await visit('./otro.html');await visit('./','cors');
+  reply=new Response('Error',{status:503,headers:{'Content-Type':'text/html'}});await visit('./');
+  reply=new Response('Texto');await visit('./');
+  for(const policy of ['private','no-store']){
+   reply=htmlPage('Temporal');reply.headers.set('Cache-Control',policy);await visit('./');
+  }
+  assert.equal(writes,count);
+  fail=true;reply=htmlPage('Disponible');assert.equal(await visit('./'),'Disponible');
+  reply=null;assert.equal(await visit('./?ejemplo=2'),'Actual');
+  fail=false;reply=htmlPage('Última');await visit('./index.html');
+  reply=null;const offline=await visit('./');
+  test('La demo móvil comparte la última página válida sin conexión entre ambas rutas',()=>{
+   assert.equal(offline,'Última');
+  });
+ }
+ {
   const ask=context.confirm,write=context.localStorage.setItem,status=get('backupStatus');
   const before=run('JSON.stringify({leads,appointments})'),prior=status.textContent;
   const prompts=[];
