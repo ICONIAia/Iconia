@@ -491,6 +491,40 @@ for(const panel of ['clientBookings','adminBookings'])test('Orden semanal de pen
   context.previous=before;run('appointments=previous;render();renderAgenda()');delete context.previous;
  }
 });
+for(const panel of ['clientBookings','adminBookings'])test('Combinar franja y disponibilidad en '+panel,()=>{
+ const before=run('appointments'),saved=Array.from(storage);
+ const period=get(panel+'Period'),toggle=get(panel+'FreeOnly'),status=get(panel+'WeekStatus');
+ const other=panel==='clientBookings'?'adminBookings':'clientBookings';
+ const visible=id=>get(id+'Week').children.filter(row=>!row.hidden).map(row=>row.children[0].textContent);
+ const search=get(panel+'Search'),old=search.value;
+ try{
+  assert.ok(html.includes('id="'+panel+'Period" aria-controls="'+panel+'Week"'));
+  search.value='Demo';
+  run("appointments=[slots[2],slots[4]].map(slot=>({slot,status:'pendiente',vehicle:'Demo',reason:'Ejemplo'}));render()");
+  const select=get(panel).children[0].children.at(-4);
+  select.value=run('slots[0]');select.onchange();
+  period.value='morning';period.onchange();
+  assert.deepEqual(visible(panel),['Lunes 09:00','Lunes 11:30','Miércoles 10:00','Viernes 12:00']);
+  assert.match(status.textContent,/4 de 4/);
+  period.value='afternoon';period.onchange();
+  assert.deepEqual(visible(panel),['Martes 16:00','Jueves 15:30']);
+  toggle.checked=true;toggle.onchange();
+  assert.deepEqual(visible(panel),[]);
+  assert.match(status.textContent,/0 de 2.*otra franja/);
+  assert.equal(visible(other).length,6);
+  assert.equal(select.value,run('slots[0]'));
+  assert.equal(search.value,'Demo');
+  run("appointments[1].status='cancelada';render()");
+  assert.deepEqual(visible(panel),['Jueves 15:30']);
+  assert.match(status.textContent,/1 de 2/);
+  period.value='';period.onchange();
+  assert.equal(visible(panel).length,5);
+  assert.deepEqual(Array.from(storage),saved);
+ }finally{
+  toggle.checked=false;period.value='';search.value=old;
+  context.previous=before;run('appointments=previous;render()');delete context.previous;
+ }
+});
 for(const panel of ['clientBookings','adminBookings'])test('Consultar solo huecos simulados en '+panel,()=>{
  const before=run('appointments'),saved=Array.from(storage),toggle=get(panel+'FreeOnly');
  const search=get(panel+'Search'),filter=get(panel+'Filter'),old=[search.value,filter.value];

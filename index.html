@@ -135,6 +135,12 @@ nav .draftCount:not([hidden]){display:block;font-size:12px;line-height:1.3;margi
  <button type="button" class="secondary" id="clientBookingsDismiss">Cerrar aviso</button>
 </div><details class="demoWeek"><summary>Semana simulada · Ver horarios</summary>
 <small>Horarios de ejemplo sin disponibilidad real.</small>
+<div><label for="clientBookingsPeriod">Franja horaria</label>
+<select id="clientBookingsPeriod" aria-controls="clientBookingsWeek">
+<option value="">Todo el día</option>
+<option value="morning">Mañana (antes de las 14:00)</option>
+<option value="afternoon">Tarde (desde las 14:00)</option>
+</select></div>
 <label class="weekFilter"><input type="checkbox" id="clientBookingsFreeOnly" aria-controls="clientBookingsWeek">Solo horarios libres</label>
 <div role="status" id="clientBookingsWeekStatus"></div>
 <ul id="clientBookingsWeek" aria-label="Horarios simulados de la semana"></ul></details><div class="bookingFilters">
@@ -160,6 +166,12 @@ nav .draftCount:not([hidden]){display:block;font-size:12px;line-height:1.3;margi
  <button type="button" class="secondary" id="adminBookingsDismiss">Cerrar aviso</button>
 </div><details class="demoWeek"><summary>Semana simulada · Ver horarios</summary>
 <small>Horarios de ejemplo sin disponibilidad real.</small>
+<div><label for="adminBookingsPeriod">Franja horaria</label>
+<select id="adminBookingsPeriod" aria-controls="adminBookingsWeek">
+<option value="">Todo el día</option>
+<option value="morning">Mañana (antes de las 14:00)</option>
+<option value="afternoon">Tarde (desde las 14:00)</option>
+</select></div>
 <label class="weekFilter"><input type="checkbox" id="adminBookingsFreeOnly" aria-controls="adminBookingsWeek">Solo horarios libres</label>
 <div role="status" id="adminBookingsWeekStatus"></div>
 <ul id="adminBookingsWeek" aria-label="Horarios simulados de la semana"></ul></details><div class="bookingFilters">
@@ -568,12 +580,29 @@ function renderBookings(target){
   }
  }
  const week=el(target+'Week'),freeOnly=el(target+'FreeOnly'),weekStatus=el(target+'WeekStatus');
+ const period=el(target+'Period');
+ const weekItems=[];
  function filterWeek(){
-  for(const item of week.children)item.hidden=freeOnly.checked&&item.className!=='free';
+  let total=0,available=0;
+  for(const {item,isFree,part} of weekItems){
+   const included=!period.value||period.value===part;
+   item.hidden=!included||(freeOnly.checked&&!isFree);
+   if(included){
+    total++;
+    if(isFree)available++;
+   }
+  }
+  if(period.value){
+   const label=period.value==='morning'?'Mañana':'Tarde';
+   weekStatus.textContent=label+' · Horarios libres en la simulación: '+available+' de '+total+'.'+
+    (!available&&freeOnly.checked?' Elige otra franja o desmarca «Solo horarios libres» para consultar las citas.':'');
+   return;
+  }
   weekStatus.textContent=!freeOnly.checked?'':free.length?
    'Horarios libres en la simulación: '+free.length+' de '+slots.length+'.':
    'Semana simulada completa. Desmarca «Solo horarios libres» para consultar las citas.';
  }
+ period.onchange=filterWeek;
  freeOnly.onchange=filterWeek;
  week.replaceChildren();
  for(const slot of slots){
@@ -604,6 +633,8 @@ function renderBookings(target){
    };
    item.append(view);
   }
+  const part=slot.slice(-5)<'14:00'?'morning':'afternoon';
+  weekItems.push({item,isFree,part});
   week.append(item);
  }
  filterWeek();
