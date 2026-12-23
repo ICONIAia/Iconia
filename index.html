@@ -381,7 +381,10 @@ function renderAgenda({returning=false}={}){
   const option=document.createElement('option');
   option.value=slot;option.textContent=slot;select.append(option);
  }
- const keep=returning&&booking===2&&!el('agendaBox').hidden&&!button.disabled&&available.includes(previous);
+ const resume=returning&&booking===2&&!el('agendaBox').hidden;
+ const keep=resume&&!button.disabled&&available.includes(previous);
+ // Una actualización en segundo plano ya pudo vaciar la selección y explicar el motivo.
+ const priorNotice=resume&&!previous&&!select.disabled?status.textContent:'';
  select.value=keep?previous:'';
  select.disabled=!available.length;
  function updateBookingButton(){
@@ -390,7 +393,7 @@ function renderAgenda({returning=false}={}){
  }
  updateBookingButton();
  status.textContent=keep?'Hora de ejemplo seleccionada. Aún no se ha guardado la cita simulada.':!available.length?'No quedan huecos ficticios. Cancela uno en el panel para liberar espacio.':
-  !previous||booking!==2?'':available.includes(previous)?
+  !previous||booking!==2?priorNotice:available.includes(previous)?
   'Se ha actualizado la agenda simulada. Vuelve a elegir una hora.':
   'La hora elegida ya no está libre en la demo. Elige otra.';
  select.onchange=()=>{
