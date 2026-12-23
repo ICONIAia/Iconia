@@ -591,9 +591,12 @@ function renderBookings(target){
    view.onclick=()=>{
     const match=pendingRows.get(slot);
     if(!match)return;
+    if(filter.value&&filter.value!==match.record.status){
+     filter.value='';
+     applyFilter();
+    }
     if(match.row.hidden){
      search.value='';
-     filter.value='';
      applyFilter();
     }
     match.title.focus({preventScroll:true});
