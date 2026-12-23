@@ -54,7 +54,7 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid 
 <footer><form><input aria-label="Mensaje" placeholder="Escribe tu consulta…" maxlength="300" required autocomplete="off"><button>Enviar</button></form>
 <small>Sin reservas reales. Evita escribir datos personales.</small></footer></main>
 <dialog><h2>Instalar IconIA</h2><b>iPhone</b><br>Abre esta página en Safari. Pulsa Compartir → Añadir a pantalla de inicio. Activa «Abrir como app web» si aparece y toca Añadir.<br><br><b>Android</b><br>Abre esta página en Chrome. Pulsa ⋮ → Añadir a pantalla de inicio → Instalar.<br><br>
-<span id="offline">La primera visita requiere conexión.</span><br><br><a href="../">Visitar la web de IconIA</a><br><br><button id="close">Cerrar</button></dialog>
+<span id="offline" role="status">La primera visita requiere conexión.</span><br><br><a href="../">Visitar la web de IconIA</a><br><br><button id="close">Cerrar</button></dialog>
 <script>const contactEmail='mioaragheorghe9@gmail.com';
 function wantsContact(raw){
  const t=raw.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,' ').trim();
@@ -157,6 +157,41 @@ el('#copySector').onclick=async()=>{
 };
 window.addEventListener('hashchange',loadSector);
 loadSector();
-el('#install').onclick=()=>el('dialog').showModal();el('#close').onclick=()=>el('dialog').close();
-if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js').then(()=>navigator.serviceWorker.ready).then(()=>el('#offline').textContent='Demo disponible sin conexión en este navegador.').catch(()=>el('#offline').textContent='Se necesita conexión en este navegador.');
+let offlineCheck=0;
+async function checkOfflineCopy(){
+ const check=++offlineCheck,status=el('#offline');
+ status.textContent='Comprobando la copia sin conexión…';
+ try{
+  if(!navigator.serviceWorker||!window.caches){
+   status.textContent='Este navegador necesita conexión para abrir la demo.';
+   return;
+  }
+  const worker=navigator.serviceWorker.controller;
+  if(!worker||worker.scriptURL!==new URL('./sw.js',document.baseURI).href){
+   status.textContent='Se necesita conexión. Vuelve a abrir Instalar cuando termine la primera carga.';
+   return;
+  }
+  const page=new URL('./index.html',document.baseURI);
+  const copy=await window.caches.match(page.href,{cacheName:'iconia-movil-v6'});
+  if(check!==offlineCheck)return;
+  status.textContent=copy?.status===200&&/^text\/html(?:;|$)/i.test(copy.headers.get('content-type')||'')?
+   'Copia de la demo disponible sin conexión en este navegador.':
+   'No hay copia disponible. Recarga la demo con conexión y vuelve a comprobarlo.';
+ }catch{
+  if(check===offlineCheck)status.textContent='No se pudo comprobar la copia. Mantén la conexión para usar la demo.';
+ }
+}
+el('#install').onclick=()=>{
+ el('dialog').showModal();
+ return checkOfflineCopy();
+};
+el('#close').onclick=()=>el('dialog').close();
+if('serviceWorker' in navigator){
+ navigator.serviceWorker.addEventListener('controllerchange',()=>{
+  if(el('dialog').open)checkOfflineCopy();
+ });
+ navigator.serviceWorker.register('./sw.js').catch(()=>{
+  if(el('dialog').open)checkOfflineCopy();
+ });
+}
 </script></body></html>
