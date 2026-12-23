@@ -782,11 +782,11 @@ for(const panel of ['clientBookings','adminBookings']){
   try{
    filter.value='';
    run("appointments=slots.slice(0,3).map((slot,i)=>({slot,status:i===2?'cancelada':'pendiente',vehicle:i===2?'Demo 1200':'Demo',reason:'Revisión'}));render()");
-   for(const term of ['900','0900','9.00','9H00','09:00','lunes 0900 revision']){
+   for(const term of ['9h','09H','lunes 9h revisión','900','0900','9.00','9H00','09:00','lunes 0900 revision']){
     assert.deepEqual(query(term),['Lunes 09:00 · SIMULADA']);
    }
    assert.deepEqual(query('1130'),['Lunes 11:30 · SIMULADA']);
-   for(const term of ['130','1:30','lunes 1:30','6:00']){
+   for(const term of ['11h','1h','6h','130','1:30','lunes 1:30','6:00']){
     assert.deepEqual(query(term),[]);
     assert.equal(get(panel+'Reveal').hidden,true);
    }
@@ -796,6 +796,8 @@ for(const panel of ['clientBookings','adminBookings']){
    filter.value='pendiente';filter.onchange();
    assert.deepEqual(query('6:00'),[]);
    assert.equal(get(panel+'Reveal').hidden,true);
+   assert.deepEqual(query('16h'),[]);
+   assert.equal(get(panel+'Reveal').hidden,false);
    assert.deepEqual(query('1600'),[]);
    get(panel+'Reveal').onclick();
    assert.equal(search.value,'1600');assert.equal(filter.value,'cancelada');
