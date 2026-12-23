@@ -590,8 +590,10 @@ function renderBookings(target){
   filterWeek();
   period.focus?.();
  };
+ let returnButton;
  const weekItems=[];
  function filterWeek(){
+  if(returnButton)returnButton.hidden=true;
   let total=0,available=0;
   for(const {item,isFree,part} of weekItems){
    const included=!period.value||period.value===part;
@@ -643,6 +645,17 @@ function renderBookings(target){
      search.value='';
      applyFilter();
     }
+    if(returnButton)returnButton.hidden=true;
+    returnButton=match.back;
+    returnButton.hidden=false;
+    returnButton.onclick=()=>{
+     if(item.hidden)return;
+     const details=week.closest?.('details');
+     if(details)details.open=true;
+     match.back.hidden=true;
+     view.focus({preventScroll:true});
+     view.scrollIntoView({block:'center'});
+    };
     match.title.focus({preventScroll:true});
     match.title.scrollIntoView({block:'center'});
    };
@@ -775,7 +788,14 @@ function renderBookings(target){
  const title=document.createElement('strong');
  title.tabIndex=-1;
  rows.push({row:d,title,status:a.status,slot:normalize(a.slot),keywords:normalize([a.vehicle,a.reason].join(' '))});d.className='record';title.textContent=a.slot+' · SIMULADA';let p=document.createElement('p');p.textContent=a.vehicle+' · '+a.reason+' · '+(a.status==='cancelada'?'Cancelada':'Pendiente de ejemplo');d.append(title,p);if(a.status==='pendiente'){
- pendingRows.set(a.slot,{row:d,title,record:a});
+ const back=document.createElement('button');
+ back.type='button';
+ back.className='secondary';
+ back.textContent='Volver a la semana';
+ back.setAttribute('aria-label',back.textContent+' · '+a.slot+' · simulación');
+ back.hidden=true;
+ d.append(back);
+ pendingRows.set(a.slot,{row:d,title,record:a,back});
  let b=document.createElement('button');b.className='secondary';b.textContent='Cancelar solicitud de ejemplo';
  b.setAttribute('aria-label',b.textContent+' · '+a.slot);
  b.onclick=()=>{
