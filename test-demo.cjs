@@ -491,6 +491,37 @@ for(const panel of ['clientBookings','adminBookings'])test('Orden semanal de pen
   context.previous=before;run('appointments=previous;render();renderAgenda()');delete context.previous;
  }
 });
+for(const panel of ['clientBookings','adminBookings'])test('Consultar solo huecos simulados en '+panel,()=>{
+ const before=run('appointments'),saved=Array.from(storage),toggle=get(panel+'FreeOnly');
+ const search=get(panel+'Search'),filter=get(panel+'Filter'),old=[search.value,filter.value];
+ const other=panel==='clientBookings'?'adminBookings':'clientBookings';
+ const visible=id=>get(id+'Week').children.filter(row=>!row.hidden);
+ try{
+  assert.ok(html.includes('id="'+panel+'FreeOnly" aria-controls="'+panel+'Week"'));
+  search.value='Demo';filter.value='pendiente';
+  run("appointments=[{slot:slots[0],status:'pendiente',vehicle:'Demo',reason:'Ejemplo'}];render()");
+  const select=get(panel).children[0].children.at(-4);
+  select.value=run('slots[1]');select.onchange();
+  toggle.checked=true;toggle.onchange();
+  assert.equal(visible(panel).length,5);
+  assert.ok(visible(panel).every(row=>row.children[1].textContent==='Libre'));
+  assert.equal(visible(other).length,6);
+  assert.equal(select.value,run('slots[1]'));
+  assert.match(get(panel+'WeekStatus').textContent,/5 de 6/);
+  run("appointments=slots.map(slot=>({slot,status:'pendiente',vehicle:'Demo',reason:'Ejemplo'}));render()");
+  assert.equal(visible(panel).length,0);
+  assert.match(get(panel+'WeekStatus').textContent,/Semana simulada completa/);
+  run("appointments[2].status='cancelada';render()");
+  assert.deepEqual(visible(panel).map(row=>row.children[0].textContent),[run('slots[2]')]);
+  toggle.checked=false;toggle.onchange();
+  assert.equal(visible(panel).length,6);assert.equal(get(panel+'WeekStatus').textContent,'');
+  assert.equal(search.value,'Demo');assert.equal(filter.value,'pendiente');
+  assert.deepEqual(Array.from(storage),saved);
+ }finally{
+  toggle.checked=false;[search.value,filter.value]=old;
+  context.priorBookings=before;run('appointments=priorBookings;render()');delete context.priorBookings;
+ }
+});
 test('Semana simulada en ambos paneles independiente de filtros y sin detalles de la cita',()=>{
  const panels=['clientBookings','adminBookings'],before=run('appointments');
  const filters=panels.map(id=>get(id+'Filter').value);
