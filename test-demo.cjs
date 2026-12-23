@@ -1111,6 +1111,45 @@ test('Cliente mantiene la configuración temporal al actualizar otras secciones'
   get('configStatus').textContent='';
  }
 });
+test('Actualizar otra cita conserva solo propuestas inequívocas y disponibles',()=>{
+ const backup=new Map(storage),previous=run('({appointments,leads})');
+ const slots=run('slots'),key='iconia_appointments';
+ const first={created:'2026-12-01T10:00:00.000Z',slot:slots[0],status:'pendiente',vehicle:'Demo',reason:'Ejemplo'};
+ const other={...first,created:'2026-12-01T12:00:00.000Z',slot:slots[1]};
+ function receive(records){
+  storage.set(key,JSON.stringify(records));
+  for(const handler of storageHandlers)handler({key,newValue:storage.get(key)});
+  assert.equal(storage.get(key),JSON.stringify(records));
+ }
+ const select=panel=>get(panel+'Bookings').children[0].children.at(-4);
+ function choose(panel,time){
+  const field=select(panel);field.value=time;field.onchange();
+ }
+ try{
+  receive([first,other]);
+  choose('client',slots[2]);choose('admin',slots[3]);
+  receive([{...other,slot:slots[4]},first]);
+  assert.equal(select('client').value,slots[2]);
+  assert.equal(select('admin').value,slots[3]);
+  receive([first,{...other,slot:slots[2]}]);
+  assert.equal(select('client').value,'');
+  assert.equal(select('admin').value,slots[3]);
+  receive([{...first,reason:'Otro motivo'},other]);
+  assert.equal(select('admin').value,'');
+  assert.equal(exitHandlers.size,0);
+  receive([first,other]);choose('client',slots[2]);
+  receive([first,{...other,created:first.created}]);
+  assert.equal(select('client').value,'');
+  choose('client',slots[2]);receive([first,other]);
+  assert.equal(select('client').value,'');
+  assert.equal(exitHandlers.size,0);
+ }finally{
+  storage.clear();for(const [k,v] of backup)storage.set(k,v);
+  context.priorPanelState=previous;
+  run('({appointments,leads}=priorPanelState);render();renderAgenda()');
+  delete context.priorPanelState;
+ }
+});
 test('Los cambios de hora sobreviven a notificaciones ajenas a la agenda',()=>{
  const backup=new Map(storage),previous=run('({appointments,leads,cfg})');
  const notify=key=>{for(const handler of storageHandlers)handler({key})};

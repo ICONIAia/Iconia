@@ -799,6 +799,28 @@ function validConfig(c){return ['name','hours','services','contact'].every(k=>ty
 function leadKey(value){return normalize(String(value)).trim().replace(/\s+/g,' ')}
 function commercialSummary(){const prices={'Básico':15,'Profesional':25,'Premium':50};const interested=leads.filter(l=>l.status==='interesado');return {total:leads.length,interested:interested.length,potential:interested.reduce((sum,l)=>sum+(prices[l.plan]||0),0)}}
 function exportData(){let a=document.createElement('a');let url=URL.createObjectURL(new Blob([JSON.stringify({tipo:'SOLO DATOS FICTICIOS LOCALES',leads,appointments},null,2)],{type:'application/json'}));a.href=url;a.download='iconia-demostracion.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)}
+function carryBookingDrafts(previous,current){
+ // La demo carece de identificadores estables. Omitir registros ambiguos.
+ function uniqueByCreation(records){
+  const index=new Map();
+  for(const record of records){
+   const key=record?.created;
+   if(typeof key!=='string'||!Number.isFinite(Date.parse(key)))continue;
+   index.set(key,index.has(key)?null:record);
+  }
+  return index;
+ }
+ const before=uniqueByCreation(previous);
+ for(const [key,record] of uniqueByCreation(current)){
+  const prior=before.get(key);
+  if(!prior||record?.status!=='pendiente'||JSON.stringify(prior)!==JSON.stringify(record))continue;
+  // renderBookings comprueba de nuevo que el destino sigue libre.
+  for(const drafts of Object.values(moveDrafts)){
+   const draft=drafts.get(prior);
+   if(draft)drafts.set(record,draft);
+  }
+ }
+}
 function storageSyncIconia(e){if(!['iconia_config','iconia_leads','iconia_appointments',null].includes(e.key))return;
  // Un evento ajeno a Cliente no debe sustituir la configuración temporal.
  if(e.key==='iconia_config'||e.key===null){
@@ -807,8 +829,10 @@ function storageSyncIconia(e){if(!['iconia_config','iconia_leads','iconia_appoin
  leads=get('iconia_leads',[]);if(!Array.isArray(leads))leads=[];
  // Los borradores de horario se asocian a cada objeto de cita en ambos paneles.
  if(e.key==='iconia_appointments'||e.key===null){
+  const previous=appointments;
   appointments=get('iconia_appointments',[]);
   if(!Array.isArray(appointments))appointments=[];
+  if(e.key==='iconia_appointments'&&e.newValue!==null)carryBookingDrafts(previous,appointments);
  }
  el('botname').textContent=cfg.name;render();renderAgenda();}
 window.addEventListener('storage',event=>{
