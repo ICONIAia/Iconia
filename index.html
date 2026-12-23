@@ -480,7 +480,8 @@ function renderBookings(target){
  const start=el(target+'Start');
  start.onclick=()=>show('demo');
  // Comparar justo antes de guardar, incluso si el aviso de otra pestaña sigue pendiente.
- const version=JSON.stringify(get('iconia_appointments',null));
+ // La versión corresponde a lo mostrado, aunque otra pestaña ya haya guardado.
+ const version=JSON.stringify(appointments);
  const conflict=el(target+'Conflict'),warning=el(target+'ConflictText');
  el(target+'Dismiss').onclick=()=>{
   conflict.hidden=true;
