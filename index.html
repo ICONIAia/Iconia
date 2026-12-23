@@ -143,7 +143,7 @@ nav .draftCount:not([hidden]){display:block;font-size:12px;line-height:1.3;margi
 <option value="">Todas las citas</option><option value="pendiente">Pendientes</option><option value="cancelada">Canceladas</option>
 </select></div>
 <div><label for="clientBookingsSearch">Buscar en citas simuladas</label>
-<input type="search" id="clientBookingsSearch" aria-controls="clientBookings" placeholder="Día, hora (0900), vehículo o motivo" maxlength="100" autocomplete="off"></div>
+<input type="search" id="clientBookingsSearch" aria-controls="clientBookings" placeholder="Día, hora (9h o 0900), vehículo o motivo" maxlength="100" autocomplete="off"></div>
 <button type="button" class="secondary" id="clientBookingsReset" aria-controls="clientBookings" disabled>Limpiar filtros</button>
 </div>
 <p id="clientBookingsResults" role="status" aria-atomic="true"></p><button type="button" class="secondary agendaShortcut" id="clientBookingsReveal" aria-controls="clientBookings" hidden></button>
@@ -168,7 +168,7 @@ nav .draftCount:not([hidden]){display:block;font-size:12px;line-height:1.3;margi
 <option value="">Todas las citas</option><option value="pendiente">Pendientes</option><option value="cancelada">Canceladas</option>
 </select></div>
 <div><label for="adminBookingsSearch">Buscar en citas simuladas</label>
-<input type="search" id="adminBookingsSearch" aria-controls="adminBookings" placeholder="Día, hora (0900), vehículo o motivo" maxlength="100" autocomplete="off"></div>
+<input type="search" id="adminBookingsSearch" aria-controls="adminBookings" placeholder="Día, hora (9h o 0900), vehículo o motivo" maxlength="100" autocomplete="off"></div>
 <button type="button" class="secondary" id="adminBookingsReset" aria-controls="adminBookings" disabled>Limpiar filtros</button>
 </div>
 <p id="adminBookingsResults" role="status" aria-atomic="true"></p><button type="button" class="secondary agendaShortcut" id="adminBookingsReveal" aria-controls="adminBookings" hidden></button>
@@ -642,7 +642,7 @@ function renderBookings(target){
  function applyFilter(){
   reset.disabled=!filter.value&&!search.value;
   const terms=normalize(search.value).split(/\s+/).filter(Boolean).map(term=>{
-   const time=term.match(/^(\d{1,2})[.h:]?(\d{2})$/);
+   const time=term.replace(/^(\d{1,2})h$/,'$1:00').match(/^(\d{1,2})[.h:]?(\d{2})$/);
    return {term,hour:time?time[1].padStart(2,'0')+':'+time[2]:null};
   });
   let visible=0,hiddenMatches=0;
