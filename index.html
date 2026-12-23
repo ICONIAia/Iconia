@@ -161,6 +161,11 @@ nav .draftCount:not([hidden]){display:block;font-size:12px;line-height:1.3;margi
 <button type="button" class="secondary agendaShortcut" id="adminAgendaShortcut" aria-controls="adminBookings">Ir a la agenda simulada</button>
 <button type="button" class="secondary agendaShortcut" id="adminBookingsReview" aria-controls="adminBookings" hidden>Revisar cambio de hora pendiente</button>
 <p id="count"></p><p id="commercialSummary" role="status"></p><div id="leads"></div><h3>Seguimiento comercial · datos ficticios</h3><form id="leadForm"><label>Negocio de ejemplo<input name="business" maxlength="80" required placeholder="Taller ficticio A"></label><label>Plan<select name="plan"><option>Básico</option><option>Profesional</option><option>Premium</option></select></label><button>Añadir oportunidad simulada</button></form><p id="leadStatus" role="status"></p><h3 id="adminAgendaTitle" tabindex="-1">Agenda local</h3><p class="agendaSummary" id="adminBookingsSummary" role="status" aria-atomic="true"></p>
+<details class="demoWeek">
+ <summary>Ocupación por día · simulación</summary>
+ <small>Semana de ejemplo completa, sin aplicar filtros. Los cambios sin guardar no ocupan huecos.</small>
+ <ul id="adminDailyOccupancy" aria-label="Ocupación diaria simulada"></ul>
+</details>
 <div id="adminBookingsConflict" class="notice" hidden>
  <p id="adminBookingsConflictText" tabindex="-1"></p>
  <button type="button" id="adminBookingsRefresh" aria-controls="adminBookings">Actualizar agenda simulada</button>
@@ -520,6 +525,28 @@ function validStoredAgenda(saved){
   return true;
  });
 }
+function renderDailyOccupancy(free){
+ const list=el('adminDailyOccupancy');
+ const days=new Map();
+ for(const slot of slots){
+  const [day,time]=slot.split(' ');
+  if(!days.has(day))days.set(day,{total:0,occupied:0,first:null});
+  const stats=days.get(day);
+  stats.total++;
+  if(!free.includes(slot))stats.occupied++;
+  else if(!stats.first||time<stats.first)stats.first=time;
+ }
+ list.replaceChildren();
+ for(const [day,{total,occupied,first}] of days){
+  const row=document.createElement('li');
+  const label=document.createElement('strong'),detail=document.createElement('span');
+  label.textContent=day;
+  detail.textContent='Ocupación: '+occupied+' de '+total+' · '+(first?'Primer hueco: '+first:'Día completo');
+  if(first)row.className='free';
+  row.append(label,detail);
+  list.append(row);
+ }
+}
 function renderBookings(target){
  const drafts=moveDrafts[target];
  const start=el(target+'Start');
@@ -568,6 +595,7 @@ function renderBookings(target){
  const summary=el(target+'Summary');
  const message='Agenda simulada · Pendientes: '+pending+' · Canceladas: '+cancelled+' · '+(free.length?'Horarios libres: '+free.length+' de '+slots.length:'Sin horarios libres para reservar o cambiar una cita.');
  if(summary.textContent!==message)summary.textContent=message;
+ if(target==='adminBookings')renderDailyOccupancy(free);
  const pendingRows=new Map();
  const proposedTimes=new Map();
  function warnOverlaps(){
