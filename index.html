@@ -150,7 +150,7 @@ nav .draftCount:not([hidden]){display:block;font-size:12px;line-height:1.3;margi
 <option value="">Todas las citas</option><option value="pendiente">Pendientes</option><option value="cancelada">Canceladas</option>
 </select></div>
 <div><label for="clientBookingsSearch">Buscar en citas simuladas</label>
-<input type="search" id="clientBookingsSearch" aria-controls="clientBookings" placeholder="Día, hora (9h o 0900), vehículo o motivo" maxlength="100" autocomplete="off"></div>
+<input type="search" id="clientBookingsSearch" aria-controls="clientBookings" enterkeyhint="search" placeholder="Día, hora (9h o 0900), vehículo o motivo" maxlength="100" autocomplete="off"></div>
 <button type="button" class="secondary" id="clientBookingsReset" aria-controls="clientBookings" disabled>Limpiar filtros</button>
 </div>
 <p id="clientBookingsResults" role="status" aria-atomic="true"></p><button type="button" class="secondary agendaShortcut" id="clientBookingsReveal" aria-controls="clientBookings" hidden></button>
@@ -182,7 +182,7 @@ nav .draftCount:not([hidden]){display:block;font-size:12px;line-height:1.3;margi
 <option value="">Todas las citas</option><option value="pendiente">Pendientes</option><option value="cancelada">Canceladas</option>
 </select></div>
 <div><label for="adminBookingsSearch">Buscar en citas simuladas</label>
-<input type="search" id="adminBookingsSearch" aria-controls="adminBookings" placeholder="Día, hora (9h o 0900), vehículo o motivo" maxlength="100" autocomplete="off"></div>
+<input type="search" id="adminBookingsSearch" aria-controls="adminBookings" enterkeyhint="search" placeholder="Día, hora (9h o 0900), vehículo o motivo" maxlength="100" autocomplete="off"></div>
 <button type="button" class="secondary" id="adminBookingsReset" aria-controls="adminBookings" disabled>Limpiar filtros</button>
 </div>
 <p id="adminBookingsResults" role="status" aria-atomic="true"></p><button type="button" class="secondary agendaShortcut" id="adminBookingsReveal" aria-controls="adminBookings" hidden></button>
@@ -749,7 +749,16 @@ function renderBookings(target){
  }
  clearSearch.onclick=removeQuery;
  search.onkeydown=event=>{
-  if(event.key!=='Escape'||event.isComposing||!search.value)return;
+  if(event.isComposing||!search.value)return;
+  if(event.key==='Enter'&&search.value.trim()){
+   const first=rows.find(item=>!item.row.hidden);
+   if(!first)return;
+   event.preventDefault();
+   first.title.focus({preventScroll:true});
+   first.title.scrollIntoView({block:'center'});
+   return;
+  }
+  if(event.key!=='Escape')return;
   event.preventDefault();
   removeQuery();
  };
@@ -762,8 +771,10 @@ function renderBookings(target){
   return index<0?slots.length:index;
  }
  const ordered=appointments.slice().sort((a,b)=>weeklyRank(a)-weeklyRank(b));
- for(const a of ordered){let d=document.createElement('div');rows.push({row:d,status:a.status,slot:normalize(a.slot),keywords:normalize([a.vehicle,a.reason].join(' '))});d.className='record';let title=document.createElement('strong');title.textContent=a.slot+' · SIMULADA';let p=document.createElement('p');p.textContent=a.vehicle+' · '+a.reason+' · '+(a.status==='cancelada'?'Cancelada':'Pendiente de ejemplo');d.append(title,p);if(a.status==='pendiente'){
+ for(const a of ordered){let d=document.createElement('div');
+ const title=document.createElement('strong');
  title.tabIndex=-1;
+ rows.push({row:d,title,status:a.status,slot:normalize(a.slot),keywords:normalize([a.vehicle,a.reason].join(' '))});d.className='record';title.textContent=a.slot+' · SIMULADA';let p=document.createElement('p');p.textContent=a.vehicle+' · '+a.reason+' · '+(a.status==='cancelada'?'Cancelada':'Pendiente de ejemplo');d.append(title,p);if(a.status==='pendiente'){
  pendingRows.set(a.slot,{row:d,title,record:a});
  let b=document.createElement('button');b.className='secondary';b.textContent='Cancelar solicitud de ejemplo';
  b.setAttribute('aria-label',b.textContent+' · '+a.slot);
