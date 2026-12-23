@@ -59,6 +59,8 @@ footer,small{color:#4d6269}a:focus-visible,button:focus-visible{outline:3px soli
 .sectorLinks a::after{content:"";width:6px;height:6px;border:solid currentColor;border-width:2px 2px 0 0;transform:rotate(45deg);flex:none}
 .sectorPicker :focus-visible{outline:3px solid white;outline-offset:2px}
 @media(max-width:700px){.sectorPicker{width:100%}.sectorPicker summary{padding:12px 15px}}
+#bookBtn{max-width:100%;min-height:44px;white-space:normal;overflow-wrap:anywhere}
+@media(max-width:600px){#bookBtn{width:100%}}
 .demoWeek{margin:12px 0 18px}
 .demoWeek summary{cursor:pointer;color:#20376b;font-weight:650;min-height:44px;padding:12px 0}
 .weekFilter{display:flex;align-items:center;gap:10px;min-height:44px;cursor:pointer}
@@ -382,13 +384,17 @@ function renderAgenda({returning=false}={}){
  const keep=returning&&booking===2&&!el('agendaBox').hidden&&!button.disabled&&available.includes(previous);
  select.value=keep?previous:'';
  select.disabled=!available.length;
- button.disabled=!keep;
+ function updateBookingButton(){
+  button.disabled=!available.includes(select.value);
+  button.textContent='Guardar solicitud simulada'+(button.disabled?'':' · '+select.value);
+ }
+ updateBookingButton();
  status.textContent=keep?'Hora de ejemplo seleccionada. Aún no se ha guardado la cita simulada.':!available.length?'No quedan huecos ficticios. Cancela uno en el panel para liberar espacio.':
   !previous||booking!==2?'':available.includes(previous)?
   'Se ha actualizado la agenda simulada. Vuelve a elegir una hora.':
   'La hora elegida ya no está libre en la demo. Elige otra.';
  select.onchange=()=>{
-  button.disabled=!available.includes(select.value);
+  updateBookingButton();
   if(!button.disabled||keep)status.textContent='';
  };
 }
