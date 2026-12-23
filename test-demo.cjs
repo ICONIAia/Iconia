@@ -358,6 +358,43 @@ test('Cambio explícito y reversible en '+panel,()=>{
  }
 });
 for(const panel of ['clientBookings','adminBookings']){
+ test('Actualizar la agenda sin repetir la operación bloqueada en '+panel,()=>{
+  const key='iconia_appointments',backup=new Map(storage),before=run('appointments'),ask=context.confirm;
+  const search=get(panel+'Search'),oldSearch=search.value,conflict=get(panel+'Conflict');
+  try{
+   assert.ok(html.includes('id="'+panel+'Refresh"'));
+   search.value='Demo';
+   run("appointments=[{slot:slots[0],status:'pendiente',vehicle:'Demo',reason:'Ejemplo'}];save('iconia_appointments',appointments);render()");
+   const [select,move]=get(panel).children[0].children.slice(-4);
+   select.value=run('slots[1]');select.onchange();
+   const newer={...JSON.parse(storage.get(key))[0],slot:run('slots[2]')};
+   const saved=JSON.stringify([newer]);
+   storage.set(key,saved);move.onclick();
+   assert.equal(conflict.hidden,false);
+   const refresh=get(panel+'Refresh');
+   context.confirm=()=>false;refresh.onclick();
+   assert.equal(run('appointments[0].slot'),run('slots[0]'));
+   context.confirm=()=>true;
+   for(const invalid of ['{',JSON.stringify([newer,newer])]){
+    storage.set(key,invalid);refresh.onclick();
+    assert.equal(storage.get(key),invalid);
+    assert.equal(conflict.hidden,false);
+    assert.match(get(panel+'ConflictText').textContent,/Conservamos/);
+    assert.equal(select.value,run('slots[1]'));
+   }
+   storage.set(key,saved);refresh.onclick();
+   assert.equal(storage.get(key),saved);
+   assert.ok(conflict.hidden);
+   assert.equal(search.value,'Demo');
+   for(const id of ['clientBookings','adminBookings']){
+    assert.ok(get(id).children[0].children[0].textContent.includes(newer.slot));
+   }
+  }finally{
+   search.value=oldSearch;context.confirm=ask;
+   storage.clear();for(const [k,v] of backup)storage.set(k,v);
+   context.previous=before;run('appointments=previous;render();renderAgenda()');delete context.previous;
+  }
+ });
  for(const redraw of [false,true])
  for(const action of ['cancelar','mover'])test('Otra pestaña cambia la agenda antes de '+action+' en '+panel+(redraw?' con redibujado':''),()=>{
   const before=run('appointments'),ask=context.confirm,key='iconia_appointments',saved=storage.get(key);
