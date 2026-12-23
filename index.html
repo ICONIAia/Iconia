@@ -127,6 +127,7 @@ nav .draftCount:not([hidden]){display:block;font-size:12px;line-height:1.3;margi
 <button type="button" aria-describedby="demoConfigHint" onclick="show('demo')">Probar asistente</button><h3 id="clientAgendaTitle" tabindex="-1">Solicitudes de cita de ejemplo</h3><p class="agendaSummary" id="clientBookingsSummary" role="status" aria-atomic="true"></p>
 <div id="clientBookingsConflict" class="notice" hidden>
  <p id="clientBookingsConflictText" tabindex="-1"></p>
+ <button type="button" id="clientBookingsRefresh" aria-controls="clientBookings">Actualizar agenda simulada</button>
  <button type="button" class="secondary" id="clientBookingsDismiss">Cerrar aviso</button>
 </div><details class="demoWeek"><summary>Semana simulada · Ver horarios</summary>
 <small>Horarios de ejemplo sin disponibilidad real.</small>
@@ -148,6 +149,7 @@ nav .draftCount:not([hidden]){display:block;font-size:12px;line-height:1.3;margi
 <p id="count"></p><p id="commercialSummary" role="status"></p><div id="leads"></div><h3>Seguimiento comercial · datos ficticios</h3><form id="leadForm"><label>Negocio de ejemplo<input name="business" maxlength="80" required placeholder="Taller ficticio A"></label><label>Plan<select name="plan"><option>Básico</option><option>Profesional</option><option>Premium</option></select></label><button>Añadir oportunidad simulada</button></form><p id="leadStatus" role="status"></p><h3 id="adminAgendaTitle" tabindex="-1">Agenda local</h3><p class="agendaSummary" id="adminBookingsSummary" role="status" aria-atomic="true"></p>
 <div id="adminBookingsConflict" class="notice" hidden>
  <p id="adminBookingsConflictText" tabindex="-1"></p>
+ <button type="button" id="adminBookingsRefresh" aria-controls="adminBookings">Actualizar agenda simulada</button>
  <button type="button" class="secondary" id="adminBookingsDismiss">Cerrar aviso</button>
 </div><details class="demoWeek"><summary>Semana simulada · Ver horarios</summary>
 <small>Horarios de ejemplo sin disponibilidad real.</small>
@@ -483,6 +485,33 @@ function renderBookings(target){
  // La versión corresponde a lo mostrado, aunque otra pestaña ya haya guardado.
  const version=JSON.stringify(appointments);
  const conflict=el(target+'Conflict'),warning=el(target+'ConflictText');
+ el(target+'Refresh').onclick=()=>{
+  if(!confirm('¿Consultar la agenda guardada en este navegador? Las citas temporales y los cambios incompatibles pueden desaparecer de ambos paneles. No se repetirá la acción bloqueada.'))return;
+  const saved=get('iconia_appointments',null);
+  const occupied=new Set();
+  const valid=Array.isArray(saved)&&saved.every(item=>{
+   if(!item||!slots.includes(item.slot)||!['pendiente','cancelada'].includes(item.status))return false;
+   if(typeof item.vehicle!=='string'||typeof item.reason!=='string')return false;
+   if(item.status==='cancelada')return true;
+   if(occupied.has(item.slot))return false;
+   occupied.add(item.slot);
+   return true;
+  });
+  if(!valid){
+   warning.textContent='No se pudo leer una agenda válida. Conservamos la vista actual. No se aplicó ningún cambio.';
+   warning.focus?.();
+   return;
+  }
+  if(JSON.stringify(saved)!==JSON.stringify(appointments)){
+   carryBookingDrafts(appointments,saved);
+   appointments=saved;
+   render();
+   renderAgenda();
+  }
+  conflict.hidden=true;
+  summary.tabIndex=-1;
+  summary.focus?.();
+ };
  el(target+'Dismiss').onclick=()=>{
   conflict.hidden=true;
   summary.tabIndex=-1;
