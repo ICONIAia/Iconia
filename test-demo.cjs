@@ -148,6 +148,37 @@ for(const panel of ['clientBookings','adminBookings'])test('Borradores de horari
   context.previousBookings=previous;run('appointments=previousBookings;render()');delete context.previousBookings;
  }
 });
+for(const panel of ['clientBookings','adminBookings'])test('Intro enfoca la primera cita visible sin modificarla en '+panel,()=>{
+ const before=run('appointments'),saved=Array.from(storage);
+ const search=get(panel+'Search'),filter=get(panel+'Filter'),old=[search.value,filter.value];
+ try{
+  search.value='';filter.value='';
+  run("appointments=['pendiente','pendiente','cancelada'].map((status,i)=>({slot:slots[i],status,vehicle:i?'Demo':'Otro',reason:'Ejemplo'}));render()");
+  const rows=get(panel).children,focused=[],scrolled=[];
+  rows.forEach(({children},i)=>{
+   children[0].focus=()=>focused.push(i);
+   children[0].scrollIntoView=()=>scrolled.push(i);
+  });
+  const select=rows[0].children.at(-4);
+  select.value=run('slots[3]');select.onchange();
+  let prevented=0;
+  const enter=(value,isComposing=false)=>{
+   search.value=value;search.oninput();
+   search.onkeydown({key:'Enter',isComposing,preventDefault:()=>prevented++});
+  };
+  enter('  ');enter('inexistente');enter('Demo',true);
+  assert.equal(prevented,0);
+  enter('Demo');
+  filter.value='cancelada';filter.onchange();enter('Demo');
+  assert.deepEqual(focused,[1,2]);assert.deepEqual(scrolled,focused);
+  assert.equal(prevented,2);assert.equal(rows[2].children[0].tabIndex,-1);
+  assert.equal(filter.value,'cancelada');assert.equal(search.value,'Demo');
+  assert.equal(select.value,run('slots[3]'));assert.deepEqual(Array.from(storage),saved);
+ }finally{
+  [search.value,filter.value]=old;
+  context.previous=before;run('appointments=previous;render()');delete context.previous;
+ }
+});
 for(const panel of ['clientBookings','adminBookings'])test('Revisar el cambio visible antes de limpiar filtros en '+panel,()=>{
  const previous=run('appointments'),backup=new Map(storage);
  const button=get(panel+'Review'),search=get(panel+'Search'),filter=get(panel+'Filter');
