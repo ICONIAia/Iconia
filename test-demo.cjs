@@ -375,8 +375,15 @@ for(const panel of ['clientBookings','adminBookings']){
    context.confirm=()=>false;refresh.onclick();
    assert.equal(run('appointments[0].slot'),run('slots[0]'));
    context.confirm=()=>true;
-   for(const invalid of ['{',JSON.stringify([newer,newer])]){
-    storage.set(key,invalid);refresh.onclick();
+   for(const invalid of ['{','[null]','null',JSON.stringify([newer,newer])]){
+    storage.set(key,invalid);
+    conflict.hidden=true;
+    for(const handler of storageHandlers)handler({key,newValue:invalid});
+    assert.equal(conflict.hidden,false);
+    assert.match(get(panel+'ConflictText').textContent,/otra pestaña/);
+    assert.equal(run('appointments[0].slot'),run('slots[0]'));
+    assert.equal(get(panel).children[0].children.at(-4).value,run('slots[1]'));
+    refresh.onclick();
     assert.equal(storage.get(key),invalid);
     assert.equal(conflict.hidden,false);
     assert.match(get(panel+'ConflictText').textContent,/Conservamos/);
