@@ -821,6 +821,37 @@ for(const panel of ['clientBookings','adminBookings'])test('Buscar citas sin til
   context.previous=before;run('appointments=previous;render()');delete context.previous;
  }
 });
+for(const panel of ['clientBookings','adminBookings'])test('Regresar al horario semanal sin perder la propuesta en '+panel,()=>{
+ const before=run('appointments'),saved=Array.from(storage);
+ const period=get(panel+'Period'),search=get(panel+'Search'),filter=get(panel+'Filter');
+ const old=[period.value,search.value,filter.value];
+ try{
+  period.value='morning';search.value='Demo';filter.value='pendiente';
+  run("appointments=slots.slice(0,2).map(slot=>({slot,status:'pendiente',vehicle:'Demo',reason:'Ejemplo'}));render()");
+  const rows=get(panel).children,week=get(panel+'Week');
+  const links=week.children.slice(0,2).map(item=>item.children[2]);
+  const back=rows.map(row=>row.children.find(b=>b.textContent==='Volver a la semana'));
+  assert.ok(back.every(b=>b&&b.hidden));
+  let focused=false,centered=false;
+  rows.forEach(row=>row.children[0].focus=()=>{});
+  links[1].focus=()=>{focused=true};
+  links[1].scrollIntoView=opts=>{centered=opts.block==='center'};
+  links[0].onclick();assert.equal(back[0].hidden,false);
+  links[1].onclick();assert.ok(back[0].hidden&&!back[1].hidden);
+  const select=rows[1].children.at(-4);
+  select.value=run('slots[2]');select.onchange();
+  back[1].onclick();
+  assert.ok(focused&&centered&&back[1].hidden);
+  assert.equal(select.value,run('slots[2]'));
+  assert.deepEqual([period.value,search.value,filter.value],['morning','Demo','pendiente']);
+  links[1].onclick();period.value='afternoon';period.onchange();
+  assert.ok(back[1].hidden);
+  assert.deepEqual(Array.from(storage),saved);
+ }finally{
+  [period.value,search.value,filter.value]=old;
+  context.previous=before;run('appointments=previous;render()');delete context.previous;
+ }
+});
 for(const panel of ['clientBookings','adminBookings'])test('Ver cita localiza la pendiente del mismo horario en '+panel,()=>{
  const before=run('appointments'),filter=get(panel+'Filter'),search=get(panel+'Search');
  const state=filter.value,query=search.value,saved=Array.from(storage);
