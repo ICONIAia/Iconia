@@ -1622,6 +1622,35 @@ test('Restaurante móvil distingue comensales, horarios y contacto',()=>{
   const doc={querySelector:s=>s==='select'?select:(nodes[s]??=new Element()),createElement:()=>new Element()};
   const app=vm.createContext({document:doc,Option:class {},navigator,window});
   vm.runInContext(mobile.match(/<script>([\s\S]*?)<\/script>/)[1],app);
+  {
+   const status=nodes['#offline']??=new Element();
+   nodes.dialog=new Element();
+   nodes.dialog.showModal=()=>{nodes.dialog.open=true};
+   const open=()=>nodes['#install'].onclick();
+   await open();
+   assert.match(status.textContent,/conexión/);
+   navigator.serviceWorker={controller:{scriptURL:'https://example.test/movil/sw.js'}};
+   app.URL=URL;doc.baseURI='https://example.test/movil/?ejemplo=1';
+   let cached,lookup;
+   window.caches={match:async(url,options)=>{lookup=[url,options.cacheName];return cached}};
+   await open();
+   assert.match(status.textContent,/No hay copia/);
+   cached=new Response('Demo',{headers:{'Content-Type':'text/html'}});
+   await open();
+   assert.match(status.textContent,/Copia de la demo disponible/);
+   const name=fs.readFileSync('movil/sw.js','utf8').match(/const key='([^']+)'/)[1];
+   assert.deepEqual(lookup,['https://example.test/movil/index.html',name]);
+   cached=new Response('Texto');await open();
+   assert.match(status.textContent,/No hay copia/);
+   cached=undefined;await open();
+   assert.match(status.textContent,/No hay copia/);
+   window.caches.match=async()=>{throw Error('Fallo ficticio')};
+   await open();
+   test('Instalar vuelve a verificar la copia móvil y gestiona errores de lectura',()=>{
+    assert.ok(nodes.dialog.open);
+    assert.match(status.textContent,/No se pudo comprobar/);
+   });
+  }
   test('Enlaces desde portada a los siete perfiles móviles y ruta desconocida',()=>{
    assert.equal(select.selectedIndex,5);
    const routes=['taller','peluqueria','restaurante','lavadero','estetica','academia','otro'];
