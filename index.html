@@ -812,7 +812,9 @@ function renderBookings(target){
  updateExitWarning();
  return pendingRows;
 }
-function render(){const summary=commercialSummary();el('commercialSummary').textContent=summary.total+' oportunidades ficticias · '+summary.interested+' interesadas · '+summary.potential+' €/mes de valor hipotético (no ingresos ni cobros).';el('count').textContent=leads.length+' solicitudes de interés ficticias · '+appointments.filter(a=>a.status==='pendiente').length+' citas simuladas pendientes · 0 cobros en esta demo';el('leads').replaceChildren();if(!leads.length)el('leads').textContent='No hay solicitudes de interés de ejemplo.';for(const l of leads){let d=document.createElement('p');d.textContent=l.business+' · '+(l.plan||'Sin plan')+' · SIMULADA ';const select=document.createElement('select');select.setAttribute('aria-label','Estado de oportunidad ficticia');for(const status of ['nuevo','contactado','interesado','descartado']){const o=document.createElement('option');o.value=status;o.textContent=status;select.append(o)}select.value=l.status||'nuevo';select.onchange=()=>{l.status=select.value;el('leadStatus').textContent=save('iconia_leads',leads)?'Estado guardado localmente.':'Estado temporal.'};d.append(select);const remove=document.createElement('button');remove.type='button';remove.className='secondary';remove.textContent='Eliminar oportunidad ficticia';remove.onclick=()=>{if(!confirm('¿Eliminar esta oportunidad de ejemplo?'))return;const next=leads.filter(item=>item!==l);if(!save('iconia_leads',next)){el('leadStatus').textContent='No se pudo guardar la eliminación.';return}leads=next;render();el('leadStatus').textContent='Oportunidad ficticia eliminada.'};d.append(remove);el('leads').append(d)}return {
+function render({refreshBookings=true}={}){const summary=commercialSummary();el('commercialSummary').textContent=summary.total+' oportunidades ficticias · '+summary.interested+' interesadas · '+summary.potential+' €/mes de valor hipotético (no ingresos ni cobros).';el('count').textContent=leads.length+' solicitudes de interés ficticias · '+appointments.filter(a=>a.status==='pendiente').length+' citas simuladas pendientes · 0 cobros en esta demo';el('leads').replaceChildren();if(!leads.length)el('leads').textContent='No hay solicitudes de interés de ejemplo.';for(const l of leads){let d=document.createElement('p');d.textContent=l.business+' · '+(l.plan||'Sin plan')+' · SIMULADA ';const select=document.createElement('select');select.setAttribute('aria-label','Estado de oportunidad ficticia');for(const status of ['nuevo','contactado','interesado','descartado']){const o=document.createElement('option');o.value=status;o.textContent=status;select.append(o)}select.value=l.status||'nuevo';select.onchange=()=>{l.status=select.value;el('leadStatus').textContent=save('iconia_leads',leads)?'Estado guardado localmente.':'Estado temporal.'};d.append(select);const remove=document.createElement('button');remove.type='button';remove.className='secondary';remove.textContent='Eliminar oportunidad ficticia';remove.onclick=()=>{if(!confirm('¿Eliminar esta oportunidad de ejemplo?'))return;const next=leads.filter(item=>item!==l);if(!save('iconia_leads',next)){el('leadStatus').textContent='No se pudo guardar la eliminación.';return}leads=next;render();el('leadStatus').textContent='Oportunidad ficticia eliminada.'};d.append(remove);el('leads').append(d)}
+ if(!refreshBookings)return;
+ return {
  clientBookings:renderBookings('clientBookings'),
  adminBookings:renderBookings('adminBookings')
 }}
@@ -889,7 +891,8 @@ function storageSyncIconia(e){if(!['iconia_config','iconia_leads','iconia_appoin
  }
  leads=get('iconia_leads',[]);if(!Array.isArray(leads))leads=[];
  // Los borradores de horario se asocian a cada objeto de cita en ambos paneles.
- if(e.key==='iconia_appointments'||e.key===null){
+ const refreshBookings=e.key==='iconia_appointments'||e.key===null;
+ if(refreshBookings){
   let saved;
   try{
    const raw=localStorage.getItem('iconia_appointments');
@@ -906,7 +909,11 @@ function storageSyncIconia(e){if(!['iconia_config','iconia_leads','iconia_appoin
    }
   }
  }
- el('botname').textContent=cfg.name;render();renderAgenda();}
+ el('botname').textContent=cfg.name;
+ // Conservar los controles activos y la hora elegida si las citas no han cambiado.
+ render({refreshBookings});
+ if(refreshBookings)renderAgenda();
+}
 window.addEventListener('storage',event=>{
  if(event.key!=='iconia_config'&&event.key!==null)return storageSyncIconia(event);
  const fields=el('config').elements;
