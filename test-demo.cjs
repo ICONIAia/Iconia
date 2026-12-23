@@ -164,7 +164,13 @@ for(const panel of ['clientBookings','adminBookings'])test('Revisar el cambio vi
    select.value=run('slots['+(n+2)+']');select.onchange();
   }
   assert.equal(button.hidden,false);
+  button.onclick();assert.equal(focused,0);
+  button.onclick();assert.equal(focused,1);
+  button.onclick();assert.equal(focused,0);
+  assert.match(button.textContent,/2 de 2/);
   search.value='Demo1';search.oninput();button.onclick();
+  assert.doesNotMatch(button.textContent,/2 de 2/);
+  button.onclick();
   assert.equal(focused,1);assert.equal(search.value,'Demo1');
   filter.value='cancelada';filter.onchange();button.onclick();
   assert.equal(focused,0);assert.equal(search.value,'');assert.equal(filter.value,'');
