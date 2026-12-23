@@ -834,6 +834,11 @@ function renderBookings(target){
  move.onclick=()=>{
   const next=change.value;
   if(!next)return;
+  const other=target==='clientBookings'?'adminBookings':'clientBookings';
+  const proposal=moveDrafts[other].get(a);
+  if(proposal&&proposal.from===a.slot&&proposal.to!==next){
+   if(!confirm('¿Mover la cita simulada de '+a.slot+' a '+next+'?\n\nSe descartará la propuesta distinta del otro panel para esta cita. Pulsa Cancelar para conservar ambas propuestas.'))return;
+  }
   if(!canApplyChange(a,'el cambio de hora'))return;
   if(!availableSlots().includes(next)){
    render();renderAgenda();

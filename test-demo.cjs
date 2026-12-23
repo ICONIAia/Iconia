@@ -442,6 +442,42 @@ for(const panel of ['clientBookings','adminBookings']){
   }
  });
 }
+for(const panel of ['clientBookings','adminBookings'])test('Confirmar solo propuestas distintas al mover desde '+panel,()=>{
+ const before=run('appointments'),key='iconia_appointments',saved=storage.get(key),ask=context.confirm;
+ const other=panel==='clientBookings'?'adminBookings':'clientBookings';
+ const [original,next,alternative]=run('slots');
+ const propose=(id,value)=>{
+  const [select,move]=get(id).children[0].children.slice(-4);
+  select.value=value;select.onchange();
+  return move;
+ };
+ try{
+  run("appointments=[{slot:slots[0],status:'pendiente',vehicle:'Demo',reason:'Ejemplo'}];save('iconia_appointments',appointments);render()");
+  const initial=storage.get(key);
+  const move=propose(panel,next);
+  propose(other,alternative);
+  let prompt='';
+  context.confirm=text=>{prompt=text;return false};
+  move.onclick();
+  assert.match(prompt,/otro panel/);
+  assert.ok(prompt.includes(original)&&prompt.includes(next)&&!prompt.includes(alternative));
+  assert.equal(storage.get(key),initial);
+  run('render()');
+  assert.equal(get(panel).children[0].children.at(-4).value,next);
+  assert.equal(get(other).children[0].children.at(-4).value,alternative);
+  context.confirm=()=>true;
+  get(panel).children[0].children.at(-3).onclick();
+  assert.equal(JSON.parse(storage.get(key))[0].slot,next);
+  context.confirm=()=>assert.fail('Propuestas idénticas');
+  propose(other,original);
+  propose(panel,original).onclick();
+  assert.equal(JSON.parse(storage.get(key))[0].slot,original);
+ }finally{
+  context.confirm=ask;
+  if(saved===undefined)storage.delete(key);else storage.set(key,saved);
+  context.previous=before;run('appointments=previous;render()');delete context.previous;
+ }
+});
 test('Cancelar avisa solo de los cambios sin aplicar de esa cita en ambos paneles',()=>{
  const previous=run('appointments'),ask=context.confirm,saved=Array.from(storage);
  let message='';
