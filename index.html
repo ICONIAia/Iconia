@@ -332,7 +332,10 @@ function updateConfigCounts(){
  const edited=[];
  for(const key of configKeys){
   const field=el('config').elements[key];
-  el('count-'+key).textContent=field.value.length+' de '+field.maxLength;
+  const invalid=!field.value.trim();
+  field.ariaInvalid=String(invalid);
+  const warning=invalid?(field.value?' · Escribe algo más que espacios.':' · Campo obligatorio.'):'';
+  el('count-'+key).textContent=field.value.length+' de '+field.maxLength+warning;
   const modified=field.value!==String(cfg[key]||'');
   el('undo-'+key).hidden=!modified;
   if(modified)edited.push(configLabels[key]);
