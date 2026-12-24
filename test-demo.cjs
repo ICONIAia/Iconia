@@ -1297,6 +1297,25 @@ test('Cliente muestra límites compatibles con el guardado y distingue ediciones
   status.textContent='';
  }
 });
+test('Cliente avisa por campo antes de guardar y limpia el aviso al corregir o restaurar',()=>{
+ const form=get('config'),{hours,services}=form.elements;
+ try{
+  hours.value='';
+  services.value=' \n ';
+  form.oninput();
+  assert.equal(hours.ariaInvalid,'true');
+  assert.match(get('count-hours').textContent,/Campo obligatorio/);
+  assert.equal(services.ariaInvalid,'true');
+  assert.match(get('count-services').textContent,/más que espacios/);
+  hours.value='Lunes';
+  form.oninput();
+  assert.equal(hours.ariaInvalid,'false');
+  assert.equal(get('count-hours').textContent,'5 de 160');
+  assert.equal(services.ariaInvalid,'true');
+ }finally{run('fillConfigForm()');get('configStatus').textContent=''}
+ assert.equal(services.ariaInvalid,'false');
+ assert.doesNotMatch(get('count-services').textContent,/espacios/);
+});
 test('Cliente señala en orden los campos con solo espacios sin perder el borrador',()=>{
  const form=get('config'),status=get('configStatus'),data=context.FormData;
  const previous=storage.get('iconia_config'),active=run('cfg');
