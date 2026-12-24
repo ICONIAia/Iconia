@@ -69,6 +69,7 @@ footer,small{color:#4d6269}a:focus-visible,button:focus-visible{outline:3px soli
 .demoWeek li{border-radius:12px;padding:12px;background:#eef3ff;color:#20376b;overflow-wrap:anywhere}
 .demoWeek li.free{background:#e2f7ef;color:#11594f}
 .demoWeek strong{display:block;margin-bottom:4px}
+#config .undoField{min-height:44px;max-width:100%;margin-bottom:12px;white-space:normal}
 #config small{display:block;text-align:right;color:#46566c;font-size:14px;font-variant-numeric:tabular-nums;margin:4px 0 10px}
 .bookingFilters{display:flex;flex-wrap:wrap;align-items:flex-end;gap:12px}
 .bookingFilters>div{flex:1 1 235px;min-width:0}
@@ -125,7 +126,15 @@ nav .draftCount:not([hidden]){display:block;font-size:12px;line-height:1.3;margi
 <button type="button" class="secondary" id="viewDemoBookings" aria-controls="clientBookings" hidden>Ver todas las citas simuladas en Cliente</button></div></section><section id="client" hidden><div class="card"><h2>Panel de cliente · demo</h2><p class="notice">Configuración local y editable, sin cuenta de usuario ni sincronización. No introduzcas información real.</p>
 <button type="button" class="secondary agendaShortcut" id="clientAgendaShortcut" aria-controls="clientBookings">Ir a la agenda simulada</button>
 <button type="button" class="secondary agendaShortcut" id="clientBookingsReview" aria-controls="clientBookings" hidden>Revisar cambio de hora pendiente</button>
-<form id="config"><label>Nombre del negocio<input name="name" maxlength="80" aria-describedby="count-name" required><small id="count-name"></small></label><label>Horario<input name="hours" maxlength="160" aria-describedby="count-hours" required><small id="count-hours"></small></label><label>Servicios<textarea name="services" maxlength="500" aria-describedby="count-services" required></textarea><small id="count-services"></small></label><label>Contacto<input name="contact" maxlength="160" aria-describedby="count-contact" required><small id="count-contact"></small></label><div class="row"><button type="submit">Guardar configuración local</button>
+<form id="config"><label>Nombre del negocio<input name="name" maxlength="80" aria-describedby="count-name" required><small id="count-name"></small></label>
+<button type="button" id="undo-name" class="secondary undoField" hidden>Deshacer edición de nombre</button>
+<label>Horario<input name="hours" maxlength="160" aria-describedby="count-hours" required><small id="count-hours"></small></label>
+<button type="button" id="undo-hours" class="secondary undoField" hidden>Deshacer edición de horario</button>
+<label>Servicios<textarea name="services" maxlength="500" aria-describedby="count-services" required></textarea><small id="count-services"></small></label>
+<button type="button" id="undo-services" class="secondary undoField" hidden>Deshacer edición de servicios</button>
+<label>Contacto<input name="contact" maxlength="160" aria-describedby="count-contact" required><small id="count-contact"></small></label>
+<button type="button" id="undo-contact" class="secondary undoField" hidden>Deshacer edición de contacto</button>
+<div class="row"><button type="submit">Guardar configuración local</button>
 <button type="button" id="undoConfig" class="secondary" disabled>Deshacer cambios</button></div></form><p id="configStatus" role="status"></p>
 <p id="demoConfigHint" class="notice" hidden></p>
 <button type="button" aria-describedby="demoConfigHint" onclick="show('demo')">Probar asistente</button><h3 id="clientAgendaTitle" tabindex="-1">Solicitudes de cita de ejemplo</h3><p class="agendaSummary" id="clientBookingsSummary" role="status" aria-atomic="true"></p>
@@ -324,7 +333,9 @@ function updateConfigCounts(){
  for(const key of configKeys){
   const field=el('config').elements[key];
   el('count-'+key).textContent=field.value.length+' de '+field.maxLength;
-  if(field.value!==String(cfg[key]||''))edited.push(configLabels[key]);
+  const modified=field.value!==String(cfg[key]||'');
+  el('undo-'+key).hidden=!modified;
+  if(modified)edited.push(configLabels[key]);
  }
  const changed=edited.length>0;
  if(!changed)configConflict=false;
@@ -348,6 +359,19 @@ function fillConfigForm(){
  updateConfigCounts();
 }
 fillConfigForm();
+for(const key of configKeys){
+ const undo=el('undo-'+key);
+ undo.onclick=()=>{
+  if(undo.hidden||!confirm('¿Recuperar «'+configLabels[key]+'» de la configuración activa? Solo se descartará la edición de este campo.'))return;
+  const field=el('config').elements[key];
+  field.value=String(cfg[key]||'');
+  const changed=updateConfigCounts();
+  const notice=changed&&configConflict?conflictNotice:changed?'Quedan cambios sin guardar.':'';
+  el('configStatus').textContent='Se ha recuperado «'+configLabels[key]+'».'+
+   (notice?' '+notice:'')+(configTemporary?' La configuración sigue siendo temporal.':'');
+  field.focus();
+ };
+}
 el('undoConfig').onclick=()=>{
  if(!updateConfigCounts()||!confirm('¿Descartar las ediciones del formulario y recuperar la configuración activa?'))return;
  fillConfigForm();

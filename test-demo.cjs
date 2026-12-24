@@ -1404,6 +1404,46 @@ test('Cliente solicita confirmación al salir solo con ediciones pendientes o gu
   get('configStatus').textContent='';
  }
 });
+test('Cliente deshace cada campo por separado y conserva el resto del borrador',()=>{
+ const form=get('config'),ask=context.confirm,saved=Array.from(storage),active=run('JSON.stringify(cfg)');
+ const keys=['name','hours','services','contact'];
+ const initial=keys.map(key=>form.elements[key].value);
+ const focus=keys.map(key=>form.elements[key].focus);
+ try{
+  let focused;
+  for(const key of keys){
+   assert.ok(html.includes('type="button" id="undo-'+key+'"'));
+   assert.ok(get('undo-'+key).hidden);
+   form.elements[key].focus=()=>{focused=key};
+   form.elements[key].value='Borrador '+key;
+  }
+  form.oninput();
+  context.confirm=()=>false;
+  get('undo-hours').onclick();
+  assert.equal(form.elements.hours.value,'Borrador hours');
+  context.confirm=()=>true;
+  run('configConflict=true');
+  for(const [i,key] of keys.entries()){
+   const button=get('undo-'+key);
+   assert.equal(button.hidden,false);
+   button.onclick();
+   assert.equal(focused,key);
+   assert.ok(button.hidden);
+   assert.equal(form.elements[key].value,initial[i]);
+   assert.equal(get('count-'+key).textContent,initial[i].length+' de '+form.elements[key].maxLength);
+   for(const other of keys.slice(i+1))assert.equal(form.elements[other].value,'Borrador '+other);
+   if(i<3)assert.match(get('configStatus').textContent,/otra pestaña/);
+   assert.equal(get('undoConfig').disabled,i===3);
+  }
+  assert.equal(run('JSON.stringify(cfg)'),active);
+  assert.deepEqual(Array.from(storage),saved);
+ }finally{
+  context.confirm=ask;
+  keys.forEach((key,i)=>{form.elements[key].focus=focus[i]});
+  run('configConflict=false;fillConfigForm()');
+  form.oninput();
+ }
+});
 test('Deshacer ediciones de Cliente requiere confirmación y conserva los datos activos',()=>{
  const form=get('config'),undo=get('undoConfig'),ask=context.confirm,write=context.localStorage.setItem;
  const initial=Object.entries(form.elements).map(([key,f])=>[key,f.value]);
