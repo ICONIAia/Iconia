@@ -1952,6 +1952,23 @@ test('Restaurante móvil distingue comensales, horarios y contacto',()=>{
    select.selectedIndex=2;select.onchange();
    assert.equal(updated,'https://example.test/movil/#/restaurante');
   });
+  test('El salto por teclado conserva la ruta, el sector y el mensaje sin enviar',()=>{
+   const page=fs.readFileSync('movil/index.html','utf8');
+   assert.match(page,/<body><button id="skipMessage" type="button">/);
+   assert.match(page,/<section id="chat" tabindex="0" aria-label="[^"]+"/);
+   assert.match(page,/<input [^>]*aria-describedby="messageNotice"/);
+   assert.match(page,/id="messageNotice">Sin reservas reales/);
+   const hash=location.hash,profile=vm.runInContext('profile',app);
+   let focused=false;
+   nodes.input.focus=()=>{focused=true};
+   nodes.input.value='Borrador ficticio';
+   nodes['#skipMessage'].onclick();
+   assert.ok(focused);
+   assert.equal(nodes.input.value,'Borrador ficticio');
+   assert.equal(location.hash,hash);
+   assert.equal(vm.runInContext('profile',app),profile);
+   assert.equal(select.selectedIndex,2);
+  });
   nodes.input.value='Texto ficticio que no se comparte';
   await nodes['#copySector'].onclick();
   test('La copia excluye parámetros y conversación',()=>{
