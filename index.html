@@ -642,10 +642,11 @@ function renderBookings(target){
   filterWeek();
   period.focus?.();
  };
- let returnButton;
+ let returnButton,previousFilters;
  const weekItems=[];
  function filterWeek(){
   if(returnButton)returnButton.hidden=true;
+  previousFilters=null;
   let total=0,available=0;
   for(const {item,isFree,part} of weekItems){
    const included=!period.value||period.value===part;
@@ -689,13 +690,14 @@ function renderBookings(target){
    view.onclick=()=>{
     const match=pendingRows.get(slot);
     if(!match)return;
+    if(match.row.hidden&&!previousFilters)previousFilters={state:filter.value,query:search.value};
     if(filter.value&&filter.value!==match.record.status){
      filter.value='';
-     applyFilter();
+     applyFilter(true);
     }
     if(match.row.hidden){
      search.value='';
-     applyFilter();
+     applyFilter(true);
     }
     if(returnButton)returnButton.hidden=true;
     returnButton=match.back;
@@ -705,6 +707,11 @@ function renderBookings(target){
      const details=week.closest?.('details');
      if(details)details.open=true;
      match.back.hidden=true;
+     if(previousFilters){
+      filter.value=previousFilters.state;
+      search.value=previousFilters.query;
+      applyFilter();
+     }
      view.focus({preventScroll:true});
      view.scrollIntoView({block:'center'});
     };
@@ -760,7 +767,9 @@ function renderBookings(target){
   applyFilter();
   results.focus?.();
  };
- function applyFilter(){
+ function applyFilter(fromWeek=false){
+  // Una edición manual de la lista sustituye los filtros anteriores.
+  if(fromWeek!==true)previousFilters=null;
   reset.disabled=!filter.value&&!search.value;
   const terms=normalize(search.value).split(/\s+/).filter(Boolean).map(term=>{
    const time=term.replace(/^(\d{1,2})h$/,'$1:00').match(/^(\d{1,2})[.h:]?(\d{2})$/);
