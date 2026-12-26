@@ -965,6 +965,30 @@ for(const panel of ['clientBookings','adminBookings'])test('El regreso semanal s
   link().onclick();
   run('appointments=[{...appointments[0]}];render()');
   assert.ok(back().hidden);
+  assert.deepEqual([search.value,filter.value],['Sin resultados','cancelada']);
+  assert.ok(row().hidden);
+  assert.deepEqual(Array.from(storage),saved);
+ }finally{
+  [search.value,filter.value]=old;
+  context.previous=before;run('appointments=previous;render()');delete context.previous;
+ }
+});
+for(const panel of ['clientBookings','adminBookings'])test('Una cancelación recupera la lista previa salvo si se editó en '+panel,()=>{
+ const before=run('appointments'),saved=Array.from(storage);
+ const search=get(panel+'Search'),filter=get(panel+'Filter');
+ const old=[search.value,filter.value];
+ try{
+  for(const edited of [false,true]){
+   search.value='Lunes';filter.value='cancelada';
+   run("appointments=[{slot:slots[0],status:'pendiente',vehicle:'Demo',reason:'Ejemplo'}];render()");
+   get(panel).children[0].children[0].focus=()=>{};
+   get(panel+'Week').children[0].children[2].onclick();
+   assert.equal(filter.value,'');
+   if(edited){search.value='Martes';search.oninput()}
+   run("appointments[0].status='cancelada';render()");
+   assert.deepEqual([search.value,filter.value],edited?['Martes','']:['Lunes','cancelada']);
+   assert.equal(get(panel).children[0].hidden,edited);
+  }
   assert.deepEqual(Array.from(storage),saved);
  }finally{
   [search.value,filter.value]=old;
