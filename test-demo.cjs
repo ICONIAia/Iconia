@@ -1754,6 +1754,19 @@ test('Ambos paneles reflejan agenda vacía, completa y cancelación',()=>{
   delete context.previousAppointments;
  }
 });
+test('Los accesos por teclado caben entre los márgenes seguros de la demo',()=>{
+ const css=fs.readFileSync('movil/index.html','utf8').split('<style>')[1].split('</style>')[0];
+ const shortcuts=css.split('#skipMessage,#reviewChat{')[1].split('}')[0];
+ assert.ok(css.includes('main{max-width:var(--demo-width)'));
+ assert.ok(shortcuts.includes('left:calc((100% - var(--panel)) / 2 + var(--left))'));
+ assert.ok(shortcuts.includes('max-width:calc(var(--panel) - var(--left) - var(--right))'));
+ for(const side of ['left','right']){
+  assert.ok(shortcuts.includes('--'+side+':calc(8px + env(safe-area-inset-'+side+',0px))'));
+ }
+ assert.ok(shortcuts.includes('--panel:min(100%,var(--demo-width))'));
+ assert.ok(shortcuts.includes('overflow-wrap:anywhere'));
+ assert.ok(shortcuts.includes('white-space:normal'));
+});
 test('La demo móvil mantiene márgenes seguros y acceso al formulario con poca altura',()=>{
  const mobile=fs.readFileSync('movil/index.html','utf8');
  const css=mobile.split('<style>')[1].split('</style>')[0];
@@ -1911,6 +1924,17 @@ test('Restaurante móvil distingue comensales, horarios y contacto',()=>{
    const open=()=>nodes['#install'].onclick();
    await open();
    assert.match(status.textContent,/conexión/);
+   nodes.dialog.scrollTop=180;
+   nodes.dialog.close=()=>{nodes.dialog.open=false};
+   nodes['#close'].onclick();
+   assert.equal(nodes.dialog.open,false);
+   await open();
+   test('Instalar identifica la guía y vuelve al título al reabrirla',()=>{
+    assert.match(mobile,/<button id="install" aria-haspopup="dialog" aria-controls="installGuide">/);
+    assert.ok(mobile.includes('<dialog id="installGuide" aria-labelledby="installTitle"><h2 id="installTitle" tabindex="-1" autofocus>Instalar IconIA</h2>'));
+    assert.equal(nodes.dialog.open,true);
+    assert.equal(nodes.dialog.scrollTop,0);
+   });
    navigator.serviceWorker={controller:{scriptURL:'https://example.test/movil/sw.js'}};
    app.URL=URL;doc.baseURI='https://example.test/movil/?ejemplo=1';
    let cached,lookup;
@@ -1951,6 +1975,48 @@ test('Restaurante móvil distingue comensales, horarios y contacto',()=>{
    location.hash='#/inexistente';handlers.hashchange();assert.equal(select.selectedIndex,0);
    select.selectedIndex=2;select.onchange();
    assert.equal(updated,'https://example.test/movil/#/restaurante');
+  });
+  test('El salto por teclado conserva la ruta, el sector y el mensaje sin enviar',()=>{
+   const page=fs.readFileSync('movil/index.html','utf8');
+   assert.match(page,/<body><button id="skipMessage" type="button">/);
+   assert.match(page,/<section id="chat" tabindex="0" aria-label="[^"]+"/);
+   assert.match(page,/<input [^>]*aria-describedby="messageNotice"/);
+   assert.match(page,/id="messageNotice">Sin reservas reales/);
+   const hash=location.hash,profile=vm.runInContext('profile',app);
+   let focused=false;
+   nodes.input.focus=()=>{focused=true};
+   nodes.input.value='Borrador ficticio';
+   nodes['#skipMessage'].onclick();
+   assert.ok(focused);
+   assert.equal(nodes.input.value,'Borrador ficticio');
+   assert.equal(location.hash,hash);
+   assert.equal(vm.runInContext('profile',app),profile);
+   assert.equal(select.selectedIndex,2);
+  });
+  test('Revisar la conversación y volver con Escape conserva el borrador y la posición',()=>{
+   const page=fs.readFileSync('movil/index.html','utf8');
+   assert.match(page,/<button id="reviewChat" type="button">[^<]+<\/button>\s*<form><input/);
+   assert.match(page,/<section id="chat" [^>]*aria-describedby="chatHelp"/);
+   const chat=nodes['#chat'],hash=location.hash;
+   let focus,handled=0;
+   chat.focus=()=>{focus='chat'};
+   nodes.input.focus=()=>{focus='input'};
+   chat.scrollTop=70;
+   nodes.input.value='Mensaje ficticio';
+   nodes['#reviewChat'].onclick();
+   assert.equal(focus,'chat');
+   const esc={key:'Escape',preventDefault(){handled++}};
+   for(const props of [{key:'Tab'},{isComposing:true},{defaultPrevented:true},{ctrlKey:true},{repeat:true}]){
+    chat.onkeydown({...esc,...props});
+    assert.equal(focus,'chat');
+   }
+   chat.onkeydown(esc);
+   assert.equal(handled,1);
+   assert.equal(focus,'input');
+   assert.equal(chat.scrollTop,70);
+   assert.equal(nodes.input.value,'Mensaje ficticio');
+   assert.equal(location.hash,hash);
+   assert.equal(select.selectedIndex,2);
   });
   nodes.input.value='Texto ficticio que no se comparte';
   await nodes['#copySector'].onclick();
