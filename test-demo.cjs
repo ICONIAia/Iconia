@@ -1969,6 +1969,31 @@ test('Restaurante móvil distingue comensales, horarios y contacto',()=>{
    assert.equal(vm.runInContext('profile',app),profile);
    assert.equal(select.selectedIndex,2);
   });
+  test('Revisar la conversación y volver con Escape conserva el borrador y la posición',()=>{
+   const page=fs.readFileSync('movil/index.html','utf8');
+   assert.match(page,/<button id="reviewChat" type="button">[^<]+<\/button>\s*<form><input/);
+   assert.match(page,/<section id="chat" [^>]*aria-describedby="chatHelp"/);
+   const chat=nodes['#chat'],hash=location.hash;
+   let focus,handled=0;
+   chat.focus=()=>{focus='chat'};
+   nodes.input.focus=()=>{focus='input'};
+   chat.scrollTop=70;
+   nodes.input.value='Mensaje ficticio';
+   nodes['#reviewChat'].onclick();
+   assert.equal(focus,'chat');
+   const esc={key:'Escape',preventDefault(){handled++}};
+   for(const props of [{key:'Tab'},{isComposing:true},{defaultPrevented:true},{ctrlKey:true},{repeat:true}]){
+    chat.onkeydown({...esc,...props});
+    assert.equal(focus,'chat');
+   }
+   chat.onkeydown(esc);
+   assert.equal(handled,1);
+   assert.equal(focus,'input');
+   assert.equal(chat.scrollTop,70);
+   assert.equal(nodes.input.value,'Mensaje ficticio');
+   assert.equal(location.hash,hash);
+   assert.equal(select.selectedIndex,2);
+  });
   nodes.input.value='Texto ficticio que no se comparte';
   await nodes['#copySector'].onclick();
   test('La copia excluye parámetros y conversación',()=>{
