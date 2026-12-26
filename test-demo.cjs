@@ -939,6 +939,38 @@ for(const panel of ['clientBookings','adminBookings'])test('Cambiar la vista sem
   context.previous=before;run('appointments=previous;render()');delete context.previous;
  }
 });
+for(const panel of ['clientBookings','adminBookings'])test('El regreso semanal sobrevive al redibujado sin saltar a otra cita en '+panel,()=>{
+ const before=run('appointments'),saved=Array.from(storage);
+ const search=get(panel+'Search'),filter=get(panel+'Filter');
+ const old=[search.value,filter.value];
+ const row=()=>get(panel).children[0];
+ const back=()=>row().children.find(b=>b.textContent==='Volver a la semana');
+ const link=()=>get(panel+'Week').children[0].children[2];
+ try{
+  search.value='Sin resultados';filter.value='cancelada';
+  run("appointments=[{slot:slots[0],status:'pendiente',vehicle:'Demo',reason:'Ejemplo'}];render()");
+  row().children[0].focus=()=>{};
+  link().onclick();
+  const original=back();
+  run('render();render()');
+  assert.notEqual(back(),original);
+  assert.ok(!back().hidden);
+  let focused=false;
+  link().focus=()=>{focused=true};
+  link().scrollIntoView=()=>{};
+  back().onclick();
+  assert.ok(focused&&row().hidden);
+  assert.deepEqual([search.value,filter.value],['Sin resultados','cancelada']);
+  row().children[0].focus=()=>{};
+  link().onclick();
+  run('appointments=[{...appointments[0]}];render()');
+  assert.ok(back().hidden);
+  assert.deepEqual(Array.from(storage),saved);
+ }finally{
+  [search.value,filter.value]=old;
+  context.previous=before;run('appointments=previous;render()');delete context.previous;
+ }
+});
 for(const panel of ['clientBookings','adminBookings'])test('Ver cita localiza la pendiente del mismo horario en '+panel,()=>{
  const before=run('appointments'),filter=get(panel+'Filter'),search=get(panel+'Search');
  const state=filter.value,query=search.value,saved=Array.from(storage);
