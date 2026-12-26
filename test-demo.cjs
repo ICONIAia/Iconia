@@ -1339,6 +1339,31 @@ test('Probar asistente indica qué falta antes de guardar y se actualiza al desh
   run('fillConfigForm()');get('configStatus').textContent='';
  }
 });
+test('Cliente anuncia los campos pendientes una vez por cambio y actualiza al deshacer',()=>{
+ const form=get('config'),status=get('configStatus'),{hours,services}=form.elements;
+ const confirm=context.confirm,focus=hours.focus;
+ const descriptor=Object.getOwnPropertyDescriptor(status,'textContent');
+ let value='',writes=0;
+ Object.defineProperty(status,'textContent',{configurable:true,get:()=>value,set:text=>{writes++;value=text}});
+ try{
+  hours.value='';form.oninput();
+  assert.equal(value,'Completa Horario antes de guardar.');
+  hours.value='   ';form.oninput();
+  assert.equal(writes,1);
+  services.value='';form.oninput();
+  assert.equal(value,'Completa Horario, Servicios antes de guardar.');
+  context.confirm=()=>true;hours.focus=()=>{};
+  get('undo-hours').onclick();
+  assert.match(value,/Completa Servicios antes de guardar/);
+  services.value='Demo';form.oninput();
+  assert.equal(value,'Hay cambios sin guardar.');
+  services.value+=' local';form.oninput();
+  assert.equal(writes,4);
+ }finally{
+  Object.defineProperty(status,'textContent',descriptor);
+  context.confirm=confirm;hours.focus=focus;run('fillConfigForm()');
+ }
+});
 test('Cliente incluye los espacios en la validación nativa antes del siguiente campo vacío',()=>{
  const form=get('config'),{hours,services}=form.elements;
  const confirm=context.confirm,focus=hours.focus,saved=Array.from(storage);
