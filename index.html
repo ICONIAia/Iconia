@@ -644,9 +644,16 @@ function renderBookings(target){
  };
  let returnButton,previousFilters;
  const weekItems=[];
- function filterWeek(){
+ function finishVisit(){
   if(returnButton)returnButton.hidden=true;
-  previousFilters=null;
+  returnButton=null;
+  if(!previousFilters)return;
+  filter.value=previousFilters.state;
+  search.value=previousFilters.query;
+  applyFilter();
+ }
+ function filterWeek(){
+  finishVisit();
   let total=0,available=0;
   for(const {item,isFree,part} of weekItems){
    const included=!period.value||period.value===part;
@@ -706,12 +713,7 @@ function renderBookings(target){
      if(item.hidden)return;
      const details=week.closest?.('details');
      if(details)details.open=true;
-     match.back.hidden=true;
-     if(previousFilters){
-      filter.value=previousFilters.state;
-      search.value=previousFilters.query;
-      applyFilter();
-     }
+     finishVisit();
      view.focus({preventScroll:true});
      view.scrollIntoView({block:'center'});
     };
