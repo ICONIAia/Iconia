@@ -1316,6 +1316,29 @@ test('Cliente avisa por campo antes de guardar y limpia el aviso al corregir o r
  assert.equal(services.ariaInvalid,'false');
  assert.doesNotMatch(get('count-services').textContent,/espacios/);
 });
+test('Probar asistente indica qué falta antes de guardar y se actualiza al deshacer',()=>{
+ const form=get('config'),hint=get('demoConfigHint'),{hours,services,contact}=form.elements;
+ const confirm=context.confirm,focus=hours.focus,saved=Array.from(storage);
+ try{
+  hours.value='';services.value='   ';contact.value='Contacto ficticio';
+  form.oninput();
+  assert.doesNotMatch(hint.textContent,/Guardar configuración local|ficticio/);
+  assert.match(hint.textContent,/Completa Horario, Servicios antes de guardar/);
+  assert.match(hint.textContent,/configuración activa/);
+  context.confirm=()=>true;
+  hours.focus=()=>{};
+  get('undo-hours').onclick();
+  assert.match(hint.textContent,/Completa Servicios antes de guardar/);
+  assert.doesNotMatch(hint.textContent,/Horario|Guardar configuración local/);
+  services.value='Servicio ficticio';form.oninput();
+  assert.match(hint.textContent,/Guardar configuración local/);
+  assert.doesNotMatch(hint.textContent,/Completa|ficticio/);
+  assert.deepEqual(Array.from(storage),saved);
+ }finally{
+  context.confirm=confirm;hours.focus=focus;
+  run('fillConfigForm()');get('configStatus').textContent='';
+ }
+});
 test('Cliente señala en orden los campos con solo espacios sin perder el borrador',()=>{
  const form=get('config'),status=get('configStatus'),data=context.FormData;
  const previous=storage.get('iconia_config'),active=run('cfg');
