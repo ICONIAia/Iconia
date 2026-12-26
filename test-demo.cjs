@@ -907,6 +907,38 @@ for(const panel of ['clientBookings','adminBookings'])test('Volver a la semana r
   context.previous=before;run('appointments=previous;render()');delete context.previous;
  }
 });
+for(const panel of ['clientBookings','adminBookings'])test('Cambiar la vista semanal recupera filtros al salir de Ver cita en '+panel,()=>{
+ const before=run('appointments'),saved=Array.from(storage);
+ const search=get(panel+'Search'),filter=get(panel+'Filter');
+ const period=get(panel+'Period'),free=get(panel+'FreeOnly');
+ const old=[search.value,filter.value,period.value,free.checked];
+ try{
+  search.value='Sin resultados';filter.value='cancelada';
+  period.value='';free.checked=false;
+  run("appointments=[{slot:slots[0],status:'pendiente',vehicle:'Demo',reason:'Ejemplo'}];render()");
+  const row=get(panel).children[0],link=get(panel+'Week').children[0].children[2];
+  const back=row.children.find(b=>b.textContent==='Volver a la semana');
+  row.children[0].focus=()=>{};
+  for(const control of [period,free]){
+   link.onclick();
+   assert.ok(!row.hidden&&!back.hidden);
+   if(control===period)period.value='afternoon';
+   else free.checked=true;
+   control.onchange();
+   assert.ok(back.hidden&&row.hidden);
+   assert.deepEqual([search.value,filter.value],['Sin resultados','cancelada']);
+   period.value='';free.checked=false;control.onchange();
+  }
+  link.onclick();
+  search.value='Demo';search.oninput();
+  free.checked=true;free.onchange();
+  assert.deepEqual([search.value,filter.value],['Demo','']);
+  assert.deepEqual(Array.from(storage),saved);
+ }finally{
+  [search.value,filter.value,period.value,free.checked]=old;
+  context.previous=before;run('appointments=previous;render()');delete context.previous;
+ }
+});
 for(const panel of ['clientBookings','adminBookings'])test('Ver cita localiza la pendiente del mismo horario en '+panel,()=>{
  const before=run('appointments'),filter=get(panel+'Filter'),search=get(panel+'Search');
  const state=filter.value,query=search.value,saved=Array.from(storage);
