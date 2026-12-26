@@ -1297,6 +1297,99 @@ test('Cliente muestra límites compatibles con el guardado y distingue ediciones
   status.textContent='';
  }
 });
+test('Cliente avisa por campo antes de guardar y limpia el aviso al corregir o restaurar',()=>{
+ const form=get('config'),{hours,services}=form.elements;
+ try{
+  hours.value='';
+  services.value=' \n ';
+  form.oninput();
+  assert.equal(hours.ariaInvalid,'true');
+  assert.match(get('count-hours').textContent,/Campo obligatorio/);
+  assert.equal(services.ariaInvalid,'true');
+  assert.match(get('count-services').textContent,/más que espacios/);
+  hours.value='Lunes';
+  form.oninput();
+  assert.equal(hours.ariaInvalid,'false');
+  assert.equal(get('count-hours').textContent,'5 de 160');
+  assert.equal(services.ariaInvalid,'true');
+ }finally{run('fillConfigForm()');get('configStatus').textContent=''}
+ assert.equal(services.ariaInvalid,'false');
+ assert.doesNotMatch(get('count-services').textContent,/espacios/);
+});
+test('Probar asistente indica qué falta antes de guardar y se actualiza al deshacer',()=>{
+ const form=get('config'),hint=get('demoConfigHint'),{hours,services,contact}=form.elements;
+ const confirm=context.confirm,focus=hours.focus,saved=Array.from(storage);
+ try{
+  hours.value='';services.value='   ';contact.value='Contacto ficticio';
+  form.oninput();
+  assert.doesNotMatch(hint.textContent,/Guardar configuración local|ficticio/);
+  assert.match(hint.textContent,/Completa Horario, Servicios antes de guardar/);
+  assert.match(hint.textContent,/configuración activa/);
+  context.confirm=()=>true;
+  hours.focus=()=>{};
+  get('undo-hours').onclick();
+  assert.match(hint.textContent,/Completa Servicios antes de guardar/);
+  assert.doesNotMatch(hint.textContent,/Horario|Guardar configuración local/);
+  services.value='Servicio ficticio';form.oninput();
+  assert.match(hint.textContent,/Guardar configuración local/);
+  assert.doesNotMatch(hint.textContent,/Completa|ficticio/);
+  assert.deepEqual(Array.from(storage),saved);
+ }finally{
+  context.confirm=confirm;hours.focus=focus;
+  run('fillConfigForm()');get('configStatus').textContent='';
+ }
+});
+test('Cliente anuncia los campos pendientes una vez por cambio y actualiza al deshacer',()=>{
+ const form=get('config'),status=get('configStatus'),{hours,services}=form.elements;
+ const confirm=context.confirm,focus=hours.focus;
+ const descriptor=Object.getOwnPropertyDescriptor(status,'textContent');
+ let value='',writes=0;
+ Object.defineProperty(status,'textContent',{configurable:true,get:()=>value,set:text=>{writes++;value=text}});
+ try{
+  hours.value='';form.oninput();
+  assert.equal(value,'Completa Horario antes de guardar.');
+  hours.value='   ';form.oninput();
+  assert.equal(writes,1);
+  services.value='';form.oninput();
+  assert.equal(value,'Completa Horario, Servicios antes de guardar.');
+  context.confirm=()=>true;hours.focus=()=>{};
+  get('undo-hours').onclick();
+  assert.match(value,/Completa Servicios antes de guardar/);
+  services.value='Demo';form.oninput();
+  assert.equal(value,'Hay cambios sin guardar.');
+  services.value+=' local';form.oninput();
+  assert.equal(writes,4);
+ }finally{
+  Object.defineProperty(status,'textContent',descriptor);
+  context.confirm=confirm;hours.focus=focus;run('fillConfigForm()');
+ }
+});
+test('Cliente incluye los espacios en la validación nativa antes del siguiente campo vacío',()=>{
+ const form=get('config'),{hours,services}=form.elements;
+ const confirm=context.confirm,focus=hours.focus,saved=Array.from(storage);
+ const messages=new Map();
+ for(const field of [hours,services])field.setCustomValidity=message=>messages.set(field,message);
+ try{
+  hours.value='  ';services.value='';form.oninput();
+  assert.match(messages.get(hours),/más que espacios/);
+  assert.equal(messages.get(services),''); // required gestiona el vacío
+  hours.value='Lunes';services.value=' \n ';form.oninput();
+  assert.equal(messages.get(hours),'');
+  assert.match(messages.get(services),/más que espacios/);
+  hours.value='  ';form.oninput();
+  context.confirm=()=>true;hours.focus=()=>{};
+  get('undo-hours').onclick();
+  assert.equal(messages.get(hours),'');
+  assert.match(messages.get(services),/más que espacios/);
+  get('undoConfig').onclick();
+  assert.equal(messages.get(services),'');
+  assert.deepEqual(Array.from(storage),saved);
+ }finally{
+  for(const field of [hours,services])delete field.setCustomValidity;
+  context.confirm=confirm;hours.focus=focus;
+  run('fillConfigForm()');get('configStatus').textContent='';
+ }
+});
 test('Cliente señala en orden los campos con solo espacios sin perder el borrador',()=>{
  const form=get('config'),status=get('configStatus'),data=context.FormData;
  const previous=storage.get('iconia_config'),active=run('cfg');

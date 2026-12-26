@@ -328,11 +328,20 @@ function updateExitWarning(){
 }
 let configConflict=false;
 const conflictNotice='La configuración cambió en otra pestaña. Conservamos tu edición. Usa «Deshacer cambios» para cargar la versión actual.';
-function updateConfigCounts(){
+function missingConfigNotice(missing){
+ return missing.length?'Completa '+missing.join(', ')+' antes de guardar.':'';
+}
+function updateConfigCounts(missing=[]){
  const edited=[];
  for(const key of configKeys){
   const field=el('config').elements[key];
-  el('count-'+key).textContent=field.value.length+' de '+field.maxLength;
+  const invalid=!field.value.trim();
+  if(invalid)missing.push(configLabels[key]);
+  field.ariaInvalid=String(invalid);
+  const spacesOnly=invalid&&field.value.length>0?'Escribe algo más que espacios.':'';
+  field.setCustomValidity?.(spacesOnly);
+  const warning=invalid?' · '+(spacesOnly||'Campo obligatorio.'):'';
+  el('count-'+key).textContent=field.value.length+' de '+field.maxLength+warning;
   const modified=field.value!==String(cfg[key]||'');
   el('undo-'+key).hidden=!modified;
   if(modified)edited.push(configLabels[key]);
@@ -342,9 +351,11 @@ function updateConfigCounts(){
  el('undoConfig').disabled=!changed;
  const hint=el('demoConfigHint');
  const source=configTemporary?'configuración temporal':'configuración activa';
+ const nextStep=missingConfigNotice(missing)||
+  'Para probarlos, pulsa «Guardar configuración local».';
  hint.hidden=!changed&&!configTemporary;
  hint.textContent=changed?
-  'Sin guardar en '+edited.join(', ')+'. La demo usará la '+source+', sin los cambios del borrador. Para probarlos, pulsa «Guardar configuración local».':
+  'Sin guardar en '+edited.join(', ')+'. La demo usará la '+source+', sin los cambios del borrador. '+nextStep:
   configTemporary?'La demo usará la configuración temporal. Puedes perderla al recargar.':'';
  configNeedsWarning=changed||configTemporary;
  const state=el('clientConfigState');
@@ -365,8 +376,9 @@ for(const key of configKeys){
   if(undo.hidden||!confirm('¿Recuperar «'+configLabels[key]+'» de la configuración activa? Solo se descartará la edición de este campo.'))return;
   const field=el('config').elements[key];
   field.value=String(cfg[key]||'');
-  const changed=updateConfigCounts();
-  const notice=changed&&configConflict?conflictNotice:changed?'Quedan cambios sin guardar.':'';
+  const missing=[];
+  const changed=updateConfigCounts(missing);
+  const notice=changed&&configConflict?conflictNotice:changed?(missingConfigNotice(missing)||'Quedan cambios sin guardar.'):'';
   el('configStatus').textContent='Se ha recuperado «'+configLabels[key]+'».'+
    (notice?' '+notice:'')+(configTemporary?' La configuración sigue siendo temporal.':'');
   field.focus();
@@ -381,7 +393,10 @@ el('undoConfig').onclick=()=>{
  el('config').elements.name.focus?.();
 };
 el('config').oninput=()=>{
- const status=el('configStatus'),notice=updateConfigCounts()?(configConflict?conflictNotice:'Hay cambios sin guardar.'):configTemporary?'Configuración temporal; almacenamiento no disponible.':'';
+ const status=el('configStatus'),missing=[];
+ const changed=updateConfigCounts(missing);
+ const notice=changed?(configConflict?conflictNotice:missingConfigNotice(missing)||'Hay cambios sin guardar.'):
+  configTemporary?'Configuración temporal; almacenamiento no disponible.':'';
  if(status.textContent!==notice)status.textContent=notice;
 };
 el('config').onsubmit=e=>{e.preventDefault();const candidate=Object.fromEntries([...new FormData(e.target)].map(([k,v])=>[k,String(v).trim()]));
