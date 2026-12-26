@@ -329,10 +329,11 @@ function updateExitWarning(){
 let configConflict=false;
 const conflictNotice='La configuración cambió en otra pestaña. Conservamos tu edición. Usa «Deshacer cambios» para cargar la versión actual.';
 function updateConfigCounts(){
- const edited=[];
+ const edited=[],missing=[];
  for(const key of configKeys){
   const field=el('config').elements[key];
   const invalid=!field.value.trim();
+  if(invalid)missing.push(configLabels[key]);
   field.ariaInvalid=String(invalid);
   const warning=invalid?(field.value?' · Escribe algo más que espacios.':' · Campo obligatorio.'):'';
   el('count-'+key).textContent=field.value.length+' de '+field.maxLength+warning;
@@ -345,9 +346,11 @@ function updateConfigCounts(){
  el('undoConfig').disabled=!changed;
  const hint=el('demoConfigHint');
  const source=configTemporary?'configuración temporal':'configuración activa';
+ const nextStep=missing.length?'Completa '+missing.join(', ')+' antes de guardar.':
+  'Para probarlos, pulsa «Guardar configuración local».';
  hint.hidden=!changed&&!configTemporary;
  hint.textContent=changed?
-  'Sin guardar en '+edited.join(', ')+'. La demo usará la '+source+', sin los cambios del borrador. Para probarlos, pulsa «Guardar configuración local».':
+  'Sin guardar en '+edited.join(', ')+'. La demo usará la '+source+', sin los cambios del borrador. '+nextStep:
   configTemporary?'La demo usará la configuración temporal. Puedes perderla al recargar.':'';
  configNeedsWarning=changed||configTemporary;
  const state=el('clientConfigState');
