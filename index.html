@@ -571,7 +571,10 @@ function renderDailyOccupancy(free){
   list.append(row);
  }
 }
+const weeklyVisits=new Map();
 function renderBookings(target){
+ const lastVisit=weeklyVisits.get(target);
+ let resumeVisit;
  const drafts=moveDrafts[target];
  const start=el(target+'Start');
  start.onclick=()=>show('demo');
@@ -645,6 +648,7 @@ function renderBookings(target){
  let returnButton,previousFilters;
  const weekItems=[];
  function finishVisit(){
+  weeklyVisits.delete(target);
   if(returnButton)returnButton.hidden=true;
   returnButton=null;
   if(!previousFilters)return;
@@ -706,6 +710,12 @@ function renderBookings(target){
      search.value='';
      applyFilter(true);
     }
+    bindReturn(match);
+    match.title.focus({preventScroll:true});
+    match.title.scrollIntoView({block:'center'});
+   };
+   function bindReturn(match){
+    weeklyVisits.set(target,{record:match.record,slot,previousFilters});
     if(returnButton)returnButton.hidden=true;
     returnButton=match.back;
     returnButton.hidden=false;
@@ -717,8 +727,12 @@ function renderBookings(target){
      view.focus({preventScroll:true});
      view.scrollIntoView({block:'center'});
     };
-    match.title.focus({preventScroll:true});
-    match.title.scrollIntoView({block:'center'});
+   }
+   if(lastVisit?.slot===slot)resumeVisit=()=>{
+    const match=pendingRows.get(slot);
+    if(item.hidden||match?.record!==lastVisit.record||match.row.hidden)return;
+    previousFilters=lastVisit.previousFilters;
+    bindReturn(match);
    };
    item.append(view);
   }
@@ -771,7 +785,11 @@ function renderBookings(target){
  };
  function applyFilter(fromWeek=false){
   // Una edición manual de la lista sustituye los filtros anteriores.
-  if(fromWeek!==true)previousFilters=null;
+  if(fromWeek!==true){
+   previousFilters=null;
+   const visit=weeklyVisits.get(target);
+   if(visit)visit.previousFilters=null;
+  }
   reset.disabled=!filter.value&&!search.value;
   const terms=normalize(search.value).split(/\s+/).filter(Boolean).map(term=>{
    const time=term.replace(/^(\d{1,2})h$/,'$1:00').match(/^(\d{1,2})[.h:]?(\d{2})$/);
@@ -973,6 +991,7 @@ function renderBookings(target){
  };
  d.append(overlap,change,move,feedback,discard)}root.append(d)}
  applyFilter();
+ resumeVisit?.();
  const failed=appointments.filter(a=>failedCancellations.has(a));
  if(failed.length){
   const notice=document.createElement('p');
