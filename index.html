@@ -335,7 +335,9 @@ function updateConfigCounts(){
   const invalid=!field.value.trim();
   if(invalid)missing.push(configLabels[key]);
   field.ariaInvalid=String(invalid);
-  const warning=invalid?(field.value?' · Escribe algo más que espacios.':' · Campo obligatorio.'):'';
+  const spacesOnly=invalid&&field.value.length>0?'Escribe algo más que espacios.':'';
+  field.setCustomValidity?.(spacesOnly);
+  const warning=invalid?' · '+(spacesOnly||'Campo obligatorio.'):'';
   el('count-'+key).textContent=field.value.length+' de '+field.maxLength+warning;
   const modified=field.value!==String(cfg[key]||'');
   el('undo-'+key).hidden=!modified;
