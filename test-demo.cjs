@@ -1754,6 +1754,19 @@ test('Ambos paneles reflejan agenda vacía, completa y cancelación',()=>{
   delete context.previousAppointments;
  }
 });
+test('Los accesos por teclado caben entre los márgenes seguros de la demo',()=>{
+ const css=fs.readFileSync('movil/index.html','utf8').split('<style>')[1].split('</style>')[0];
+ const shortcuts=css.split('#skipMessage,#reviewChat{')[1].split('}')[0];
+ assert.ok(css.includes('main{max-width:var(--demo-width)'));
+ assert.ok(shortcuts.includes('left:calc((100% - var(--panel)) / 2 + var(--left))'));
+ assert.ok(shortcuts.includes('max-width:calc(var(--panel) - var(--left) - var(--right))'));
+ for(const side of ['left','right']){
+  assert.ok(shortcuts.includes('--'+side+':calc(8px + env(safe-area-inset-'+side+',0px))'));
+ }
+ assert.ok(shortcuts.includes('--panel:min(100%,var(--demo-width))'));
+ assert.ok(shortcuts.includes('overflow-wrap:anywhere'));
+ assert.ok(shortcuts.includes('white-space:normal'));
+});
 test('La demo móvil mantiene márgenes seguros y acceso al formulario con poca altura',()=>{
  const mobile=fs.readFileSync('movil/index.html','utf8');
  const css=mobile.split('<style>')[1].split('</style>')[0];
