@@ -1924,6 +1924,17 @@ test('Restaurante móvil distingue comensales, horarios y contacto',()=>{
    const open=()=>nodes['#install'].onclick();
    await open();
    assert.match(status.textContent,/conexión/);
+   nodes.dialog.scrollTop=180;
+   nodes.dialog.close=()=>{nodes.dialog.open=false};
+   nodes['#close'].onclick();
+   assert.equal(nodes.dialog.open,false);
+   await open();
+   test('Instalar identifica la guía y vuelve al título al reabrirla',()=>{
+    assert.match(mobile,/<button id="install" aria-haspopup="dialog" aria-controls="installGuide">/);
+    assert.ok(mobile.includes('<dialog id="installGuide" aria-labelledby="installTitle"><h2 id="installTitle" tabindex="-1" autofocus>Instalar IconIA</h2>'));
+    assert.equal(nodes.dialog.open,true);
+    assert.equal(nodes.dialog.scrollTop,0);
+   });
    navigator.serviceWorker={controller:{scriptURL:'https://example.test/movil/sw.js'}};
    app.URL=URL;doc.baseURI='https://example.test/movil/?ejemplo=1';
    let cached,lookup;
