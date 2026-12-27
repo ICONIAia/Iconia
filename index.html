@@ -646,6 +646,10 @@ function renderBookings(target){
   period.focus?.();
  };
  let returnButton,previousFilters;
+ function labelReturn(button,slot,restore=false){
+  button.textContent=restore?'Volver a la semana y recuperar filtros':'Volver a la semana';
+  button.setAttribute('aria-label',button.textContent+' · '+slot+' · simulación');
+ }
  const weekItems=[];
  function restoreFilters(snapshot){
   filter.value=snapshot.state;
@@ -721,6 +725,7 @@ function renderBookings(target){
     weeklyVisits.set(target,{record:match.record,row:match.row,slot,previousFilters});
     if(returnButton)returnButton.hidden=true;
     returnButton=match.back;
+    labelReturn(returnButton,slot,previousFilters);
     returnButton.hidden=false;
     returnButton.onclick=()=>{
      if(item.hidden)return;
@@ -805,7 +810,10 @@ function renderBookings(target){
   if(fromWeek!==true){
    previousFilters=null;
    const visit=weeklyVisits.get(target);
-   if(visit)visit.previousFilters=null;
+   if(visit){
+    if(visit.previousFilters&&returnButton)labelReturn(returnButton,visit.slot);
+    visit.previousFilters=null;
+   }
   }
   reset.disabled=!filter.value&&!search.value;
   const terms=normalize(search.value).split(/\s+/).filter(Boolean).map(term=>{
@@ -889,8 +897,7 @@ function renderBookings(target){
  const back=document.createElement('button');
  back.type='button';
  back.className='secondary';
- back.textContent='Volver a la semana';
- back.setAttribute('aria-label',back.textContent+' · '+a.slot+' · simulación');
+ labelReturn(back,a.slot);
  back.hidden=true;
  d.append(back);
  pendingRows.set(a.slot,{row:d,title,record:a,back});

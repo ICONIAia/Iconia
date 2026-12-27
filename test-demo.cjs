@@ -892,12 +892,17 @@ for(const panel of ['clientBookings','adminBookings'])test('Volver a la semana r
   links[1].focus=()=>{};
   links[1].scrollIntoView=()=>{};
   links[0].onclick();links[1].onclick();
+  assert.equal(back.textContent,'Volver a la semana y recuperar filtros');
+  assert.ok(back['aria-label'].startsWith(back.textContent));
+  assert.doesNotMatch(back['aria-label'],/Sin resultados/);
   assert.ok(!rows[1].hidden);
   back.onclick();
   assert.deepEqual([search.value,filter.value],['Sin resultados','cancelada']);
   assert.ok(rows[1].hidden);
   links[1].onclick();
   search.value='Demo';search.oninput();
+  assert.equal(back.textContent,'Volver a la semana');
+  assert.doesNotMatch(back['aria-label'],/recuperar filtros/);
   back.onclick();
   assert.deepEqual([search.value,filter.value],['Demo','']);
   assert.ok(!rows[1].hidden);
@@ -944,7 +949,7 @@ for(const panel of ['clientBookings','adminBookings'])test('El regreso semanal s
  const search=get(panel+'Search'),filter=get(panel+'Filter');
  const old=[search.value,filter.value];
  const row=()=>get(panel).children[0];
- const back=()=>row().children.find(b=>b.textContent==='Volver a la semana');
+ const back=()=>row().children.find(b=>b.textContent.startsWith('Volver a la semana'));
  const link=()=>get(panel+'Week').children[0].children[2];
  try{
   search.value='Sin resultados';filter.value='cancelada';
@@ -954,6 +959,7 @@ for(const panel of ['clientBookings','adminBookings'])test('El regreso semanal s
   const original=back();
   run('render();render()');
   assert.notEqual(back(),original);
+  assert.equal(back().textContent,'Volver a la semana y recuperar filtros');
   assert.ok(!back().hidden);
   let focused=false;
   link().focus=()=>{focused=true};
@@ -989,7 +995,7 @@ for(const panel of ['clientBookings','adminBookings'])test('El regreso sigue la 
    select.value=run('slots[2]');select.onchange();move.onclick();
    assert.ok(run('appointments[0].slot===slots[2]'));
    const moved=get(panel).children[0],item=week.children[2];
-   const back=moved.children.find(b=>b.textContent==='Volver a la semana');
+   const back=moved.children.find(b=>b.textContent==='Volver a la semana y recuperar filtros');
    assert.ok(!moved.hidden&&!back.hidden&&!item.hidden);
    let focused=false;
    item.children[2].focus=()=>{focused=true};
