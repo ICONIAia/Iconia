@@ -1205,6 +1205,36 @@ test('La búsqueda cuenta solo las citas coincidentes ocultas por estado',()=>{
  }
 });
 for(const panel of ['clientBookings','adminBookings']){
+ test('Las horas explícitas filtran la cita y no las horas del motivo en '+panel,()=>{
+  const previous=run('appointments'),filter=get(panel+'Filter'),search=get(panel+'Search');
+  const before=[filter.value,search.value],saved=new Map(storage);
+  try{
+   filter.value='pendiente';
+   run("appointments=[{slot:slots[0],status:'pendiente',vehicle:'Demo',reason:'Revisión'},{slot:slots[2],status:'cancelada',vehicle:'Demo 1200',reason:'Ruido entre 19h y 21:30'}];render()");
+   const [morning,evening]=get(panel).children;
+   const query=value=>{search.value=value;search.oninput()};
+   query('9h');
+   assert.ok(!morning.hidden&&evening.hidden);
+   assert.equal(get(panel+'Reveal').hidden,true);
+   filter.value='';filter.onchange();
+   for(const term of ['9 h','9h','09:00']){
+    query(term);
+    assert.ok(!morning.hidden&&evening.hidden);
+   }
+   for(const term of ['1:30','21:30','19h']){
+    query(term);
+    assert.ok(morning.hidden&&evening.hidden);
+   }
+   for(const term of ['1200','ruido','16 h ruido','16:00 1200']){
+    query(term);
+    assert.ok(morning.hidden&&!evening.hidden);
+   }
+   assert.deepEqual(storage,saved);
+  }finally{
+   [filter.value,search.value]=before;
+   context.previous=previous;run('appointments=previous;render()');delete context.previous;
+  }
+ });
  test('Búsqueda por hora compacta y términos literales en '+panel,()=>{
   const previous=run('appointments'),filter=get(panel+'Filter'),search=get(panel+'Search');
   const before=[filter.value,search.value],saved=new Map(storage);

@@ -830,9 +830,11 @@ function renderBookings(target){
   });
   let visible=0,hiddenMatches=0;
   for(const {row,status,keywords,slot} of rows){
-   const matches=terms.every(({term,hour})=>
-    keywords.includes(term)||(hour?slot.endsWith(' '+hour):slot.includes(term))
-   );
+   const matches=terms.every(({term,hour})=>{
+    if(!hour)return keywords.includes(term)||slot.includes(term);
+    // Con h o dos puntos se pide la hora de la cita. Un número también puede ser un modelo.
+    return slot.endsWith(' '+hour)||(!/[h:]/.test(term)&&keywords.includes(term));
+   });
    row.hidden=!matches||(!!filter.value&&filter.value!==status);
    if(!row.hidden)visible++;
    else if(matches)hiddenMatches++;
