@@ -2058,6 +2058,32 @@ test('Restaurante móvil distingue comensales, horarios y contacto',()=>{
    assert.equal(select.selectedIndex,index);
    assert.equal(location.hash,hash);
   });
+  test('Inicio vuelve al botón desde la última respuesta y respeta los controles internos',()=>{
+   const chat=nodes['#chat'],log=nodes['#log'],jump=nodes['#latestMessage'];
+   const last=log.children[log.childElementCount-1],draft=nodes.input.value;
+   let returned=0,handled=0,writing=0;
+   jump.focus=()=>{returned++};
+   nodes.input.focus=()=>{writing++};
+   const home={key:'Home',target:last,preventDefault(){handled++}};
+   for(const props of [{target:chat},{target:doc.createElement('button')},{target:log.children[0]},
+    {ctrlKey:true},{metaKey:true},{shiftKey:true},{altKey:true},{isComposing:true},
+    {repeat:true},{defaultPrevented:true},{key:'Tab'}])chat.onkeydown({...home,...props});
+   assert.equal(handled,0);
+   assert.equal(returned,0);
+   chat.onkeydown(home);
+   assert.equal(returned,1);
+   assert.equal(handled,1);
+   jump.onclick();
+   chat.onkeydown({...home,key:'Escape'});
+   assert.equal(writing,1);
+   assert.equal(last['aria-describedby'],'latestHelp');
+   assert.equal(last['aria-keyshortcuts'],'Home Escape');
+   last.removeAttribute=name=>{delete last[name]};
+   last.onblur();
+   assert.equal(last['aria-keyshortcuts'],undefined);
+   assert.equal(last['aria-describedby'],undefined);
+   assert.equal(nodes.input.value,draft);
+  });
   nodes.input.value='Texto ficticio que no se comparte';
   await nodes['#copySector'].onclick();
   test('La copia excluye parámetros y conversación',()=>{
