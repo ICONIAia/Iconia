@@ -1919,15 +1919,33 @@ test('Restaurante móvil distingue comensales, horarios y contacto',()=>{
   vm.runInContext(mobile.match(/<script>([\s\S]*?)<\/script>/)[1],app);
   {
    const status=nodes['#offline']??=new Element();
-   nodes.dialog=new Element();
+   nodes.dialog??=new Element();
    nodes.dialog.showModal=()=>{nodes.dialog.open=true};
    const open=()=>nodes['#install'].onclick();
    await open();
    assert.match(status.textContent,/conexión/);
    nodes.dialog.scrollTop=180;
-   nodes.dialog.close=()=>{nodes.dialog.open=false};
+   doc.body=new Element();
+   doc.activeElement=doc.body;
+   let restores=0;
+   nodes['#install'].focus=()=>{restores++;doc.activeElement=nodes['#install']};
+   nodes.dialog.close=()=>{nodes.dialog.open=false;nodes.dialog.onclose?.({target:nodes.dialog})};
    nodes['#close'].onclick();
    assert.equal(nodes.dialog.open,false);
+   test('Instalar recupera el foco perdido sin interrumpir otro control',()=>{
+    assert.equal(restores,1);
+    assert.equal(doc.activeElement,nodes['#install']);
+    nodes.dialog.onclose({target:nodes.dialog});
+    doc.activeElement=select;
+    nodes.dialog.onclose({target:nodes.dialog});
+    assert.equal(restores,1);
+    doc.activeElement=doc.body;
+    nodes.dialog.showModal();
+    nodes.dialog.onclose({target:nodes.dialog}); // Cierre anterior recibido tras reabrir.
+    assert.equal(restores,1);
+    nodes.dialog.close(); // Cierre nativo sin pulsar el botón.
+    assert.equal(restores,2);
+   });
    await open();
    test('Instalar identifica la guía y vuelve al título al reabrirla',()=>{
     assert.match(mobile,/<button id="install" aria-haspopup="dialog" aria-controls="installGuide">/);

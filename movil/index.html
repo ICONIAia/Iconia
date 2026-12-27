@@ -210,6 +210,10 @@ el('#install').onclick=()=>{
  return checkOfflineCopy();
 };
 el('#close').onclick=()=>el('dialog').close();
+el('dialog').onclose=event=>{
+ // El cierre puede llegar después de reabrir la guía o de mover el foco.
+ if(!event.target.open && document.activeElement===document.body)el('#install').focus();
+};
 if('serviceWorker' in navigator){
  navigator.serviceWorker.addEventListener('controllerchange',()=>{
   if(el('dialog').open)checkOfflineCopy();
