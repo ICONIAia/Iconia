@@ -1390,6 +1390,32 @@ test('Cliente incluye los espacios en la validación nativa antes del siguiente 
   run('fillConfigForm()');get('configStatus').textContent='';
  }
 });
+test('Cliente rechaza valores invisibles sin alterar emojis ni texto con formato',()=>{
+ const form=get('config'),status=get('configStatus'),data=context.FormData;
+ const previous=storage.get('iconia_config'),active=run('cfg');
+ try{
+  context.FormData=function(){return Object.entries(form.elements).map(([k,f])=>[k,f.value])};
+  for(const key of run('configKeys')){
+   const field=form.elements[key];
+   for(const value of ['\u200b','\u2060',' \u00a0\u200d\ufe0f ','\u200e']){
+    field.value=value;form.oninput();
+    assert.equal(field.ariaInvalid,'true');
+    form.onsubmit({target:form,preventDefault(){}});
+    assert.match(status.textContent,/Completa/);
+    assert.equal(storage.get('iconia_config'),previous);
+    assert.equal(run('cfg'),active);
+   }
+   for(const value of ['👩‍💻','Demo\u200bB']){
+    field.value=value;form.oninput();
+    assert.equal(field.ariaInvalid,'false');
+    assert.equal(field.value,value);
+   }
+   run('fillConfigForm()');
+  }
+ }finally{
+  context.FormData=data;run('fillConfigForm()');status.textContent='';
+ }
+});
 test('Cliente señala en orden los campos con solo espacios sin perder el borrador',()=>{
  const form=get('config'),status=get('configStatus'),data=context.FormData;
  const previous=storage.get('iconia_config'),active=run('cfg');

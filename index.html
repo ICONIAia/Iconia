@@ -331,14 +331,18 @@ const conflictNotice='La configuración cambió en otra pestaña. Conservamos tu
 function missingConfigNotice(missing){
  return missing.length?'Completa '+missing.join(', ')+' antes de guardar.':'';
 }
+function hasConfigContent(value){
+ // Comprobar sin modificar los caracteres que unen emojis o dan formato al texto.
+ return /[^\s\p{Default_Ignorable_Code_Point}\p{Cf}]/u.test(value||'');
+}
 function updateConfigCounts(missing=[]){
  const edited=[];
  for(const key of configKeys){
   const field=el('config').elements[key];
-  const invalid=!field.value.trim();
+  const invalid=!hasConfigContent(field.value);
   if(invalid)missing.push(configLabels[key]);
   field.ariaInvalid=String(invalid);
-  const spacesOnly=invalid&&field.value.length>0?'Escribe algo más que espacios.':'';
+  const spacesOnly=invalid&&field.value.length>0?'Escribe algo más que espacios o caracteres invisibles.':'';
   field.setCustomValidity?.(spacesOnly);
   const warning=invalid?' · '+(spacesOnly||'Campo obligatorio.'):'';
   el('count-'+key).textContent=field.value.length+' de '+field.maxLength+warning;
@@ -400,9 +404,9 @@ el('config').oninput=()=>{
  if(status.textContent!==notice)status.textContent=notice;
 };
 el('config').onsubmit=e=>{e.preventDefault();const candidate=Object.fromEntries([...new FormData(e.target)].map(([k,v])=>[k,String(v).trim()]));
- const empty=configKeys.find(key=>!candidate[key]);
+ const empty=configKeys.find(key=>!hasConfigContent(candidate[key]));
  if(empty){
-  el('configStatus').textContent='Completa «'+configLabels[empty]+'» para guardar. Escribe algo más que espacios.';
+  el('configStatus').textContent='Completa «'+configLabels[empty]+'» para guardar. Escribe algo más que espacios o caracteres invisibles.';
   e.target.elements[empty].focus?.();
   return;
  }
