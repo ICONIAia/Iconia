@@ -2036,6 +2036,28 @@ test('Restaurante móvil distingue comensales, horarios y contacto',()=>{
    assert.equal(location.hash,hash);
    assert.equal(select.selectedIndex,2);
   });
+  test('Último mensaje enfoca la última respuesta sin perder sector ni borrador',()=>{
+   const page=fs.readFileSync('movil/index.html','utf8');
+   assert.match(page,/<button id="latestMessage" type="button" aria-controls="log">Último mensaje<\/button>/);
+   const log=nodes['#log'],jump=nodes['#latestMessage'],hash=location.hash;
+   const draft=nodes.input.value,index=select.selectedIndex;
+   const count=log.childElementCount;
+   for(const tag of ['p','div']){
+    const last=doc.createElement(tag);
+    let focused=false,position;
+    last.focus=()=>{focused=true};
+    last.scrollIntoView=options=>{position=options.block};
+    log.append(last);
+    jump.onclick();
+    assert.equal(last.tabIndex,-1);
+    assert.ok(focused);
+    assert.equal(position,'start');
+   }
+   assert.equal(log.childElementCount,count+2);
+   assert.equal(nodes.input.value,draft);
+   assert.equal(select.selectedIndex,index);
+   assert.equal(location.hash,hash);
+  });
   nodes.input.value='Texto ficticio que no se comparte';
   await nodes['#copySector'].onclick();
   test('La copia excluye parámetros y conversación',()=>{
