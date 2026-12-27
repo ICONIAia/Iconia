@@ -912,6 +912,41 @@ for(const panel of ['clientBookings','adminBookings'])test('Volver a la semana r
   context.previous=before;run('appointments=previous;render()');delete context.previous;
  }
 });
+for(const panel of ['clientBookings','adminBookings'])test('Una franja que incluye la cita mantiene el regreso y la búsqueda en '+panel,()=>{
+ const before=run('appointments'),saved=Array.from(storage);
+ const search=get(panel+'Search'),filter=get(panel+'Filter');
+ const period=get(panel+'Period'),free=get(panel+'FreeOnly');
+ const old=[search.value,filter.value,period.value,free.checked];
+ try{
+  for(const slot of run('slots')){
+   search.value='Sin resultados';filter.value='cancelada';
+   period.value='';free.checked=false;
+   const part=slot.slice(-5)<'14:00'?'morning':'afternoon';
+   context.exampleSlot=slot;
+   run("appointments=[{slot:exampleSlot,status:'pendiente',vehicle:'Demo',reason:'Ejemplo'}];render()");
+   const row=get(panel).children[0],week=get(panel+'Week');
+   const item=week.children.find(it=>it.children[0].textContent===slot);
+   const link=item.children[2],back=row.children.find(b=>b.textContent==='Volver a la semana');
+   let focused=false;
+   row.children[0].focus=()=>{};
+   link.focus=()=>{focused=true};
+   link.onclick();
+   for(const value of [part,'',part]){
+    period.value=value;period.onchange();
+    assert.ok(!item.hidden&&!row.hidden&&!back.hidden);
+    assert.deepEqual([search.value,filter.value],['','']);
+   }
+   back.onclick();
+   assert.ok(focused&&back.hidden&&row.hidden);
+   assert.deepEqual([search.value,filter.value,period.value],['Sin resultados','cancelada',part]);
+  }
+  assert.deepEqual(Array.from(storage),saved);
+ }finally{
+  delete context.exampleSlot;
+  [search.value,filter.value,period.value,free.checked]=old;
+  context.previous=before;run('appointments=previous;render()');delete context.previous;
+ }
+});
 for(const panel of ['clientBookings','adminBookings'])test('Cambiar la vista semanal recupera filtros al salir de Ver cita en '+panel,()=>{
  const before=run('appointments'),saved=Array.from(storage);
  const search=get(panel+'Search'),filter=get(panel+'Filter');

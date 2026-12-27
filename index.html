@@ -645,7 +645,7 @@ function renderBookings(target){
   filterWeek();
   period.focus?.();
  };
- let returnButton,previousFilters;
+ let returnButton,returnItem,previousFilters;
  function labelReturn(button,slot,restore=false){
   button.textContent=restore?'Volver a la semana y recuperar filtros':'Volver a la semana';
   button.setAttribute('aria-label',button.textContent+' · '+slot+' · simulación');
@@ -659,12 +659,12 @@ function renderBookings(target){
   weeklyVisits.delete(target);
   if(returnButton)returnButton.hidden=true;
   returnButton=null;
+  returnItem=null;
   if(!previousFilters)return;
   restoreFilters(previousFilters);
   applyFilter();
  }
  function filterWeek(){
-  finishVisit();
   let total=0,available=0;
   for(const {item,isFree,part} of weekItems){
    const included=!period.value||period.value===part;
@@ -674,6 +674,8 @@ function renderBookings(target){
     if(isFree)available++;
    }
   }
+  // Mantener el regreso mientras el horario de origen siga visible.
+  if(!returnItem||returnItem.hidden)finishVisit();
   alternative.hidden=!period.value||!freeOnly.checked||available>0||!free.length;
   if(!alternative.hidden){
    const other=period.value==='morning'?'tarde':'mañana';
@@ -724,6 +726,7 @@ function renderBookings(target){
    function bindReturn(match){
     weeklyVisits.set(target,{record:match.record,row:match.row,slot,previousFilters});
     if(returnButton)returnButton.hidden=true;
+    returnItem=item;
     returnButton=match.back;
     labelReturn(returnButton,slot,previousFilters);
     returnButton.hidden=false;
