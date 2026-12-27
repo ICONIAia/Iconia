@@ -729,6 +729,7 @@ function renderBookings(target){
     returnItem=item;
     returnButton=match.back;
     labelReturn(returnButton,slot,previousFilters);
+    returnButton.setAttribute('aria-keyshortcuts','Escape');
     returnButton.hidden=false;
     returnButton.onclick=()=>{
      if(item.hidden)return;
@@ -902,6 +903,12 @@ function renderBookings(target){
  back.className='secondary';
  labelReturn(back,a.slot);
  back.hidden=true;
+ title.onkeydown=event=>{
+  if(back.hidden||returnButton!==back||event.key!=='Escape'||event.defaultPrevented||
+     event.repeat||event.isComposing||event.altKey||event.ctrlKey||event.metaKey||event.shiftKey)return;
+  event.preventDefault();
+  back.onclick();
+ };
  d.append(back);
  pendingRows.set(a.slot,{row:d,title,record:a,back});
  let b=document.createElement('button');b.className='secondary';b.textContent='Cancelar solicitud de ejemplo';

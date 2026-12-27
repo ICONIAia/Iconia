@@ -936,8 +936,18 @@ for(const panel of ['clientBookings','adminBookings'])test('Una franja que inclu
     assert.ok(!item.hidden&&!row.hidden&&!back.hidden);
     assert.deepEqual([search.value,filter.value],['','']);
    }
-   back.onclick();
-   assert.ok(focused&&back.hidden&&row.hidden);
+   const title=row.children[0];
+   assert.equal(back['aria-keyshortcuts'],'Escape');
+   const escape={key:'Escape',preventDefault(){assert.fail('Escape fuera de contexto')}};
+   for(const extra of [{key:'Enter'},{repeat:true},{isComposing:true},{defaultPrevented:true},
+                       {altKey:true},{metaKey:true},{ctrlKey:true},{shiftKey:true}]){
+    title.onkeydown({...escape,...extra});
+    assert.ok(!focused&&!back.hidden);
+   }
+   let prevented=false;
+   title.onkeydown({...escape,preventDefault(){prevented=true}});
+   assert.ok(prevented&&focused&&back.hidden&&row.hidden);
+   title.onkeydown(escape);
    assert.deepEqual([search.value,filter.value,period.value],['Sin resultados','cancelada',part]);
   }
   assert.deepEqual(Array.from(storage),saved);
