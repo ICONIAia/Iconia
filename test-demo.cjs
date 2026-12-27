@@ -1818,6 +1818,9 @@ test('Cliente conserva los avisos pendientes durante un conflicto entre pestaña
   storage.set(key,JSON.stringify({...initial,name:'Otra demo'}));
   for(const handler of storageHandlers)handler({key});
   assert.match(status.textContent,/otra pestaña.*Completa Horario antes/);
+  const hint=get('demoConfigHint');
+  assert.match(hint.textContent,/Completa Horario antes/);
+  assert.doesNotMatch(hint.textContent,/Guardar configuración local/);
   contact.value='';form.oninput();
   assert.match(status.textContent,/otra pestaña.*Completa Horario, Contacto antes/);
   context.confirm=()=>true;contact.focus=()=>{};
@@ -1827,6 +1830,7 @@ test('Cliente conserva los avisos pendientes durante un conflicto entre pestaña
   hours.value='Horario ficticio';form.oninput();
   assert.match(status.textContent,/otra pestaña/);
   assert.doesNotMatch(status.textContent,/Completa/);
+  assert.match(hint.textContent,/confirmación.*cuatro campos.*otra pestaña/);
   get('undoConfig').onclick();
   assert.doesNotMatch(status.textContent,/otra pestaña|Completa/);
   assert.equal(exitHandlers.size,0);
@@ -1850,7 +1854,11 @@ test('Cliente actualiza campos limpios y protege el borrador ante cambios de otr
   assert.equal(get('count-name').textContent,'6 de 80');
   assert.equal(exitHandlers.size,0);
   form.elements.name.value='Borrador';form.oninput();
+  const hint=get('demoConfigHint');
+  assert.match(hint.textContent,/Guardar configuración local/);
   receive('Demo C');
+  assert.match(hint.textContent,/confirmación.*cuatro campos.*otra pestaña/);
+  assert.doesNotMatch(hint.textContent,/Borrador|Demo C/);
   assert.equal(form.elements.name.value,'Borrador');
   assert.match(get('configStatus').textContent,/otra pestaña/);
   assert.equal(exitHandlers.size,1);
@@ -1858,13 +1866,18 @@ test('Cliente actualiza campos limpios y protege el borrador ante cambios de otr
   context.confirm=()=>false;
   form.onsubmit({target:form,preventDefault(){}});
   assert.equal(JSON.parse(storage.get(key)).name,'Demo C');
+  assert.match(hint.textContent,/otra pestaña/);
   context.confirm=()=>true;
   get('undoConfig').onclick();
   assert.equal(form.elements.name.value,'Demo C');
   assert.equal(exitHandlers.size,0);
-  form.elements.name.value='Elegida';form.oninput();receive('Demo D');
+  assert.equal(hint.hidden,true);
+  form.elements.name.value='Elegida';form.oninput();
+  assert.doesNotMatch(hint.textContent,/otra pestaña/);
+  receive('Demo D');
   form.onsubmit({target:form,preventDefault(){}});
   assert.equal(JSON.parse(storage.get(key)).name,'Elegida');
+  assert.equal(hint.hidden,true);
   assert.equal(exitHandlers.size,0);
  }finally{
   context.confirm=ask;context.FormData=data;

@@ -340,7 +340,7 @@ function hasConfigContent(value){
  // Comprobar sin modificar los caracteres que unen emojis o dan formato al texto.
  return /[^\s\p{Default_Ignorable_Code_Point}\p{Cf}]/u.test(value||'');
 }
-function updateConfigCounts(missing=[]){
+function updateConfigCounts(missing=[],externalChange=false){
  const edited=[];
  for(const key of configKeys){
   const field=el('config').elements[key];
@@ -356,12 +356,14 @@ function updateConfigCounts(missing=[]){
   if(modified)edited.push(configLabels[key]);
  }
  const changed=edited.length>0;
- if(!changed)configConflict=false;
+ configConflict=changed&&(externalChange||configConflict);
  el('undoConfig').disabled=!changed;
  const hint=el('demoConfigHint');
  const source=configTemporary?'configuración temporal':'configuración activa';
  const nextStep=missingConfigNotice(missing)||
-  'Para probarlos, pulsa «Guardar configuración local».';
+  (configConflict?
+   'Al guardar se pedirá confirmación para reemplazar los cuatro campos de la otra pestaña.':
+   'Para probarlos, pulsa «Guardar configuración local».');
  hint.hidden=!changed&&!configTemporary;
  hint.textContent=changed?
   'Sin guardar en '+edited.join(', ')+'. La demo usará la '+source+', sin los cambios del borrador. '+nextStep:
@@ -1109,8 +1111,7 @@ window.addEventListener('storage',event=>{
  configTemporary=false;
  for(const key of untouched)fields[key].value=String(cfg[key]||'');
  const missing=[];
- if(updateConfigCounts(missing)){
-  configConflict=true;
+ if(updateConfigCounts(missing,true)){
   el('configStatus').textContent=draftConfigNotice(missing);
  }else{
   fillConfigForm();
