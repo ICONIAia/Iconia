@@ -331,6 +331,11 @@ const conflictNotice='La configuración cambió en otra pestaña. Conservamos tu
 function missingConfigNotice(missing){
  return missing.length?'Completa '+missing.join(', ')+' antes de guardar.':'';
 }
+function draftConfigNotice(missing,fallback){
+ const required=missingConfigNotice(missing);
+ if(!configConflict)return required||fallback;
+ return required?conflictNotice+' '+required:conflictNotice;
+}
 function hasConfigContent(value){
  // Comprobar sin modificar los caracteres que unen emojis o dan formato al texto.
  return /[^\s\p{Default_Ignorable_Code_Point}\p{Cf}]/u.test(value||'');
@@ -382,7 +387,7 @@ for(const key of configKeys){
   field.value=String(cfg[key]||'');
   const missing=[];
   const changed=updateConfigCounts(missing);
-  const notice=changed&&configConflict?conflictNotice:changed?(missingConfigNotice(missing)||'Quedan cambios sin guardar.'):'';
+  const notice=changed?draftConfigNotice(missing,'Quedan cambios sin guardar.'):'';
   el('configStatus').textContent='Se ha recuperado «'+configLabels[key]+'».'+
    (notice?' '+notice:'')+(configTemporary?' La configuración sigue siendo temporal.':'');
   field.focus();
@@ -399,7 +404,7 @@ el('undoConfig').onclick=()=>{
 el('config').oninput=()=>{
  const status=el('configStatus'),missing=[];
  const changed=updateConfigCounts(missing);
- const notice=changed?(configConflict?conflictNotice:missingConfigNotice(missing)||'Hay cambios sin guardar.'):
+ const notice=changed?draftConfigNotice(missing,'Hay cambios sin guardar.'):
   configTemporary?'Configuración temporal; almacenamiento no disponible.':'';
  if(status.textContent!==notice)status.textContent=notice;
 };
@@ -1103,9 +1108,10 @@ window.addEventListener('storage',event=>{
  storageSyncIconia(event);
  configTemporary=false;
  for(const key of untouched)fields[key].value=String(cfg[key]||'');
- if(updateConfigCounts()){
+ const missing=[];
+ if(updateConfigCounts(missing)){
   configConflict=true;
-  el('configStatus').textContent=conflictNotice;
+  el('configStatus').textContent=draftConfigNotice(missing);
  }else{
   fillConfigForm();
   el('configStatus').textContent='Configuración actualizada desde otra pestaña.';

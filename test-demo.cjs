@@ -1809,6 +1809,34 @@ test('Cliente conserva los horarios externos al guardar un nombre editado en otr
   get('configStatus').textContent='';
  }
 });
+test('Cliente conserva los avisos pendientes durante un conflicto entre pestañas',()=>{
+ const form=get('config'),status=get('configStatus'),key='iconia_config';
+ const initial=run('cfg'),previous=storage.get(key),ask=context.confirm;
+ const {hours,contact}=form.elements,focus=contact.focus;
+ try{
+  hours.value=' ';form.oninput();
+  storage.set(key,JSON.stringify({...initial,name:'Otra demo'}));
+  for(const handler of storageHandlers)handler({key});
+  assert.match(status.textContent,/otra pestaña.*Completa Horario antes/);
+  contact.value='';form.oninput();
+  assert.match(status.textContent,/otra pestaña.*Completa Horario, Contacto antes/);
+  context.confirm=()=>true;contact.focus=()=>{};
+  get('undo-contact').onclick();
+  assert.match(status.textContent,/otra pestaña.*Completa Horario antes/);
+  assert.equal(hours.value,' ');
+  hours.value='Horario ficticio';form.oninput();
+  assert.match(status.textContent,/otra pestaña/);
+  assert.doesNotMatch(status.textContent,/Completa/);
+  get('undoConfig').onclick();
+  assert.doesNotMatch(status.textContent,/otra pestaña|Completa/);
+  assert.equal(exitHandlers.size,0);
+ }finally{
+  context.confirm=ask;contact.focus=focus;
+  if(previous===undefined)storage.delete(key);else storage.set(key,previous);
+  context.savedCfg=initial;run('cfg=savedCfg;fillConfigForm();el("botname").textContent=cfg.name');delete context.savedCfg;
+  status.textContent='';
+ }
+});
 test('Cliente actualiza campos limpios y protege el borrador ante cambios de otra pestaña',()=>{
  const form=get('config'),key='iconia_config',previous=storage.get(key),initial=run('cfg');
  const ask=context.confirm,data=context.FormData;
