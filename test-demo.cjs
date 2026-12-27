@@ -1031,7 +1031,8 @@ for(const panel of ['clientBookings','adminBookings'])test('El regreso sigue la 
  const old=[period.value,search.value,filter.value];
  try{
   for(const source of [panel,other]){
-   period.value='morning';search.value='09:00';filter.value='cancelada';
+   const query=source===panel?'09:00':'9 H 00';
+   period.value='morning';search.value=query;filter.value='cancelada';
    run("appointments=[{slot:slots[0],status:'pendiente',vehicle:'Demo',reason:'Ejemplo'}];save('iconia_appointments',appointments);render()");
    const week=get(panel+'Week');
    get(panel).children[0].children[0].focus=()=>{};
@@ -1048,7 +1049,7 @@ for(const panel of ['clientBookings','adminBookings'])test('El regreso sigue la 
    const afterMove=Array.from(storage);
    back.onclick();
    assert.ok(focused&&moved.hidden);
-   assert.deepEqual([search.value,filter.value],['09:00','cancelada']);
+   assert.deepEqual([search.value,filter.value],[query,'cancelada']);
    assert.deepEqual(Array.from(storage),afterMove);
   }
  }finally{
@@ -1218,6 +1219,13 @@ for(const panel of ['clientBookings','adminBookings']){
     assert.deepEqual(query(term),['Lunes 09:00 · SIMULADA']);
    }
    assert.deepEqual(query('1130'),['Lunes 11:30 · SIMULADA']);
+   for(const term of ['11 h 30','11H 30','lunes 11 : 30 revisión','11\u202fh\u202f30']){
+    assert.deepEqual(query(term),['Lunes 11:30 · SIMULADA']);
+    assert.equal(search.value,term);
+   }
+   assert.deepEqual(query('lunes 9 h revisión'),['Lunes 09:00 · SIMULADA']);
+   assert.deepEqual(query('1 h 30'),[]);
+   assert.deepEqual(query('16 h'),['Martes 16:00 · SIMULADA']);
    for(const term of ['11h','1h','6h','130','1:30','lunes 1:30','6:00']){
     assert.deepEqual(query(term),[]);
     assert.equal(get(panel+'Reveal').hidden,true);

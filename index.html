@@ -820,7 +820,11 @@ function renderBookings(target){
    }
   }
   reset.disabled=!filter.value&&!search.value;
-  const terms=normalize(search.value).split(/\s+/).filter(Boolean).map(term=>{
+  // Unir las partes de la hora solo para buscar, sin cambiar el texto del filtro.
+  const query=normalize(search.value)
+   .replace(/(^|\s)(\d{1,2})\s*([h:])\s*(\d{2})(?=\s|$)/g,'$1$2$3$4')
+   .replace(/(^|\s)(\d{1,2})\s+h(?=\s|$)/g,'$1$2h');
+  const terms=query.split(/\s+/).filter(Boolean).map(term=>{
    const time=term.replace(/^(\d{1,2})h$/,'$1:00').match(/^(\d{1,2})[.h:]?(\d{2})$/);
    return {term,hour:time?time[1].padStart(2,'0')+':'+time[2]:null};
   });
