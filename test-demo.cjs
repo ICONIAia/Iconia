@@ -1339,6 +1339,30 @@ test('Probar asistente indica qué falta antes de guardar y se actualiza al desh
   run('fillConfigForm()');get('configStatus').textContent='';
  }
 });
+test('Cliente salta al primer campo pendiente sin guardar ni borrar el borrador',()=>{
+ const form=get('config'),jump=get('fixConfig'),saved=Array.from(storage);
+ const keys=['name','hours','services','contact'],fields=keys.map(k=>form.elements[k]);
+ const original=fields.map(f=>f.focus),visited=[];
+ try{
+  fields.forEach((f,i)=>{f.value=i%2?'':'\u200b';f.focus=()=>visited.push(i)});
+  form.oninput();
+  for(const [i,label] of ['Nombre del negocio','Horario','Servicios','Contacto'].entries()){
+   assert.equal(jump.hidden,false);
+   assert.equal(jump.textContent,'Ir a «'+label+'»');
+   jump.onclick();
+   assert.deepEqual(visited,keys.slice(0,i+1).map((_,n)=>n));
+   fields[i].value='Ejemplo '+i;
+   form.oninput();
+  }
+  assert.equal(jump.hidden,true);
+  assert.deepEqual(fields.map(f=>f.value),keys.map((_,i)=>'Ejemplo '+i));
+  assert.deepEqual(Array.from(storage),saved);
+  assert.match(html,/<button type="button" id="fixConfig" [^>]*hidden>/);
+ }finally{
+  fields.forEach((f,i)=>{f.focus=original[i]});
+  run('fillConfigForm()');get('configStatus').textContent='';
+ }
+});
 test('Cliente anuncia los campos pendientes una vez por cambio y actualiza al deshacer',()=>{
  const form=get('config'),status=get('configStatus'),{hours,services}=form.elements;
  const confirm=context.confirm,focus=hours.focus;

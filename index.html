@@ -137,6 +137,7 @@ nav .draftCount:not([hidden]){display:block;font-size:12px;line-height:1.3;margi
 <div class="row"><button type="submit">Guardar configuración local</button>
 <button type="button" id="undoConfig" class="secondary" disabled>Deshacer cambios</button></div></form><p id="configStatus" role="status"></p>
 <p id="demoConfigHint" class="notice" hidden></p>
+<button type="button" id="fixConfig" class="secondary" hidden></button>
 <button type="button" aria-describedby="demoConfigHint" onclick="show('demo')">Probar asistente</button><h3 id="clientAgendaTitle" tabindex="-1">Solicitudes de cita de ejemplo</h3><p class="agendaSummary" id="clientBookingsSummary" role="status" aria-atomic="true"></p>
 <div id="clientBookingsConflict" class="notice" hidden>
  <p id="clientBookingsConflictText" tabindex="-1"></p>
@@ -358,6 +359,9 @@ function updateConfigCounts(missing=[],externalChange=false){
  const changed=edited.length>0;
  configConflict=changed&&(externalChange||configConflict);
  el('undoConfig').disabled=!changed;
+ const jump=el('fixConfig');
+ jump.hidden=!missing.length;
+ jump.textContent=missing.length?'Ir a «'+missing[0]+'»':'';
  const hint=el('demoConfigHint');
  const source=configTemporary?'configuración temporal':'configuración activa';
  const nextStep=missingConfigNotice(missing)||
@@ -402,6 +406,11 @@ el('undoConfig').onclick=()=>{
   'Ediciones descartadas. La configuración sigue siendo temporal.':
   'Ediciones descartadas. Se ha recuperado la configuración activa.';
  el('config').elements.name.focus?.();
+};
+el('fixConfig').onclick=()=>{
+ const fields=el('config').elements;
+ const first=configKeys.find(key=>!hasConfigContent(fields[key].value));
+ if(first)fields[first].focus();
 };
 el('config').oninput=()=>{
  const status=el('configStatus'),missing=[];
