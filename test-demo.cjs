@@ -2058,6 +2058,25 @@ test('Restaurante móvil distingue comensales, horarios y contacto',()=>{
    assert.equal(select.selectedIndex,index);
    assert.equal(location.hash,hash);
   });
+  test('Fin salta al último mensaje solo desde la conversación enfocada',()=>{
+   const chat=nodes['#chat'],log=nodes['#log'],last=log.children[log.childElementCount-1];
+   const draft=nodes.input.value,count=log.childElementCount,hash=location.hash;
+   let handled=0,focused=0;
+   const original=last.focus;
+   last.focus=()=>{focused++};
+   const end={key:'End',target:chat,preventDefault(){handled++}};
+   for(const props of [{target:last},{target:nodes['#latestMessage']},{target:nodes.input},
+    {ctrlKey:true},{metaKey:true},{shiftKey:true},{altKey:true},{isComposing:true},
+    {repeat:true},{defaultPrevented:true}])chat.onkeydown({...end,...props});
+   assert.deepEqual([handled,focused],[0,0]);
+   chat.onkeydown(end);
+   assert.deepEqual([handled,focused],[1,1]);
+   assert.equal(nodes.input.value,draft);
+   assert.equal(log.childElementCount,count);
+   assert.equal(location.hash,hash);
+   last.focus=original;
+   assert.match(fs.readFileSync('movil/index.html','utf8'),/<section id="chat" [^>]*aria-keyshortcuts="End Escape"/);
+  });
   test('Inicio vuelve al botón desde la última respuesta y respeta los controles internos',()=>{
    const chat=nodes['#chat'],log=nodes['#log'],jump=nodes['#latestMessage'];
    const last=log.children[log.childElementCount-1],draft=nodes.input.value;
