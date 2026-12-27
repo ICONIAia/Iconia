@@ -718,7 +718,7 @@ function renderBookings(target){
     match.title.scrollIntoView({block:'center'});
    };
    function bindReturn(match){
-    weeklyVisits.set(target,{record:match.record,slot,previousFilters});
+    weeklyVisits.set(target,{record:match.record,row:match.row,slot,previousFilters});
     if(returnButton)returnButton.hidden=true;
     returnButton=match.back;
     returnButton.hidden=false;
@@ -731,10 +731,24 @@ function renderBookings(target){
      view.scrollIntoView({block:'center'});
     };
    }
-   if(lastVisit?.slot===slot)resumeVisit=()=>{
+   if(lastVisit?.record.slot===slot)resumeVisit=()=>{
     const match=pendingRows.get(slot);
-    if(item.hidden||match?.record!==lastVisit.record||match.row.hidden)return;
+    if(match?.record!==lastVisit.record)return;
+    const moved=lastVisit.slot!==slot;
+    if(moved&&lastVisit.row.hidden)return;
+    if(moved&&item.hidden&&!freeOnly.checked){
+     period.value=part;
+     filterWeek();
+    }
+    if(item.hidden)return;
     previousFilters=lastVisit.previousFilters;
+    // La búsqueda por la hora anterior ya no coincide tras el traslado.
+    if(moved&&match.row.hidden&&search.value){
+     if(!previousFilters)previousFilters={state:filter.value,query:search.value};
+     search.value='';
+     applyFilter(true);
+    }
+    if(match.row.hidden)return;
     bindReturn(match);
    };
    item.append(view);
@@ -980,15 +994,15 @@ function renderBookings(target){
    return;
   }
   failedCancellations.delete(a);
+  const priorQuery=search.value;
   const moved=render()[target].get(next);
   renderAgenda();
-  const cleared=moved.row.hidden;
-  if(cleared){
+  if(moved.row.hidden){
    search.value='';
    search.oninput();
   }
   summary.textContent+=' Cambio simulado de '+previous+' a '+next+'.'+
-   (cleared?' Se ha limpiado la búsqueda para mostrar la cita.':'');
+   (priorQuery&&!search.value?' Se ha limpiado la búsqueda para mostrar la cita.':'');
   moved.title.focus?.({preventScroll:true});
   moved.title.scrollIntoView({block:'center'});
  };

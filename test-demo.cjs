@@ -973,6 +973,39 @@ for(const panel of ['clientBookings','adminBookings'])test('El regreso semanal s
   context.previous=before;run('appointments=previous;render()');delete context.previous;
  }
 });
+for(const panel of ['clientBookings','adminBookings'])test('El regreso sigue la cita trasladada y recupera la búsqueda por hora en '+panel,()=>{
+ const before=run('appointments'),saved=Array.from(storage);
+ const other=panel==='clientBookings'?'adminBookings':'clientBookings';
+ const period=get(panel+'Period'),search=get(panel+'Search'),filter=get(panel+'Filter');
+ const old=[period.value,search.value,filter.value];
+ try{
+  for(const source of [panel,other]){
+   period.value='morning';search.value='09:00';filter.value='cancelada';
+   run("appointments=[{slot:slots[0],status:'pendiente',vehicle:'Demo',reason:'Ejemplo'}];save('iconia_appointments',appointments);render()");
+   const week=get(panel+'Week');
+   get(panel).children[0].children[0].focus=()=>{};
+   week.children[0].children[2].onclick();
+   const [select,move]=get(source).children[0].children.slice(-4);
+   select.value=run('slots[2]');select.onchange();move.onclick();
+   assert.ok(run('appointments[0].slot===slots[2]'));
+   const moved=get(panel).children[0],item=week.children[2];
+   const back=moved.children.find(b=>b.textContent==='Volver a la semana');
+   assert.ok(!moved.hidden&&!back.hidden&&!item.hidden);
+   let focused=false;
+   item.children[2].focus=()=>{focused=true};
+   item.children[2].scrollIntoView=()=>{};
+   const afterMove=Array.from(storage);
+   back.onclick();
+   assert.ok(focused&&moved.hidden);
+   assert.deepEqual([search.value,filter.value],['09:00','cancelada']);
+   assert.deepEqual(Array.from(storage),afterMove);
+  }
+ }finally{
+  [period.value,search.value,filter.value]=old;
+  storage.clear();for(const [key,value] of saved)storage.set(key,value);
+  context.previous=before;run('appointments=previous;render()');delete context.previous;
+ }
+});
 for(const panel of ['clientBookings','adminBookings'])test('Una cancelación recupera la lista previa salvo si se editó en '+panel,()=>{
  const before=run('appointments'),saved=Array.from(storage);
  const search=get(panel+'Search'),filter=get(panel+'Filter');
