@@ -2145,12 +2145,39 @@ test('Restaurante móvil distingue comensales, horarios y contacto',()=>{
    chat.onkeydown({...home,key:'Escape'});
    assert.equal(writing,1);
    assert.equal(last['aria-describedby'],'latestHelp');
-   assert.equal(last['aria-keyshortcuts'],'ArrowLeft ArrowRight Home Escape');
+   assert.equal(last['aria-keyshortcuts'],'ArrowLeft ArrowRight Home End Escape');
    last.removeAttribute=name=>{delete last[name]};
    last.onblur();
    assert.equal(last['aria-keyshortcuts'],undefined);
    assert.equal(last['aria-describedby'],undefined);
    assert.equal(nodes.input.value,draft);
+  });
+  test('Fin vuelve desde un mensaje anterior al último sin capturar controles internos',()=>{
+   const chat=nodes['#chat'],log=nodes['#log'],original=log.children.slice(),draft=nodes.input.value;
+   const messages=['p','p','div'].map(tag=>doc.createElement(tag));
+   let active,handled=0;
+   try{
+    log.replaceChildren(...messages);
+    messages.forEach((node,i)=>{
+     node.previousElementSibling=messages[i-1];
+     node.removeAttribute=name=>{delete node[name]};
+     node.focus=()=>{active?.onblur?.();active=node};
+    });
+    nodes['#latestMessage'].onclick();
+    const press=(key,extra={})=>chat.onkeydown({key,target:active,preventDefault(){handled++},...extra});
+    press('ArrowLeft');press('ArrowLeft');
+    assert.equal(active,messages[0]);
+    for(const extra of [{target:doc.createElement('a')},{ctrlKey:true},{isComposing:true},{repeat:true}])
+     press('End',extra);
+    assert.equal(handled,2);
+    press('End');
+    assert.equal(active,messages[2]);
+    assert.equal(messages[0]['aria-describedby'],undefined);
+    assert.equal(handled,3);
+    assert.equal(nodes.input.value,draft);
+   }finally{
+    active?.onblur?.();log.replaceChildren(...original);
+   }
   });
   test('Las flechas recorren mensajes sin salir del historial ni alterar el borrador',()=>{
    const chat=nodes['#chat'],log=nodes['#log'],draft=nodes.input.value;
