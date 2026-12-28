@@ -885,6 +885,36 @@ test('Semana simulada en ambos paneles independiente de filtros y sin detalles d
   context.previous=before;run('appointments=previous;render()');delete context.previous;
  }
 });
+for(const panel of ['clientBookings','adminBookings'])test('Quitar búsqueda recupera las demás citas del mismo estado en '+panel,()=>{
+ const before=run('appointments'),saved=Array.from(storage);
+ const search=get(panel+'Search'),filter=get(panel+'Filter'),clear=get(panel+'ClearSearch');
+ const old=[search.value,filter.value,search.focus];
+ try{
+  search.value='';filter.value='';
+  run("appointments=slots.slice(0,4).map((slot,i)=>({slot,status:i<2?'pendiente':'cancelada',vehicle:i%2?'Otro':'Demo',reason:'Ejemplo'}));render()");
+  const rows=get(panel).children,select=rows[1].children.at(-4);
+  select.value=run('slots[4]');select.onchange();
+  const visible=()=>rows.map(row=>!row.hidden);
+  let focused=0;
+  search.focus=()=>focused++;
+  for(const state of ['pendiente','cancelada']){
+   filter.value=state;filter.onchange();
+   const pending=state==='pendiente';
+   search.value='Demo';search.oninput();
+   assert.deepEqual(visible(),[pending,false,!pending,false]);
+   assert.equal(clear.hidden,false);
+   clear.onclick();
+   assert.deepEqual(visible(),[pending,pending,!pending,!pending]);
+   assert.deepEqual([filter.value,search.value,clear.hidden],[state,'',true]);
+  }
+  assert.equal(focused,2);
+  assert.equal(select.value,run('slots[4]'));
+  assert.deepEqual(Array.from(storage),saved);
+ }finally{
+  [search.value,filter.value,search.focus]=old;
+  context.priorBookings=before;run('appointments=priorBookings;render()');delete context.priorBookings;
+ }
+});
 for(const panel of ['clientBookings','adminBookings'])test('Quitar la búsqueda conserva estado y borrador en '+panel,()=>{
  const before=run('appointments'),saved=Array.from(storage);
  const search=get(panel+'Search'),filter=get(panel+'Filter'),clear=get(panel+'ClearSearch');

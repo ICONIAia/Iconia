@@ -840,7 +840,9 @@ function renderBookings(target){
    if(!row.hidden)visible++;
    else if(matches)hiddenMatches++;
   }
-  clearSearch.hidden=!terms.length||visible>0||!rows.length;
+  const inState=filter.value==='pendiente'?pending:cancelled;
+  const partial=filter.value&&visible<inState;
+  clearSearch.hidden=!terms.length||!rows.length||(visible>0&&!partial);
   setReviewPosition(0,visibleDrafts().length);
   const count=hiddenDrafts().length;
   showDrafts.hidden=count===0;
