@@ -179,6 +179,43 @@ for(const panel of ['clientBookings','adminBookings'])test('Intro enfoca la prim
   context.previous=before;run('appointments=previous;render()');delete context.previous;
  }
 });
+for(const panel of ['clientBookings','adminBookings'])test('Intro ofrece ver las citas ocultas sin cambiar el estado hasta confirmar en '+panel,()=>{
+ const before=run('appointments'),saved=Array.from(storage);
+ const search=get(panel+'Search'),filter=get(panel+'Filter'),reveal=get(panel+'Reveal');
+ const old=[search.value,filter.value,reveal.focus];
+ try{
+  search.value='';filter.value='';
+  run("appointments=['pendiente','cancelada'].map((status,i)=>({slot:slots[i],status,vehicle:'Demo',reason:'Ejemplo'}));render()");
+  const rows=get(panel).children,select=rows[0].children.at(-4);
+  select.value=run('slots[3]');select.onchange();
+  let focused=0,handled=0;
+  reveal.focus=()=>focused++;
+  const enter={key:'Enter',preventDefault(){handled++}};
+  for(const [state,query,other] of [['pendiente','11:30','cancelada'],['cancelada','9h','pendiente']]){
+   filter.value=state;search.value=query;search.oninput();
+   assert.ok(rows.every(row=>row.hidden));
+   const previous=focused;
+   for(const extra of [{isComposing:true},{repeat:true},{ctrlKey:true},{defaultPrevented:true}])
+    search.onkeydown({...enter,...extra});
+   assert.equal(focused,previous);
+   search.onkeydown(enter);
+   assert.equal(focused,previous+1);
+   reveal.onkeydown({...enter,repeat:true});
+   assert.equal(filter.value,state);
+   reveal.onkeydown({...enter,preventDefault(){assert.fail('Debe permitir confirmar')}});
+   reveal.onclick();
+   assert.equal(filter.value,other);
+   assert.equal(search.value,query);
+   assert.equal(rows.filter(row=>!row.hidden).length,1);
+  }
+  assert.equal(handled,4);
+  assert.equal(select.value,run('slots[3]'));
+  assert.deepEqual(Array.from(storage),saved);
+ }finally{
+  [search.value,filter.value,reveal.focus]=old;
+  context.previous=before;run('appointments=previous;render()');delete context.previous;
+ }
+});
 test('Cada resultado con el mismo horario describe su propio estado en ambos paneles',()=>{
  const before=run('appointments');
  const panels=['clientBookings','adminBookings'];
