@@ -179,6 +179,34 @@ for(const panel of ['clientBookings','adminBookings'])test('Intro enfoca la prim
   context.previous=before;run('appointments=previous;render()');delete context.previous;
  }
 });
+test('Cada resultado con el mismo horario describe su propio estado en ambos paneles',()=>{
+ const before=run('appointments');
+ const panels=['clientBookings','adminBookings'];
+ const filters=panels.map(panel=>get(panel+'Filter')),old=filters.map(f=>f.value);
+ try{
+  run("appointments=['cancelada','pendiente'].map(status=>({slot:slots[0],status,vehicle:'Demo',reason:'Ejemplo'}))");
+  for(const state of ['','pendiente']){
+   filters.forEach(f=>f.value=state);
+   run('render()');
+   const ids=new Set();
+   for(const panel of panels){
+    const rows=get(panel).children;
+    assert.equal(rows.length,2);
+    rows.forEach((row,i)=>{
+     const [title,detail]=row.children;
+     assert.ok(detail.id&&!ids.has(detail.id));
+     ids.add(detail.id);
+     assert.equal(title['aria-describedby'],detail.id);
+     assert.match(detail.textContent,!i?/Pendiente de ejemplo$/:/Cancelada$/);
+     assert.equal(row.hidden,!!state&&i===1);
+    });
+   }
+  }
+ }finally{
+  filters.forEach((f,i)=>f.value=old[i]);
+  context.priorBookings=before;run('appointments=priorBookings;render()');delete context.priorBookings;
+ }
+});
 for(const panel of ['clientBookings','adminBookings'])test('Las flechas saltan citas ocultas y respetan los extremos en '+panel,()=>{
  const before=run('appointments'),saved=Array.from(storage);
  const search=get(panel+'Search'),filter=get(panel+'Filter'),old=[search.value,filter.value,search.focus];

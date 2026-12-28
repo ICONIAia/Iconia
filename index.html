@@ -938,7 +938,10 @@ function renderBookings(target){
   event.preventDefault();
   match.back.onclick();
  };
- rows.push({row:d,title,status:a.status,slot:normalize(a.slot),keywords:normalize([a.vehicle,a.reason].join(' '))});d.className='record';title.textContent=a.slot+' · SIMULADA';let p=document.createElement('p');p.textContent=a.vehicle+' · '+a.reason+' · '+(a.status==='cancelada'?'Cancelada':'Pendiente de ejemplo');d.append(title,p);if(a.status==='pendiente'){
+ rows.push({row:d,title,status:a.status,slot:normalize(a.slot),keywords:normalize([a.vehicle,a.reason].join(' '))});d.className='record';title.textContent=a.slot+' · SIMULADA';let p=document.createElement('p');p.textContent=a.vehicle+' · '+a.reason+' · '+(a.status==='cancelada'?'Cancelada':'Pendiente de ejemplo');
+ p.id=target+'Detail-'+rows.length;
+ title.setAttribute('aria-describedby',p.id);
+ d.append(title,p);if(a.status==='pendiente'){
  const back=document.createElement('button');
  back.type='button';
  back.className='secondary';
