@@ -207,6 +207,36 @@ test('Cada resultado con el mismo horario describe su propio estado en ambos pan
   context.priorBookings=before;run('appointments=priorBookings;render()');delete context.priorBookings;
  }
 });
+for(const panel of ['clientBookings','adminBookings'])test('Inicio y Fin recorren solo resultados visibles tras Intro en '+panel,()=>{
+ const before=run('appointments'),saved=Array.from(storage);
+ const search=get(panel+'Search'),filter=get(panel+'Filter'),old=[search.value,filter.value,search.focus];
+ try{
+  search.value='Demo';filter.value='pendiente';
+  run("appointments=slots.slice(0,5).map((slot,i)=>({slot,status:i===4?'cancelada':'pendiente',vehicle:i?'Demo':'Otro',reason:'Ejemplo'}));render()");
+  const rows=get(panel).children,titles=rows.map(row=>row.children[0]);
+  const select=rows[2].children.at(-4);
+  select.value=run('slots[5]');select.onchange();
+  let active=search,handled=0;
+  for(const node of [search,...titles])node.focus=()=>{active.onblur?.();active=node};
+  const press=(key,extra={})=>active.onkeydown({key,preventDefault(){handled++},...extra});
+  press('Home');press('End');
+  assert.equal(handled,0);
+  press('Enter');press('End',{ctrlKey:true});
+  assert.equal(active,titles[1]);
+  press('End');
+  assert.equal(active,titles[3]);
+  press('Home');
+  assert.equal(active,titles[1]);
+  press('Escape');
+  assert.equal(active,search);
+  assert.equal(handled,4);
+  assert.deepEqual([search.value,filter.value,select.value],['Demo','pendiente',run('slots[5]')]);
+  assert.deepEqual(Array.from(storage),saved);
+ }finally{
+  [search.value,filter.value,search.focus]=old;
+  context.priorBookings=before;run('appointments=priorBookings;render()');delete context.priorBookings;
+ }
+});
 for(const panel of ['clientBookings','adminBookings'])test('Las flechas saltan citas ocultas y respetan los extremos en '+panel,()=>{
  const before=run('appointments'),saved=Array.from(storage);
  const search=get(panel+'Search'),filter=get(panel+'Filter'),old=[search.value,filter.value,search.focus];

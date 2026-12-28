@@ -879,7 +879,7 @@ function renderBookings(target){
  }
  clearSearch.onclick=removeQuery;
  let searchResult;
- search.setAttribute('aria-description','Pulsa Intro para ir al primer resultado, flecha arriba o abajo para recorrerlos y Escape para volver.');
+ search.setAttribute('aria-description','Pulsa Intro para ir al primer resultado. Usa las flechas arriba y abajo para recorrerlos, Inicio y Fin para saltar al primero y al último, y Escape para volver.');
  function focusResult(title){
   searchResult=title;
   title.focus({preventScroll:true});
@@ -920,13 +920,15 @@ function renderBookings(target){
  title.onkeydown=event=>{
   if(event.defaultPrevented||event.repeat||event.isComposing||
      event.altKey||event.ctrlKey||event.metaKey||event.shiftKey)return;
-  if(searchResult===title&&(event.key==='ArrowDown'||event.key==='ArrowUp')){
+  if(searchResult===title&&['ArrowDown','ArrowUp','Home','End'].includes(event.key)){
    const visible=rows.filter(item=>!item.row.hidden);
    const index=visible.findIndex(item=>item.title===title);
-   const next=visible[index+(event.key==='ArrowDown'?1:-1)];
+   const destination=event.key==='Home'?0:event.key==='End'?visible.length-1:
+    index+(event.key==='ArrowDown'?1:-1);
+   const next=visible[destination];
    if(index<0||!next)return;
    event.preventDefault();
-   focusResult(next.title);
+   if(next.title!==title)focusResult(next.title);
    return;
   }
   if(event.key!=='Escape')return;
