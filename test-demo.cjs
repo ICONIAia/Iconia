@@ -1308,6 +1308,45 @@ test('Cliente muestra límites compatibles con el guardado y distingue ediciones
   status.textContent='';
  }
 });
+test('Cliente evita pegados parciales sin perder el borrador ni sus avisos',()=>{
+ const form=get('config'),saved=Array.from(storage);
+ for(const key of ['name','hours','services','contact']){
+  const field=form.elements[key],notice=get('paste-'+key);
+  const old=field.value;
+  try{
+   field.maxLength={name:80,hours:160,services:500,contact:160}[key];
+   field.value='x'.repeat(field.maxLength-1);
+   field.selectionStart=1;field.selectionEnd=3;form.oninput();
+   const draft=field.value,status=get('configStatus').textContent;
+   const paste=text=>{
+    let blocked=false;
+    field.onpaste({clipboardData:{getData:type=>type==='text/plain'?text:''},preventDefault(){blocked=true}});
+    return blocked;
+   };
+   assert.ok(paste('Demo'));
+   assert.match(notice.textContent,/3 caracteres/);
+   assert.equal(field.value,draft);
+   assert.equal(get('configStatus').textContent,status);
+   assert.equal(paste('abc'),false);
+   assert.equal(notice.textContent,'');
+   assert.equal(paste('a\r\nbc'),key==='services');
+   assert.equal(paste('a\r\nb'),false);
+   field.selectionEnd=1;
+   assert.ok(paste('ab'));
+   assert.match(notice.textContent,/1 carácter/);
+   field.value+='x';form.oninput();
+   assert.ok(paste('a'));
+   assert.match(notice.textContent,/campo está lleno/);
+   field.onpaste({clipboardData:null});
+   field.value='Demo';form.oninput();
+   assert.equal(notice.textContent,'');
+   assert.deepEqual(Array.from(storage),saved);
+  }finally{
+   delete field.selectionStart;delete field.selectionEnd;
+   field.value=old;form.oninput();
+  }
+ }
+});
 test('Cliente avisa por campo antes de guardar y limpia el aviso al corregir o restaurar',()=>{
  const form=get('config'),{hours,services}=form.elements;
  try{
