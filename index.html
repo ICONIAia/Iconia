@@ -395,9 +395,16 @@ for(const key of configKeys){
   const notice=el('paste-'+key);
   notice.textContent='';
   const text=event.clipboardData.getData('text/plain');
+  const {value,selectionStart:start,selectionEnd:end}=input;
+  if(text&&start<end&&!hasConfigContent(text)&&hasConfigContent(value)&&
+     !hasConfigContent(value.slice(0,start)+value.slice(end))){
+   event.preventDefault();
+   notice.textContent='Se ha conservado el texto del campo. Pega contenido visible para sustituirlo.';
+   return;
+  }
   // El textarea normaliza los saltos de línea y los campos de una línea los eliminan.
   const length=text.replace(/\r\n?|\n/g,key==='services'?'\n':'').length;
-  const available=input.maxLength-input.value.length+(input.selectionEnd-input.selectionStart);
+  const available=input.maxLength-value.length+(end-start);
   if(length<=available)return;
   event.preventDefault();
   const space=available===0?'El campo está lleno.':available===1?'Cabe 1 carácter.':'Caben '+available+' caracteres.';

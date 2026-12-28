@@ -1347,6 +1347,40 @@ test('Cliente evita pegados parciales sin perder el borrador ni sus avisos',()=>
   }
  }
 });
+test('Cliente conserva el último texto visible al pegar una selección invisible',()=>{
+ const form=get('config'),saved=Array.from(storage);
+ for(const key of ['name','hours','services','contact']){
+  const field=form.elements[key],notice=get('paste-'+key),old=field.value;
+  const paste=text=>{
+   let blocked=false;
+   field.onpaste({clipboardData:{getData:()=>text},preventDefault(){blocked=true}});
+   return blocked;
+  };
+  try{
+   field.value='  Demo  ';form.oninput();
+   field.selectionStart=2;field.selectionEnd=6;
+   for(const text of ['   ','\u200b\u2060','\r\n','\u2800']){
+    assert.ok(paste(text));
+    assert.match(notice.textContent,/conservado/);
+    assert.equal(field.value,'  Demo  ');
+    assert.equal(field.ariaInvalid,'false');
+   }
+   assert.equal(paste('👩‍🔧'),false);
+   assert.equal(notice.textContent,'');
+   field.selectionEnd=4;
+   assert.equal(paste(' '),false);
+   field.selectionStart=0;field.selectionEnd=field.value.length;
+   assert.ok(paste('\u200b'));
+   field.value='';form.oninput();
+   assert.equal(notice.textContent,'');
+   assert.equal(field.ariaInvalid,'true');
+   assert.deepEqual(Array.from(storage),saved);
+  }finally{
+   delete field.selectionStart;delete field.selectionEnd;
+   field.value=old;form.oninput();
+  }
+ }
+});
 test('Cliente avisa por campo antes de guardar y limpia el aviso al corregir o restaurar',()=>{
  const form=get('config'),{hours,services}=form.elements;
  try{
