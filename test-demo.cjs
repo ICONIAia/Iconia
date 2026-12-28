@@ -2124,7 +2124,7 @@ test('Restaurante móvil distingue comensales, horarios y contacto',()=>{
    assert.equal(log.childElementCount,count);
    assert.equal(location.hash,hash);
    last.focus=original;
-   assert.match(fs.readFileSync('movil/index.html','utf8'),/<section id="chat" [^>]*aria-keyshortcuts="End Escape"/);
+   assert.match(fs.readFileSync('movil/index.html','utf8'),/<section id="chat" [^>]*aria-keyshortcuts="Home End Escape"/);
   });
   test('Inicio vuelve al botón desde la última respuesta y respeta los controles internos',()=>{
    const chat=nodes['#chat'],log=nodes['#log'],jump=nodes['#latestMessage'];
@@ -2133,7 +2133,7 @@ test('Restaurante móvil distingue comensales, horarios y contacto',()=>{
    jump.focus=()=>{returned++};
    nodes.input.focus=()=>{writing++};
    const home={key:'Home',target:last,preventDefault(){handled++}};
-   for(const props of [{target:chat},{target:doc.createElement('button')},{target:log.children[0]},
+   for(const props of [{target:doc.createElement('button')},{target:log.children[0]},
     {ctrlKey:true},{metaKey:true},{shiftKey:true},{altKey:true},{isComposing:true},
     {repeat:true},{defaultPrevented:true},{key:'Tab'}])chat.onkeydown({...home,...props});
    assert.equal(handled,0);
@@ -2151,6 +2151,37 @@ test('Restaurante móvil distingue comensales, horarios y contacto',()=>{
    assert.equal(last['aria-keyshortcuts'],undefined);
    assert.equal(last['aria-describedby'],undefined);
    assert.equal(nodes.input.value,draft);
+  });
+  test('Inicio desde la conversación permite leer desde el primer mensaje sin perder el borrador',()=>{
+   const chat=nodes['#chat'],log=nodes['#log'],original=log.children.slice(),draft=nodes.input.value;
+   const first=doc.createElement('p'),second=doc.createElement('div'),hash=location.hash;
+   let active,handled=0;
+   const home={key:'Home',target:chat,preventDefault(){handled++}};
+   try{
+    nodes.input.value='Ejemplo pendiente';
+    log.replaceChildren();
+    chat.onkeydown(home);
+    log.replaceChildren(first,second);
+    first.nextElementSibling=second;
+    for(const node of [first,second]){
+     node.removeAttribute=name=>{delete node[name]};
+     node.focus=()=>{active?.onblur?.();active=node};
+    }
+    for(const extra of [{target:nodes.input},{target:doc.createElement('a')},{repeat:true},
+     {ctrlKey:true},{metaKey:true},{shiftKey:true},{altKey:true},{isComposing:true},{defaultPrevented:true}])
+     chat.onkeydown({...home,...extra});
+    assert.equal(handled,0);
+    chat.onkeydown(home);
+    assert.equal(handled,1);
+    assert.equal(active,first);
+    chat.onkeydown({...home,target:first,key:'ArrowRight'});
+    assert.equal(active,second);
+    assert.equal(first['aria-describedby'],undefined);
+    assert.equal(nodes.input.value,'Ejemplo pendiente');
+    assert.equal(location.hash,hash);
+   }finally{
+    active?.onblur?.();log.replaceChildren(...original);nodes.input.value=draft;
+   }
   });
   test('Fin vuelve desde un mensaje anterior al último sin capturar controles internos',()=>{
    const chat=nodes['#chat'],log=nodes['#log'],original=log.children.slice(),draft=nodes.input.value;
