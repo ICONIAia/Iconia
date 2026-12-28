@@ -1754,6 +1754,17 @@ test('Ambos paneles reflejan agenda vacía, completa y cancelación',()=>{
   delete context.previousAppointments;
  }
 });
+test('Último mensaje queda junto al aviso, fuera del historial y del formulario',()=>{
+ const page=fs.readFileSync('movil/index.html','utf8');
+ const footer=page.split('<footer>')[1].split('</footer>')[0];
+ const actions=footer.split('</form>')[1];
+ assert.equal(page.split('id="latestMessage"').length,2);
+ assert.ok(actions.includes('id="messageNotice">Sin reservas reales. Evita escribir datos personales.'));
+ assert.ok(actions.includes('<button id="latestMessage" type="button" aria-controls="log">'));
+ assert.ok(page.indexOf('</section>')<page.indexOf('<footer>'));
+ assert.ok(page.includes('.messageTools{display:flex'));
+ assert.ok(page.includes('.messageTools #latestMessage{max-width:42%'));
+});
 test('Los accesos por teclado caben entre los márgenes seguros de la demo',()=>{
  const css=fs.readFileSync('movil/index.html','utf8').split('<style>')[1].split('</style>')[0];
  const shortcuts=css.split('#skipMessage,#reviewChat{')[1].split('}')[0];
