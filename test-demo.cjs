@@ -1201,8 +1201,7 @@ for(const panel of ['clientBookings','adminBookings'])test('El regreso sigue la 
  const period=get(panel+'Period'),search=get(panel+'Search'),filter=get(panel+'Filter');
  const old=[period.value,search.value,filter.value];
  try{
-  for(const source of [panel,other]){
-   const query=source===panel?'09:00':'9 H 00';
+  for(const [source,query] of [[panel,'09:00'],[other,'9 H 00'],[panel,'Lunes a las 9']]){
    period.value='morning';search.value=query;filter.value='cancelada';
    run("appointments=[{slot:slots[0],status:'pendiente',vehicle:'Demo',reason:'Ejemplo'}];save('iconia_appointments',appointments);render()");
    const week=get(panel+'Week');
@@ -1400,6 +1399,32 @@ for(const panel of ['clientBookings','adminBookings']){
     query(term);
     assert.ok(morning.hidden&&!evening.hidden);
    }
+   assert.deepEqual(storage,saved);
+  }finally{
+   [filter.value,search.value]=before;
+   context.previous=previous;run('appointments=previous;render()');delete context.previous;
+  }
+ });
+ test('Buscar por día y hora en lenguaje natural en '+panel,()=>{
+  const previous=run('appointments'),filter=get(panel+'Filter'),search=get(panel+'Search');
+  const before=[filter.value,search.value],saved=new Map(storage);
+  try{
+   filter.value='pendiente';
+   run("appointments=slots.slice(0,3).map((slot,i)=>({slot,status:i===2?'cancelada':'pendiente',vehicle:'Demo 1200',reason:'Revisión a las 9'}));render()");
+   const query=value=>{
+    search.value=value;search.oninput();
+    assert.equal(search.value,value);
+    return get(panel).children.filter(row=>!row.hidden).map(row=>row.children[0].textContent);
+   };
+   for(const term of ['Lunes a las 9','A LAS 09:00','a las 9 h revisión']){
+    assert.deepEqual(query(term),['Lunes 09:00 · SIMULADA']);
+   }
+   assert.equal(get(panel+'Reveal').hidden,true);
+   assert.deepEqual(query('lunes a las 11 : 30'),['Lunes 11:30 · SIMULADA']);
+   assert.deepEqual(query('a las 11'),[]);
+   assert.deepEqual(query('martes a las 16'),[]);
+   assert.equal(get(panel+'Reveal').hidden,false);
+   assert.equal(query('Demo 1200').length,2);
    assert.deepEqual(storage,saved);
   }finally{
    [filter.value,search.value]=before;
