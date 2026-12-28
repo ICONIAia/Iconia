@@ -1309,7 +1309,7 @@ for(const panel of ['clientBookings','adminBookings']){
     query(term);
     assert.ok(!morning.hidden&&evening.hidden);
    }
-   for(const term of ['1:30','21:30','19h']){
+   for(const term of ['1:30','21:30','19h','21:30 h','21.30h']){
     query(term);
     assert.ok(morning.hidden&&evening.hidden);
    }
@@ -1337,7 +1337,7 @@ for(const panel of ['clientBookings','adminBookings']){
     assert.deepEqual(query(term),['Lunes 09:00 · SIMULADA']);
    }
    assert.deepEqual(query('1130'),['Lunes 11:30 · SIMULADA']);
-   for(const term of ['11 h 30','11H 30','lunes 11 : 30 revisión','11\u202fh\u202f30']){
+   for(const term of ['11:30 h','11.30h','lunes 11 : 30 H revisión','11:30h','11 h 30','11H 30','lunes 11 : 30 revisión','11\u202fh\u202f30']){
     assert.deepEqual(query(term),['Lunes 11:30 · SIMULADA']);
     assert.equal(search.value,term);
    }
@@ -1354,6 +1354,8 @@ for(const panel of ['clientBookings','adminBookings']){
    filter.value='pendiente';filter.onchange();
    assert.deepEqual(query('6:00'),[]);
    assert.equal(get(panel+'Reveal').hidden,true);
+   assert.deepEqual(query('16:00 h'),[]);
+   assert.equal(get(panel+'Reveal').hidden,false);
    assert.deepEqual(query('16h'),[]);
    assert.equal(get(panel+'Reveal').hidden,false);
    assert.deepEqual(query('1600'),[]);
