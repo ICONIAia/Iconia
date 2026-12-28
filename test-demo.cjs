@@ -1201,7 +1201,7 @@ for(const panel of ['clientBookings','adminBookings'])test('El regreso sigue la 
  const period=get(panel+'Period'),search=get(panel+'Search'),filter=get(panel+'Filter');
  const old=[period.value,search.value,filter.value];
  try{
-  for(const [source,query] of [[panel,'09:00'],[other,'9 H 00'],[panel,'Lunes a las 9']]){
+  for(const [source,query] of [[panel,'09:00'],[other,'9 H 00'],[panel,'Lunes a las 9'],[other,'Lunes a las 9 de la mañana']]){
    period.value='morning';search.value=query;filter.value='cancelada';
    run("appointments=[{slot:slots[0],status:'pendiente',vehicle:'Demo',reason:'Ejemplo'}];save('iconia_appointments',appointments);render()");
    const week=get(panel+'Week');
@@ -1459,6 +1459,35 @@ for(const panel of ['clientBookings','adminBookings']){
    assert.deepEqual(storage,saved);
   }finally{
    [filter.value,search.value,period.value]=before;
+   context.previous=previous;run('appointments=previous;render()');delete context.previous;
+  }
+ });
+ test('La búsqueda en formato de 12 horas identifica la cita en '+panel,()=>{
+  const previous=run('appointments'),filter=get(panel+'Filter'),search=get(panel+'Search');
+  const before=[filter.value,search.value],saved=new Map(storage);
+  try{
+   filter.value='pendiente';
+   run("appointments=slots.map((slot,i)=>({slot,status:i===2?'cancelada':'pendiente',vehicle:'Demo',reason:'Revisión a las 4 de la tarde'}));render()");
+   const query=value=>{
+    search.value=value;search.oninput();
+    assert.equal(search.value,value);
+    return get(panel).children.filter(row=>!row.hidden).map(row=>row.children[0].textContent);
+   };
+   assert.deepEqual(query('martes a las 4 de la tarde'),[]);
+   assert.equal(get(panel+'Reveal').hidden,false);
+   filter.value='';filter.onchange();
+   for(const term of ['a las 4 de la tarde','martes 4 DE LA TARDE revisión','16:00']){
+    assert.deepEqual(query(term),['Martes 16:00 · SIMULADA']);
+   }
+   assert.deepEqual(query('jueves a las 3 : 30 de la tarde'),['Jueves 15:30 · SIMULADA']);
+   assert.deepEqual(query('11h30 de la mañana'),['Lunes 11:30 · SIMULADA']);
+   assert.deepEqual(query('12 de la tarde'),['Viernes 12:00 · SIMULADA']);
+   assert.deepEqual(query('12 de la mañana'),['Viernes 12:00 · SIMULADA']);
+   for(const term of ['4 de la mañana','a las 4','3:30 de la mañana'])
+    assert.deepEqual(query(term),[]);
+   assert.deepEqual(storage,saved);
+  }finally{
+   [filter.value,search.value]=before;
    context.previous=previous;run('appointments=previous;render()');delete context.previous;
   }
  });

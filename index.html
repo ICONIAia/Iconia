@@ -830,7 +830,14 @@ function renderBookings(target){
    .replace(/(^|\s)(\d{1,2})\s+h(?=\s|$)/g,'$1$2h')
    // «A las 9» indica la hora de la cita, aunque el motivo mencione otra hora.
    .replace(/(^|\s)a\s+las\s+(\d{1,2})(?:[h:.](\d{2})|h)?(?=\s|$)/g,
-    (_,space,hour,minutes)=>space+hour+':'+(minutes||'00'));
+    (_,space,hour,minutes)=>space+hour+':'+(minutes||'00'))
+   // En español «12 de la mañana» y «12 de la tarde» indican mediodía.
+   .replace(/(^|\s)(0?[1-9]|1[0-2])(?:[h:.]([0-5]\d)|h)?\s+de\s+la\s+(manana|tarde)(?=\s|$)/g,
+    (_,space,hour,minutes,part)=>{
+     const h=Number(hour);
+     const clockHour=part==='tarde'&&h<12?h+12:h;
+     return space+clockHour+':'+(minutes||'00');
+    });
   // Solo la frase completa filtra por franja. «Tarde» sigue buscando en el motivo.
   const tokens=query.match(/por\s+la\s+(?:manana|tarde)(?=\s|$)|\S+/g)||[];
   const terms=tokens.map(term=>{
