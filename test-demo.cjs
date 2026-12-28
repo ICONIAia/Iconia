@@ -1374,6 +1374,10 @@ test('La búsqueda cuenta solo las citas coincidentes ocultas por estado',()=>{
   context.previous=previous;run('appointments=previous;render()');delete context.previous;
  }
 });
+test('La franja cambia a las 14:00',()=>{
+ assert.equal(run("bookingPeriod('Lunes 13:59')"),'morning');
+ assert.equal(run("bookingPeriod('Lunes 14:00')"),'afternoon');
+});
 for(const panel of ['clientBookings','adminBookings']){
  test('Las horas explícitas filtran la cita y no las horas del motivo en '+panel,()=>{
   const previous=run('appointments'),filter=get(panel+'Filter'),search=get(panel+'Search');
@@ -1428,6 +1432,33 @@ for(const panel of ['clientBookings','adminBookings']){
    assert.deepEqual(storage,saved);
   }finally{
    [filter.value,search.value]=before;
+   context.previous=previous;run('appointments=previous;render()');delete context.previous;
+  }
+ });
+ test('Buscar por franja respeta el estado y la vista semanal en '+panel,()=>{
+  const previous=run('appointments'),filter=get(panel+'Filter'),search=get(panel+'Search'),period=get(panel+'Period');
+  const before=[filter.value,search.value,period.value],saved=new Map(storage);
+  try{
+   filter.value='pendiente';period.value='morning';search.value='';
+   run("appointments=slots.slice(0,3).map((slot,i)=>({slot,status:i===2?'cancelada':'pendiente',vehicle:'Demo',reason:'Revisión por la tarde'}));render()");
+   const query=value=>{
+    search.value=value;search.oninput();
+    assert.equal(search.value,value);
+    return get(panel).children.filter(row=>!row.hidden).map(row=>row.children[0].textContent);
+   };
+   assert.equal(query('Lunes POR LA MAÑANA').length,2);
+   assert.deepEqual(query('por  la manana 11:30'),['Lunes 11:30 · SIMULADA']);
+   assert.deepEqual(query('por la tarde'),[]);
+   assert.equal(get(panel+'Reveal').hidden,false);
+   assert.deepEqual(query('lunes por la tarde'),[]);
+   assert.equal(get(panel+'Reveal').hidden,true);
+   filter.value='';filter.onchange();
+   assert.deepEqual(query('martes por la tarde revisión'),['Martes 16:00 · SIMULADA']);
+   assert.equal(query('tarde').length,3);
+   assert.equal(period.value,'morning');
+   assert.deepEqual(storage,saved);
+  }finally{
+   [filter.value,search.value,period.value]=before;
    context.previous=previous;run('appointments=previous;render()');delete context.previous;
   }
  });

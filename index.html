@@ -572,6 +572,9 @@ function renderDailyOccupancy(free){
  }
 }
 const weeklyVisits=new Map();
+function bookingPeriod(slot){
+ return slot.slice(-5)<'14:00'?'morning':'afternoon';
+}
 function renderBookings(target){
  const lastVisit=weeklyVisits.get(target);
  let resumeVisit;
@@ -762,7 +765,7 @@ function renderBookings(target){
    };
    item.append(view);
   }
-  const part=slot.slice(-5)<'14:00'?'morning':'afternoon';
+  const part=bookingPeriod(slot);
   weekItems.push({item,isFree,part});
   week.append(item);
  }
@@ -828,13 +831,17 @@ function renderBookings(target){
    // «A las 9» indica la hora de la cita, aunque el motivo mencione otra hora.
    .replace(/(^|\s)a\s+las\s+(\d{1,2})(?:[h:.](\d{2})|h)?(?=\s|$)/g,
     (_,space,hour,minutes)=>space+hour+':'+(minutes||'00'));
-  const terms=query.split(/\s+/).filter(Boolean).map(term=>{
+  // Solo la frase completa filtra por franja. «Tarde» sigue buscando en el motivo.
+  const tokens=query.match(/por\s+la\s+(?:manana|tarde)(?=\s|$)|\S+/g)||[];
+  const terms=tokens.map(term=>{
+   if(term.startsWith('por')&&/\s/.test(term))return {part:term.endsWith('tarde')?'afternoon':'morning'};
    const time=term.replace(/^(\d{1,2})h$/,'$1:00').match(/^(\d{1,2})[.h:]?(\d{2})$/);
    return {term,hour:time?time[1].padStart(2,'0')+':'+time[2]:null};
   });
   let visible=0,hiddenMatches=0;
   for(const {row,status,keywords,slot} of rows){
-   const matches=terms.every(({term,hour})=>{
+   const matches=terms.every(({term,hour,part})=>{
+    if(part)return bookingPeriod(slot)===part;
     if(!hour)return keywords.includes(term)||slot.includes(term);
     // Con h o dos puntos se pide la hora de la cita. Un número también puede ser un modelo.
     return slot.endsWith(' '+hour)||(!/[h:]/.test(term)&&keywords.includes(term));
@@ -860,7 +867,7 @@ function renderBookings(target){
   }
   const searchHint=hiddenMatches?
    'Hay '+hiddenMatches+(hiddenMatches===1?' coincidencia':' coincidencias')+' en «'+otherState+'».':
-   'Sin coincidencias. Prueba con otro día, hora, vehículo o motivo.';
+   'Sin coincidencias. Prueba con otro día, hora, vehículo o motivo, o escribe «por la tarde».';
   const state=filter.value==='pendiente'?'pendientes':'canceladas';
   const total=filter.value?inState+' '+(inState===1?filter.value:state):rows.length;
   const matchesText=visible+' de '+total;
