@@ -1815,6 +1815,34 @@ test('Los cambios de hora sobreviven a notificaciones ajenas a la agenda',()=>{
   delete context.priorPanelState;
  }
 });
+test('Cliente mantiene el aviso de datos incompletos al sincronizar y deshacer',()=>{
+ const key='iconia_config',previous=storage.get(key),initial=run('cfg'),ask=context.confirm;
+ const form=get('config'),status=get('configStatus'),hours=form.elements.hours;
+ const oldFocus=hours.focus;
+ try{
+  context.confirm=()=>true;
+  hours.focus=()=>{};
+  const incomplete=JSON.stringify({...initial,hours:'   '});
+  storage.set(key,incomplete);
+  for(const handler of storageHandlers)handler({key});
+  assert.match(status.textContent,/otra pestaña.*Completa Horario/);
+  for(const id of ['undo-hours','undoConfig']){
+   hours.value='Lunes';form.oninput();
+   assert.doesNotMatch(status.textContent,/Completa/);
+   get(id).onclick();
+   assert.match(status.textContent,/Completa Horario antes de guardar/);
+   assert.equal(get('fixConfig').hidden,false);
+   form.oninput();
+   assert.match(status.textContent,/Completa Horario/);
+   assert.equal(storage.get(key),incomplete);
+  }
+ }finally{
+  context.confirm=ask;hours.focus=oldFocus;
+  if(previous===undefined)storage.delete(key);else storage.set(key,previous);
+  context.savedCfg=initial;run('cfg=savedCfg;fillConfigForm()');delete context.savedCfg;
+  status.textContent='';
+ }
+});
 test('Cliente conserva los horarios externos al guardar un nombre editado en otra pestaña',()=>{
  const form=get('config'),key='iconia_config',previous=storage.get(key),initial=run('cfg');
  const ask=context.confirm,data=context.FormData;

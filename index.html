@@ -380,9 +380,11 @@ function updateConfigCounts(missing=[],externalChange=false){
  updateExitWarning();
  return changed;
 }
-function fillConfigForm(){
+function fillConfigForm(message=''){
  for(const key of configKeys)el('config').elements[key].value=String(cfg[key]||'');
- updateConfigCounts();
+ const missing=[];
+ updateConfigCounts(missing);
+ el('configStatus').textContent=[message,missingConfigNotice(missing)].filter(Boolean).join(' ');
 }
 fillConfigForm();
 for(const key of configKeys){
@@ -393,7 +395,7 @@ for(const key of configKeys){
   field.value=String(cfg[key]||'');
   const missing=[];
   const changed=updateConfigCounts(missing);
-  const notice=changed?draftConfigNotice(missing,'Quedan cambios sin guardar.'):'';
+  const notice=draftConfigNotice(missing,changed?'Quedan cambios sin guardar.':'');
   el('configStatus').textContent='Se ha recuperado «'+configLabels[key]+'».'+
    (notice?' '+notice:'')+(configTemporary?' La configuración sigue siendo temporal.':'');
   field.focus();
@@ -401,10 +403,9 @@ for(const key of configKeys){
 }
 el('undoConfig').onclick=()=>{
  if(!updateConfigCounts()||!confirm('¿Descartar las ediciones del formulario y recuperar la configuración activa?'))return;
- fillConfigForm();
- el('configStatus').textContent=configTemporary?
+ fillConfigForm(configTemporary?
   'Ediciones descartadas. La configuración sigue siendo temporal.':
-  'Ediciones descartadas. Se ha recuperado la configuración activa.';
+  'Ediciones descartadas. Se ha recuperado la configuración activa.');
  el('config').elements.name.focus?.();
 };
 el('fixConfig').onclick=()=>{
@@ -415,8 +416,8 @@ el('fixConfig').onclick=()=>{
 el('config').oninput=()=>{
  const status=el('configStatus'),missing=[];
  const changed=updateConfigCounts(missing);
- const notice=changed?draftConfigNotice(missing,'Hay cambios sin guardar.'):
-  configTemporary?'Configuración temporal; almacenamiento no disponible.':'';
+ const notice=draftConfigNotice(missing,changed?'Hay cambios sin guardar.':
+  configTemporary?'Configuración temporal; almacenamiento no disponible.':'');
  if(status.textContent!==notice)status.textContent=notice;
 };
 el('config').onsubmit=e=>{e.preventDefault();const candidate=Object.fromEntries([...new FormData(e.target)].map(([k,v])=>[k,String(v).trim()]));
@@ -1123,8 +1124,7 @@ window.addEventListener('storage',event=>{
  if(updateConfigCounts(missing,true)){
   el('configStatus').textContent=draftConfigNotice(missing);
  }else{
-  fillConfigForm();
-  el('configStatus').textContent='Configuración actualizada desde otra pestaña.';
+  fillConfigForm('Configuración actualizada desde otra pestaña.');
  }
 });
 function clearData(){if(!confirm('¿Borrar las solicitudes de ejemplo de este navegador?'))return;leads=[];appointments=[];save('iconia_leads',leads);save('iconia_appointments',appointments);render();renderAgenda()}
