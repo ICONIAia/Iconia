@@ -179,6 +179,36 @@ for(const panel of ['clientBookings','adminBookings'])test('Intro enfoca la prim
   context.previous=before;run('appointments=previous;render()');delete context.previous;
  }
 });
+for(const panel of ['clientBookings','adminBookings'])test('Las flechas saltan citas ocultas y respetan los extremos en '+panel,()=>{
+ const before=run('appointments'),saved=Array.from(storage);
+ const search=get(panel+'Search'),filter=get(panel+'Filter'),old=[search.value,filter.value,search.focus];
+ try{
+  search.value='Demo';filter.value='pendiente';
+  run("appointments=slots.slice(0,4).map((slot,i)=>({slot,status:i===3?'cancelada':'pendiente',vehicle:i===1?'Otro':'Demo',reason:'Ejemplo'}));render()");
+  const rows=get(panel).children,titles=rows.map(row=>row.children[0]);
+  const select=rows[0].children.at(-4);
+  select.value=run('slots[4]');select.onchange();
+  let active=search,handled=0;
+  for(const node of [search,...titles])node.focus=()=>{active.onblur?.();active=node};
+  const press=(key,extra={})=>active.onkeydown({key,preventDefault(){handled++},...extra});
+  press('Enter');press('ArrowUp');
+  for(const extra of [{shiftKey:true},{isComposing:true},{repeat:true},{defaultPrevented:true}])
+   press('ArrowDown',extra);
+  assert.equal(active,titles[0]);
+  press('ArrowDown');press('ArrowDown');
+  assert.equal(active,titles[2]);
+  press('ArrowUp');
+  assert.equal(active,titles[0]);
+  press('Escape');
+  assert.equal(active,search);
+  assert.equal(handled,4);
+  assert.deepEqual([search.value,filter.value,select.value],['Demo','pendiente',run('slots[4]')]);
+  assert.deepEqual(Array.from(storage),saved);
+ }finally{
+  [search.value,filter.value,search.focus]=old;
+  context.priorBookings=before;run('appointments=priorBookings;render()');delete context.priorBookings;
+ }
+});
 for(const panel of ['clientBookings','adminBookings'])test('Escape desde el resultado regresa al buscador sin perder filtros en '+panel,()=>{
  const before=run('appointments'),saved=Array.from(storage);
  const search=get(panel+'Search'),filter=get(panel+'Filter'),old=[search.value,filter.value,search.focus];
