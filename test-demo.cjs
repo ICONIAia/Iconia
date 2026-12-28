@@ -891,7 +891,7 @@ for(const panel of ['clientBookings','adminBookings'])test('Quitar búsqueda rec
  const old=[search.value,filter.value,search.focus];
  try{
   search.value='';filter.value='';
-  run("appointments=slots.slice(0,4).map((slot,i)=>({slot,status:i<2?'pendiente':'cancelada',vehicle:i%2?'Otro':'Demo',reason:'Ejemplo'}));render()");
+  run("appointments=slots.slice(0,4).map((slot,i)=>({slot,status:i<2?'pendiente':'cancelada',vehicle:i%2?'Otro':'Demo',reason:'Ejemplo'+i}));render()");
   const rows=get(panel).children,select=rows[1].children.at(-4);
   select.value=run('slots[4]');select.onchange();
   const visible=()=>rows.map(row=>!row.hidden);
@@ -900,7 +900,11 @@ for(const panel of ['clientBookings','adminBookings'])test('Quitar búsqueda rec
   for(const state of ['pendiente','cancelada']){
    filter.value=state;filter.onchange();
    const pending=state==='pendiente';
+   const results=get(panel+'Results'),total='1 de 2 '+state+'s';
+   search.value=pending?'Ejemplo0':'Ejemplo2';search.oninput();
+   assert.equal(results.textContent,'Citas simuladas encontradas: '+total);
    search.value='Demo';search.oninput();
+   assert.equal(results.textContent,'Citas simuladas visibles: '+total+'. Hay 1 coincidencia en «'+(pending?'Canceladas':'Pendientes')+'».');
    assert.deepEqual(visible(),[pending,false,!pending,false]);
    assert.equal(clear.hidden,false);
    clear.onclick();
@@ -1004,7 +1008,7 @@ for(const panel of ['clientBookings','adminBookings'])test('Buscar citas sin til
   otherSearch.value='';otherSearch.oninput();
   filter.value='cancelada';filter.onchange();assert.equal(reset.disabled,false);
   query('aceite');assert.equal(visible(panel),1);
-  assert.match(get(panel+'Results').textContent,/1 de 2/);
+  assert.match(get(panel+'Results').textContent,/1 de 1 cancelada$/);
   run('render()');assert.equal(visible(panel),1);
   assert.equal(get(panel+'Summary').textContent,summary);
   query('');filter.value='';filter.onchange();assert.equal(visible(panel),2);

@@ -859,9 +859,11 @@ function renderBookings(target){
    'Hay '+hiddenMatches+(hiddenMatches===1?' coincidencia':' coincidencias')+' en «'+otherState+'».':
    'Sin coincidencias. Prueba con otro día, hora, vehículo o motivo.';
   const state=filter.value==='pendiente'?'pendientes':'canceladas';
+  const total=filter.value?inState+' '+(inState===1?filter.value:state):rows.length;
+  const matchesText=visible+' de '+total;
   const text=!rows.length?'No hay solicitudes ficticias guardadas. Para simular una cita, abre la demo del taller y pulsa «Pedir cita». Usa solo datos ficticios.':
-   terms.length&&visible&&hiddenMatches?'Citas simuladas visibles: '+visible+'. '+searchHint:
-   terms.length?(visible?'Citas simuladas encontradas: '+visible+' de '+rows.length:
+   terms.length&&visible&&hiddenMatches?'Citas simuladas visibles: '+matchesText+'. '+searchHint:
+   terms.length?(visible?'Citas simuladas encontradas: '+matchesText:
    searchHint):
    !filter.value?'':visible?'Citas '+state+' en esta demo: '+visible:
    'No hay citas '+state+' en esta demo. Elige «Todas las citas» para ver el historial.'+
