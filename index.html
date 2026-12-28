@@ -339,7 +339,7 @@ function draftConfigNotice(missing,fallback){
 }
 function hasConfigContent(value){
  // Comprobar sin modificar los caracteres que unen emojis o dan formato al texto.
- return /[^\s\p{Default_Ignorable_Code_Point}\p{Cf}]/u.test(value||'');
+ return /[^\s\u2800\p{Default_Ignorable_Code_Point}\p{Cf}]/u.test(value||'');
 }
 function updateConfigCounts(missing=[],externalChange=false){
  const edited=[];

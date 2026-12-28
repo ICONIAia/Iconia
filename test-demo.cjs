@@ -1344,7 +1344,7 @@ test('Cliente salta al primer campo pendiente sin guardar ni borrar el borrador'
  const keys=['name','hours','services','contact'],fields=keys.map(k=>form.elements[k]);
  const original=fields.map(f=>f.focus),visited=[];
  try{
-  fields.forEach((f,i)=>{f.value=i%2?'':'\u200b';f.focus=()=>visited.push(i)});
+  fields.forEach((f,i)=>{f.value=i%2?'':'\u2800';f.focus=()=>visited.push(i)});
   form.oninput();
   for(const [i,label] of ['Nombre del negocio','Horario','Servicios','Contacto'].entries()){
    assert.equal(jump.hidden,false);
@@ -1421,7 +1421,7 @@ test('Cliente rechaza valores invisibles sin alterar emojis ni texto con formato
   context.FormData=function(){return Object.entries(form.elements).map(([k,f])=>[k,f.value])};
   for(const key of run('configKeys')){
    const field=form.elements[key];
-   for(const value of ['\u200b','\u2060',' \u00a0\u200d\ufe0f ','\u200e']){
+   for(const value of ['\u200b','\u2060',' \u00a0\u200d\ufe0f ','\u200e','\u2800',' \u2800\u200b ']){
     field.value=value;form.oninput();
     assert.equal(field.ariaInvalid,'true');
     form.onsubmit({target:form,preventDefault(){}});
@@ -1429,7 +1429,7 @@ test('Cliente rechaza valores invisibles sin alterar emojis ni texto con formato
     assert.equal(storage.get('iconia_config'),previous);
     assert.equal(run('cfg'),active);
    }
-   for(const value of ['👩‍💻','Demo\u200bB']){
+   for(const value of ['👩‍💻','Demo\u200bB','⠁\u2800⠃']){
     field.value=value;form.oninput();
     assert.equal(field.ariaInvalid,'false');
     assert.equal(field.value,value);
