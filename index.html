@@ -411,7 +411,11 @@ el('undoConfig').onclick=()=>{
 el('fixConfig').onclick=()=>{
  const fields=el('config').elements;
  const first=configKeys.find(key=>!hasConfigContent(fields[key].value));
- if(first)fields[first].focus();
+ if(!first)return;
+ const field=fields[first];
+ field.focus();
+ // Los caracteres invisibles también cuentan para maxlength.
+ if(field.value&&!hasConfigContent(field.value))field.select?.();
 };
 el('config').oninput=()=>{
  const status=el('configStatus'),missing=[];

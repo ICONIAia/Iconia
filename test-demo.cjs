@@ -1350,6 +1350,35 @@ test('Probar asistente indica qué falta antes de guardar y se actualiza al desh
   run('fillConfigForm()');get('configStatus').textContent='';
  }
 });
+test('Ir a permite sustituir un campo lleno de caracteres invisibles sin tocar el borrador',()=>{
+ const form=get('config'),jump=get('fixConfig'),saved=Array.from(storage);
+ const {name,services,hours}=form.elements;
+ const original=[name,services,hours].map(field=>[field,field.focus,field.select]);
+ const events=[];
+ try{
+  for(const [field] of original){
+   field.focus=()=>events.push(['foco',field]);
+   field.select=()=>events.push(['selección',field]);
+  }
+  name.value=' '.repeat(80);
+  services.value='\u200b'.repeat(500);
+  hours.value='Lunes de ejemplo';
+  form.oninput();
+  for(const field of [name,services]){
+   const value=field.value;
+   jump.onclick();
+   assert.deepEqual(events.splice(0),[['foco',field],['selección',field]]);
+   assert.equal(field.value,value);
+   field.value='Demo';form.oninput();
+  }
+  assert.equal(jump.hidden,true);
+  assert.equal(hours.value,'Lunes de ejemplo');
+  assert.deepEqual(Array.from(storage),saved);
+ }finally{
+  for(const [field,focus,select] of original)Object.assign(field,{focus,select});
+  run('fillConfigForm()');get('configStatus').textContent='';
+ }
+});
 test('Cliente salta al primer campo pendiente sin guardar ni borrar el borrador',()=>{
  const form=get('config'),jump=get('fixConfig'),saved=Array.from(storage);
  const keys=['name','hours','services','contact'],fields=keys.map(k=>form.elements[k]);
