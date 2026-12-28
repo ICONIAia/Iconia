@@ -2096,12 +2096,44 @@ test('Restaurante móvil distingue comensales, horarios y contacto',()=>{
    chat.onkeydown({...home,key:'Escape'});
    assert.equal(writing,1);
    assert.equal(last['aria-describedby'],'latestHelp');
-   assert.equal(last['aria-keyshortcuts'],'Home Escape');
+   assert.equal(last['aria-keyshortcuts'],'ArrowLeft ArrowRight Home Escape');
    last.removeAttribute=name=>{delete last[name]};
    last.onblur();
    assert.equal(last['aria-keyshortcuts'],undefined);
    assert.equal(last['aria-describedby'],undefined);
    assert.equal(nodes.input.value,draft);
+  });
+  test('Las flechas recorren mensajes sin salir del historial ni alterar el borrador',()=>{
+   const chat=nodes['#chat'],log=nodes['#log'],draft=nodes.input.value;
+   const first=doc.createElement('p'),last=doc.createElement('div');
+   const original=log.children.slice();
+   let active,handled=0;
+   try{
+    log.replaceChildren(first,last);
+    first.nextElementSibling=last;last.previousElementSibling=first;
+    for(const node of [first,last]){
+     node.removeAttribute=name=>{delete node[name]};
+     node.focus=()=>{active?.onblur?.();active=node};
+    }
+    nodes['#latestMessage'].onclick();
+    const press=(key,extra={})=>chat.onkeydown({key,target:active,preventDefault(){handled++},...extra});
+    press('ArrowRight');
+    for(const extra of [{target:doc.createElement('a')},{shiftKey:true},{isComposing:true},{repeat:true}])
+     press('ArrowLeft',extra);
+    assert.equal(handled,0);
+    press('ArrowLeft');
+    assert.equal(active,first);
+    assert.equal(last['aria-describedby'],undefined);
+    press('ArrowLeft');
+    assert.equal(handled,1);
+    press('ArrowRight');
+    assert.equal(active,last);
+    assert.equal(handled,2);
+    assert.equal(first['aria-keyshortcuts'],undefined);
+    assert.equal(nodes.input.value,draft);
+   }finally{
+    active?.onblur?.();log.replaceChildren(...original);
+   }
   });
   nodes.input.value='Texto ficticio que no se comparte';
   await nodes['#copySector'].onclick();
