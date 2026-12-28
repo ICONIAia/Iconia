@@ -1800,6 +1800,12 @@ test('Los accesos por teclado caben entre los márgenes seguros de la demo',()=>
  assert.ok(shortcuts.includes('overflow-wrap:anywhere'));
  assert.ok(shortcuts.includes('white-space:normal'));
 });
+test('Mensaje conserva espacio para escribir y Enviar puede pasar a otra línea',()=>{
+ const css=fs.readFileSync('movil/index.html','utf8').split('<style>')[1].split('</style>')[0];
+ assert.match(css,/footer form\{[^}]*flex-wrap:wrap/);
+ assert.match(css,/footer input\{[^}]*flex:1 1 calc\(12ch \+ 28px\)/);
+ assert.match(css,/footer form button\{[^}]*max-width:100%[^}]*overflow-wrap:anywhere/);
+});
 test('La demo móvil mantiene márgenes seguros y acceso al formulario con poca altura',()=>{
  const mobile=fs.readFileSync('movil/index.html','utf8');
  const css=mobile.split('<style>')[1].split('</style>')[0];
