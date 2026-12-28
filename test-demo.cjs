@@ -179,6 +179,36 @@ for(const panel of ['clientBookings','adminBookings'])test('Intro enfoca la prim
   context.previous=before;run('appointments=previous;render()');delete context.previous;
  }
 });
+for(const panel of ['clientBookings','adminBookings'])test('Escape desde el resultado regresa al buscador sin perder filtros en '+panel,()=>{
+ const before=run('appointments'),saved=Array.from(storage);
+ const search=get(panel+'Search'),filter=get(panel+'Filter'),old=[search.value,filter.value,search.focus];
+ try{
+  search.value='Demo';filter.value='';
+  run("appointments=['pendiente','cancelada'].map((status,i)=>({slot:slots[i],status,vehicle:'Demo',reason:'Ejemplo'}));render()");
+  let active;
+  search.focus=()=>{active=search};
+  for(const [i,state] of ['pendiente','cancelada'].entries()){
+   filter.value=state;filter.onchange();
+   const title=get(panel).children[i].children[0];
+   title.focus=()=>{active=title};
+   let handled=0;
+   const esc={key:'Escape',preventDefault(){handled++}};
+   search.onkeydown({...esc,key:'Enter'});
+   for(const extra of [{isComposing:true},{repeat:true},{shiftKey:true},{defaultPrevented:true}])
+    title.onkeydown({...esc,...extra});
+   assert.equal(active,title);
+   title.onkeydown(esc);
+   assert.equal(active,search);
+   assert.equal(handled,2);
+   search.onkeydown({...esc,repeat:true});
+   assert.deepEqual([search.value,filter.value],['Demo',state]);
+  }
+  assert.deepEqual(Array.from(storage),saved);
+ }finally{
+  [search.value,filter.value,search.focus]=old;
+  context.priorBookings=before;run('appointments=priorBookings;render()');delete context.priorBookings;
+ }
+});
 for(const panel of ['clientBookings','adminBookings'])test('Revisar el cambio visible antes de limpiar filtros en '+panel,()=>{
  const previous=run('appointments'),backup=new Map(storage);
  const button=get(panel+'Review'),search=get(panel+'Search'),filter=get(panel+'Filter');

@@ -877,12 +877,18 @@ function renderBookings(target){
   search.focus?.();
  }
  clearSearch.onclick=removeQuery;
+ let searchResult;
  search.onkeydown=event=>{
-  if(event.isComposing||!search.value)return;
+  if(event.isComposing||event.defaultPrevented||!search.value)return;
+  if(event.repeat&&event.key==='Escape'){
+   event.preventDefault();
+   return;
+  }
   if(event.key==='Enter'&&search.value.trim()){
    const first=rows.find(item=>!item.row.hidden);
    if(!first)return;
    event.preventDefault();
+   searchResult=first.title;
    first.title.focus({preventScroll:true});
    first.title.scrollIntoView({block:'center'});
    return;
@@ -903,18 +909,27 @@ function renderBookings(target){
  for(const a of ordered){let d=document.createElement('div');
  const title=document.createElement('strong');
  title.tabIndex=-1;
+ title.onblur=()=>{if(searchResult===title)searchResult=null};
+ title.onkeydown=event=>{
+  if(event.key!=='Escape'||event.defaultPrevented||event.repeat||event.isComposing||
+     event.altKey||event.ctrlKey||event.metaKey||event.shiftKey)return;
+  if(searchResult===title){
+   event.preventDefault();
+   searchResult=null;
+   search.focus();
+   return;
+  }
+  const match=pendingRows.get(a.slot);
+  if(match?.title!==title||match.back.hidden||returnButton!==match.back)return;
+  event.preventDefault();
+  match.back.onclick();
+ };
  rows.push({row:d,title,status:a.status,slot:normalize(a.slot),keywords:normalize([a.vehicle,a.reason].join(' '))});d.className='record';title.textContent=a.slot+' · SIMULADA';let p=document.createElement('p');p.textContent=a.vehicle+' · '+a.reason+' · '+(a.status==='cancelada'?'Cancelada':'Pendiente de ejemplo');d.append(title,p);if(a.status==='pendiente'){
  const back=document.createElement('button');
  back.type='button';
  back.className='secondary';
  labelReturn(back,a.slot);
  back.hidden=true;
- title.onkeydown=event=>{
-  if(back.hidden||returnButton!==back||event.key!=='Escape'||event.defaultPrevented||
-     event.repeat||event.isComposing||event.altKey||event.ctrlKey||event.metaKey||event.shiftKey)return;
-  event.preventDefault();
-  back.onclick();
- };
  d.append(back);
  pendingRows.set(a.slot,{row:d,title,record:a,back});
  let b=document.createElement('button');b.className='secondary';b.textContent='Cancelar solicitud de ejemplo';
