@@ -1765,6 +1765,28 @@ test('Último mensaje queda junto al aviso, fuera del historial y del formulario
  assert.ok(page.includes('.messageTools{display:flex'));
  assert.ok(page.includes('.messageTools #latestMessage{max-width:42%'));
 });
+test('El foco de la demo contrasta con la cabecera y los fondos claros',()=>{
+ const css=fs.readFileSync('movil/index.html','utf8').split('<style>')[1].split('</style>')[0];
+ const luminance=hex=>{
+  const [r,g,b]=hex.slice(1).match(/../g).map(pair=>parseInt(pair,16)/255)
+   .map(v=>v<=0.04045?v/12.92:((v+0.055)/1.055)**2.4);
+  return 0.2126*r+0.7152*g+0.0722*b;
+ };
+ const contrast=(a,b)=>{
+  const x=luminance(a),y=luminance(b);
+  return (Math.max(x,y)+0.05)/(Math.min(x,y)+0.05);
+ };
+ const rule=css.match(/button:focus-visible[^{]*\{[^}]+\}/)[0];
+ const outer=rule.match(/outline:3px solid (#[0-9a-f]{6})/)[1];
+ const inner=rule.match(/box-shadow:0 0 0 2px (#[0-9a-f]{6})/)?.[1];
+ for(const bg of ['#0b292f','#16544e','#474478','#ffffff','#dbfaf2','#e6e1ff','#fafcfc']){
+  assert.ok([outer,inner].some(color=>color&&contrast(color,bg)>=3),'Foco sobre '+bg);
+ }
+ assert.ok(contrast(inner,outer)>=3);
+ for(const tag of ['a','input','button','select'])assert.ok(rule.includes(tag+':focus-visible'));
+ assert.ok(css.includes('@media(forced-colors:active)'));
+ assert.ok(css.includes('outline-color:Highlight'));
+});
 test('Los accesos por teclado caben entre los márgenes seguros de la demo',()=>{
  const css=fs.readFileSync('movil/index.html','utf8').split('<style>')[1].split('</style>')[0];
  const shortcuts=css.split('#skipMessage,#reviewChat{')[1].split('}')[0];
