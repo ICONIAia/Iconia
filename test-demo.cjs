@@ -1800,6 +1800,16 @@ test('Los accesos por teclado caben entre los márgenes seguros de la demo',()=>
  assert.ok(shortcuts.includes('overflow-wrap:anywhere'));
  assert.ok(shortcuts.includes('white-space:normal'));
 });
+test('La demo solicita ajustar el contenido al teclado virtual sin restringir el zoom',()=>{
+ const mobile=fs.readFileSync('movil/index.html','utf8');
+ const tags=[...mobile.matchAll(/<meta name="viewport" content="([^"]+)"/g)];
+ assert.equal(tags.length,1);
+ const options=tags[0][1].split(',').map(value=>value.trim());
+ for(const option of ['width=device-width','initial-scale=1','viewport-fit=cover','interactive-widget=resizes-content'])
+  assert.ok(options.includes(option),option);
+ assert.doesNotMatch(tags[0][1],/maximum-scale|user-scalable/);
+ assert.match(mobile,/main\{[^}]*height:100dvh/);
+});
 test('Mensaje conserva espacio para escribir y Enviar puede pasar a otra línea',()=>{
  const css=fs.readFileSync('movil/index.html','utf8').split('<style>')[1].split('</style>')[0];
  assert.match(css,/footer form\{[^}]*flex-wrap:wrap/);
