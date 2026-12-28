@@ -1267,6 +1267,17 @@ test('La demo enlaza a las tarifas de IconIA sin compartir la consulta',()=>{
  assert.equal(html.split('id="tarifas"').length,2);
  assert.match(html,/id="tarifas"><h2>Planes mensuales<\/h2><p>7 días de prueba cuando el servicio esté operativo\.<br>Sin tarjeta ni renovación automática\./);
 });
+test('Cliente separa los nombres de los campos de los contadores y avisos dinámicos',()=>{
+ const labels={name:'Nombre del negocio',hours:'Horario',services:'Servicios',contact:'Contacto'};
+ for(const [key,label] of Object.entries(labels)){
+  const id='config-label-'+key;
+  assert.equal(html.split('id="'+id+'"').length,2);
+  assert.ok(html.includes('<span id="'+id+'">'+label+'</span>'));
+  const field=html.match(new RegExp('<(?:input|textarea) name="'+key+'"[^>]*>'))[0];
+  assert.ok(field.includes('aria-labelledby="'+id+'"'));
+  assert.ok(field.includes('aria-describedby="count-'+key+'"'));
+ }
+});
 test('Cliente muestra límites compatibles con el guardado y distingue ediciones locales',()=>{
  const form=get('config'),status=get('configStatus'),original=run('cfg'),oldFormData=context.FormData;
  const previous=storage.get('iconia_config');
