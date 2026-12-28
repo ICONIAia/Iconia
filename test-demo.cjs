@@ -237,6 +237,25 @@ for(const panel of ['clientBookings','adminBookings'])test('Las flechas saltan c
   context.priorBookings=before;run('appointments=priorBookings;render()');delete context.priorBookings;
  }
 });
+for(const panel of ['clientBookings','adminBookings'])test('El buscador respeta atajos modificados y no repite Intro en '+panel,()=>{
+ const before=run('appointments'),search=get(panel+'Search'),filter=get(panel+'Filter');
+ const old=[search.value,filter.value,search.focus];
+ try{
+  search.value='Demo';filter.value='pendiente';
+  run("appointments=[{slot:slots[0],status:'pendiente',vehicle:'Demo',reason:'Ejemplo'}];render()");
+  const unexpected=()=>assert.fail('El buscador interceptó un atajo externo');
+  search.focus=get(panel).children[0].children[0].focus=unexpected;
+  for(const key of ['Escape','Enter']){
+   for(const flag of ['ctrlKey','metaKey','altKey','shiftKey','isComposing','defaultPrevented'])
+    search.onkeydown({key,[flag]:true,preventDefault:unexpected});
+  }
+  search.onkeydown({key:'Enter',repeat:true,preventDefault:unexpected});
+  assert.deepEqual([search.value,filter.value],['Demo','pendiente']);
+ }finally{
+  [search.value,filter.value,search.focus]=old;
+  context.priorBookings=before;run('appointments=priorBookings;render()');delete context.priorBookings;
+ }
+});
 for(const panel of ['clientBookings','adminBookings'])test('Escape desde el resultado regresa al buscador sin perder filtros en '+panel,()=>{
  const before=run('appointments'),saved=Array.from(storage);
  const search=get(panel+'Search'),filter=get(panel+'Filter'),old=[search.value,filter.value,search.focus];

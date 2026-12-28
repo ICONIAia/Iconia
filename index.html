@@ -886,9 +886,11 @@ function renderBookings(target){
   title.scrollIntoView({block:'center'});
  }
  search.onkeydown=event=>{
-  if(event.isComposing||event.defaultPrevented||!search.value)return;
-  if(event.repeat&&event.key==='Escape'){
-   event.preventDefault();
+  if(event.isComposing||event.defaultPrevented||!search.value||
+     event.altKey||event.ctrlKey||event.metaKey||event.shiftKey)return;
+  if(event.repeat){
+   // Escape mantenido al volver de una cita no debe vaciar el campo de búsqueda.
+   if(event.key==='Escape')event.preventDefault();
    return;
   }
   if(event.key==='Enter'&&search.value.trim()){
