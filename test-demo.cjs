@@ -148,6 +148,36 @@ for(const panel of ['clientBookings','adminBookings'])test('Borradores de horari
   context.previousBookings=previous;run('appointments=previousBookings;render()');delete context.previousBookings;
  }
 });
+for(const panel of ['clientBookings','adminBookings'])test('Intro sin coincidencias enfoca la ayuda y Escape conserva la búsqueda en '+panel,()=>{
+ const before=run('appointments'),saved=Array.from(storage);
+ const search=get(panel+'Search'),filter=get(panel+'Filter'),results=get(panel+'Results');
+ const old=[search.value,filter.value,search.focus,results.focus];
+ try{
+  search.value='inexistente';filter.value='pendiente';
+  run("appointments=[{slot:slots[0],status:'pendiente',vehicle:'Demo',reason:'Ejemplo'}];render()");
+  const focus=[];
+  results.focus=()=>focus.push('ayuda');
+  search.focus=()=>focus.push('buscar');
+  let handled=0;
+  const enter={key:'Enter',preventDefault(){handled++}};
+  search.onkeydown(enter);
+  assert.deepEqual(focus,['ayuda']);
+  assert.match(results.textContent,/Sin coincidencias/);
+  assert.equal(results['aria-keyshortcuts'],'Escape');
+  assert.doesNotMatch(results['aria-description'],/Intro/);
+  results.onkeydown({...enter,currentTarget:results});
+  results.onkeydown({...enter,key:'Escape',currentTarget:results});
+  assert.deepEqual(focus,['ayuda','buscar']);
+  assert.equal(handled,2);
+  assert.deepEqual([search.value,filter.value],['inexistente','pendiente']);
+  search.value='Demo';search.oninput();
+  assert.equal(results['aria-keyshortcuts'],'Enter Escape');
+  assert.deepEqual(Array.from(storage),saved);
+ }finally{
+  [search.value,filter.value,search.focus,results.focus]=old;
+  context.previous=before;run('appointments=previous;render()');delete context.previous;
+ }
+});
 for(const panel of ['clientBookings','adminBookings'])test('Intro enfoca la primera cita visible sin modificarla en '+panel,()=>{
  const before=run('appointments'),saved=Array.from(storage);
  const search=get(panel+'Search'),filter=get(panel+'Filter'),old=[search.value,filter.value];
@@ -166,7 +196,7 @@ for(const panel of ['clientBookings','adminBookings'])test('Intro enfoca la prim
    search.value=value;search.oninput();
    search.onkeydown({key:'Enter',isComposing,preventDefault:()=>prevented++});
   };
-  enter('  ');enter('inexistente');enter('Demo',true);
+  enter('  ');enter('inexistente',true);enter('Demo',true);
   assert.equal(prevented,0);
   enter('Demo');
   filter.value='cancelada';filter.onchange();enter('Demo');
@@ -1016,7 +1046,7 @@ for(const panel of ['clientBookings','adminBookings'])test('Quitar la búsqueda 
   assert.equal(first.hidden,false);assert.ok(second.hidden);
   query('inexistente');
   const event={key:'Escape',preventDefault:()=>prevented++};
-  search.onkeydown({...event,isComposing:true});search.onkeydown({...event,key:'Enter'});
+  search.onkeydown({...event,isComposing:true});search.onkeydown({...event,key:'Enter',repeat:true});
   assert.equal(search.value,'inexistente');
   search.onkeydown(event);search.onkeydown(event);
   assert.equal(prevented,1);assert.equal(search.value,'');assert.ok(clear.hidden);

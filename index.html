@@ -807,8 +807,6 @@ function renderBookings(target){
  results.tabIndex=-1;
  let revealState;
  reveal.setAttribute('aria-keyshortcuts','Escape');
- results.setAttribute('aria-keyshortcuts','Enter Escape');
- results.setAttribute('aria-description','Intro para ir a la primera cita visible o Escape para volver al buscador.');
  reveal.onkeydown=results.onkeydown=event=>{
   if(event.defaultPrevented||event.isComposing||event.altKey||event.ctrlKey||event.metaKey||event.shiftKey)return;
   // Mantener Intro desde el buscador no debe confirmar el cambio de estado.
@@ -920,6 +918,10 @@ function renderBookings(target){
    !filter.value?'':visible?'Citas '+state+' en esta demo: '+visible:
    'No hay citas '+state+' en esta demo. Elige «Todas las citas» para ver el historial.'+
    (onlyCancelled?' Para simular otra cita, abre la demo y pulsa «Pedir cita» con datos ficticios.':'');
+  results.setAttribute('aria-keyshortcuts',visible?'Enter Escape':'Escape');
+  results.setAttribute('aria-description',visible?
+   'Intro para ir a la primera cita visible o Escape para volver al buscador.':
+   'Escape para volver al buscador sin borrar la consulta.');
   if(results.textContent!==text)results.textContent=text;
  }
  reset.onclick=()=>{
@@ -935,7 +937,7 @@ function renderBookings(target){
  }
  clearSearch.onclick=removeQuery;
  let searchResult;
- search.setAttribute('aria-description','Pulsa Intro para ir al primer resultado. Si el filtro oculta todos los resultados, Intro te lleva al botón para verlos. Usa las flechas arriba y abajo para recorrerlos, Inicio y Fin para saltar al primero y al último, y Escape para volver.');
+ search.setAttribute('aria-description','Pulsa Intro para ir al primer resultado o a la ayuda si no hay coincidencias. Si el filtro oculta todos los resultados, Intro te lleva al botón para verlos. Usa las flechas arriba y abajo para recorrerlos, Inicio y Fin para saltar al primero y al último, y Escape para volver.');
  function focusResult(title){
   searchResult=title;
   title.focus({preventScroll:true});
@@ -951,10 +953,10 @@ function renderBookings(target){
   }
   if(event.key==='Enter'&&search.value.trim()){
    const first=rows.find(item=>!item.row.hidden);
-   if(!first&&reveal.hidden)return;
    event.preventDefault();
    if(first)focusResult(first.title);
-   else reveal.focus();
+   else if(!reveal.hidden)reveal.focus();
+   else results.focus();
    return;
   }
   if(event.key!=='Escape')return;
