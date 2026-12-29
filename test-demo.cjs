@@ -1543,16 +1543,22 @@ for(const panel of ['clientBookings','adminBookings']){
   const before=[filter.value,search.value],saved=new Map(storage);
   try{
    filter.value='pendiente';
-   run("appointments=slots.map((slot,i)=>({slot,status:i===2?'cancelada':'pendiente',vehicle:'Demo',reason:'Revisión a las 4 de la tarde'}));render()");
+   run("appointments=slots.map((slot,i)=>({slot,status:i===2?'cancelada':'pendiente',vehicle:'Demo',reason:'Revisión a las 4 de la tarde con cuatro ruedas'}));render()");
    const query=value=>{
     search.value=value;search.oninput();
     assert.equal(search.value,value);
     return get(panel).children.filter(row=>!row.hidden).map(row=>row.children[0].textContent);
    };
    assert.deepEqual(query('martes a las 4 de la tarde'),[]);
+   assert.deepEqual(query('martes a las cuatro de la tarde'),[]);
    assert.equal(get(panel+'Reveal').hidden,false);
+   assert.deepEqual(query('lunes a las nueve'),['Lunes 09:00 · SIMULADA']);
+   assert.deepEqual(query('DIEZ DE LA MAÑANA'),['Miércoles 10:00 · SIMULADA']);
+   assert.deepEqual(query('a las doce en punto'),['Viernes 12:00 · SIMULADA']);
+   assert.deepEqual(query('a las once'),[]);
+   assert.equal(query('cuatro ruedas').length,5);
    filter.value='';filter.onchange();
-   for(const term of ['a las 4 de la tarde','martes 4 DE LA TARDE revisión','16:00']){
+   for(const term of ['a las 4 de la tarde','a las cuatro de la tarde','cuatro de la tarde','martes 4 DE LA TARDE revisión','16:00']){
     assert.deepEqual(query(term),['Martes 16:00 · SIMULADA']);
    }
    assert.deepEqual(query('jueves a las 3 : 30 de la tarde'),['Jueves 15:30 · SIMULADA']);

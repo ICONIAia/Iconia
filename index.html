@@ -852,6 +852,14 @@ function renderBookings(target){
     if(hour<0&&!/^\d+$/.test(word))return match;
     return space+(hour<0?word:hour)+':30';
    })
+   // Sin indicación horaria, «cuatro ruedas» sigue siendo texto del motivo.
+   .replace(/(^|\s)(a\s+las?\s+)?([a-z]+)(\s+en\s+punto)?(?=\s|$)/g,(match,space,prefix,word,exact,offset,input)=>{
+    const hour=hours.indexOf(word);
+    if(hour<0)return match;
+    const rest=input.slice(offset+match.length);
+    if(!prefix&&!exact&&!/^\s+de\s+la\s+(manana|tarde)(?=\s|$)/.test(rest))return match;
+    return space+hour+':00';
+   })
    .replace(/(^|\s)(\d{1,2})\s*[.:]\s*(\d{2})\s*h(?=\s|$)/g,'$1$2:$3')
    .replace(/(^|\s)(\d{1,2})\s*([h:])\s*(\d{2})(?=\s|$)/g,'$1$2$3$4')
    .replace(/(^|\s)(\d{1,2})\s+h(?=\s|$)/g,'$1$2h')
