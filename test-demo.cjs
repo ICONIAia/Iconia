@@ -200,9 +200,9 @@ for(const panel of ['clientBookings','adminBookings'])test('Intro ofrece ver las
    assert.equal(focused,previous);
    search.onkeydown(enter);
    assert.equal(focused,previous+1);
-   reveal.onkeydown({...enter,repeat:true});
+   reveal.onkeydown({...enter,currentTarget:reveal,repeat:true});
    assert.equal(filter.value,state);
-   reveal.onkeydown({...enter,preventDefault(){assert.fail('Debe permitir confirmar')}});
+   reveal.onkeydown({...enter,currentTarget:reveal,preventDefault(){assert.fail('Debe permitir confirmar')}});
    reveal.onclick();
    assert.equal(filter.value,other);
    assert.equal(search.value,query);
@@ -213,6 +213,45 @@ for(const panel of ['clientBookings','adminBookings'])test('Intro ofrece ver las
   assert.deepEqual(Array.from(storage),saved);
  }finally{
   [search.value,filter.value,reveal.focus]=old;
+  context.previous=before;run('appointments=previous;render()');delete context.previous;
+ }
+});
+for(const panel of ['clientBookings','adminBookings'])test('El recuento permite leer las citas reveladas o volver a la consulta en '+panel,()=>{
+ const before=run('appointments'),saved=Array.from(storage);
+ const search=get(panel+'Search'),filter=get(panel+'Filter'),reveal=get(panel+'Reveal'),results=get(panel+'Results');
+ const old=[search.value,filter.value,search.focus,results.focus];
+ try{
+  search.value='11:30';filter.value='pendiente';
+  run("appointments=['pendiente','cancelada'].map((status,i)=>({slot:slots[i],status,vehicle:'Demo',reason:'Ejemplo'}));render()");
+  const [hidden,shown]=get(panel).children;
+  const title=shown.children[0];
+  let active,handled=0;
+  for(const node of [search,results,title])node.focus=()=>{active=node};
+  const key=(node,key,extra={})=>node.onkeydown({key,currentTarget:node,preventDefault(){handled++},...extra});
+  key(reveal,'Escape',{shiftKey:true});
+  assert.equal(handled,0);
+  key(reveal,'Escape');
+  assert.equal(active,search);
+  assert.equal(filter.value,'pendiente');
+  reveal.onclick();
+  assert.equal(active,results);
+  assert.ok(hidden.hidden&&!shown.hidden);
+  for(const extra of [{isComposing:true},{repeat:true},{ctrlKey:true},{defaultPrevented:true}]){
+   key(results,'Enter',extra);key(results,'Escape',extra);
+  }
+  assert.equal(handled,1);
+  key(results,'Enter');
+  assert.equal(active,title);
+  key(title,'Escape');
+  assert.equal(active,search);
+  results.focus();key(results,'Escape');
+  assert.equal(active,search);
+  assert.equal(handled,4);
+  assert.equal(search.value,'11:30');
+  assert.equal(filter.value,'cancelada');
+  assert.deepEqual(Array.from(storage),saved);
+ }finally{
+  [search.value,filter.value,search.focus,results.focus]=old;
   context.previous=before;run('appointments=previous;render()');delete context.previous;
  }
 });
