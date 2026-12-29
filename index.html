@@ -401,7 +401,11 @@ for(const key of configKeys){
   if(length===undefined)return;
   const available=pasteSpace();
   const space=available===0?'El campo está lleno.':available===1?'Cabe 1 carácter.':'Caben '+available+' caracteres.';
-  const message=length<=available?
+  const excess=length-input.maxLength;
+  const message=excess>0?
+   'No se ha pegado el texto. El límite es de '+input.maxLength+' caracteres. Acorta el texto al menos '+
+   (excess===1?'1 carácter.':excess+' caracteres.'):
+   length<=available?
    'El texto anterior ya cabe. Puedes volver a pegarlo.':
    'No se ha pegado el texto. '+space+' Acorta el texto o selecciona más contenido para sustituirlo.';
   if(notice.textContent!==message)notice.textContent=message;

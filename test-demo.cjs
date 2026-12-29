@@ -1358,6 +1358,45 @@ test('Cliente evita pegados parciales sin perder el borrador ni sus avisos',()=>
   }
  }
 });
+test('Cliente distingue el límite total del espacio recuperable al seleccionar',()=>{
+ const form=get('config'),saved=Array.from(storage);
+ for(const [key,max] of Object.entries({name:80,hours:160,services:500,contact:160})){
+  const field=form.elements[key],notice=get('paste-'+key);
+  const old=field.value;
+  try{
+   field.maxLength=max;
+   field.value='Demo';form.oninput();
+   field.selectionStart=field.selectionEnd=0;
+   const paste=text=>{
+    let blocked=false;
+    field.onpaste({clipboardData:{getData:()=>text},preventDefault(){blocked=true}});
+    return blocked;
+   };
+   for(const extra of [1,3]){
+    field.selectionEnd=0;
+    assert.ok(paste('x'.repeat(max+extra)));
+    const warning=notice.textContent;
+    assert.ok(warning.includes(max+' caracteres'));
+    assert.ok(warning.includes(extra===1?'1 carácter.':'3 caracteres.'));
+    assert.doesNotMatch(warning,/selecciona/i);
+    field.selectionEnd=4;field.onselect();
+    assert.equal(notice.textContent,warning);
+   }
+   field.selectionEnd=0;
+   assert.ok(paste('x'.repeat(max)));
+   assert.match(notice.textContent,/selecciona/);
+   field.selectionEnd=4;field.onselect();
+   assert.match(notice.textContent,/volver a pegar/);
+   assert.equal(paste('x'.repeat(max)),false);
+   assert.equal(notice.textContent,'');
+   assert.equal(field.value,'Demo');
+   assert.deepEqual(Array.from(storage),saved);
+  }finally{
+   delete field.selectionStart;delete field.selectionEnd;
+   field.value=old;form.oninput();
+  }
+ }
+});
 test('Cliente conserva el último texto visible al pegar una selección invisible',()=>{
  const form=get('config'),saved=Array.from(storage);
  for(const key of ['name','hours','services','contact']){
