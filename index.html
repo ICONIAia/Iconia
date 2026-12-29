@@ -572,6 +572,7 @@ function renderDailyOccupancy(free){
  }
 }
 const weeklyVisits=new Map();
+const reviewTargets=new WeakMap();
 function bookingPeriod(slot){
  return slot.slice(-5)<'14:00'?'morning':'afternoon';
 }
@@ -792,9 +793,13 @@ function renderBookings(target){
  showDrafts.onclick=()=>focusDraft(hiddenDrafts()[0]);
  const reviewButton=el(target+'Review');
  const visibleDrafts=()=>[...pendingRows.values()].filter(item=>!item.row.hidden&&drafts.has(item.record));
+ const resumeReview=reviewTargets.get(reviewButton);
  let nextReview=0;
- function setReviewPosition(index,count){
+ function setReviewPosition(index,visible){
+  const count=visible.length;
   nextReview=count?index%count:0;
+  if(nextReview)reviewTargets.set(reviewButton,visible[nextReview].record);
+  else reviewTargets.delete(reviewButton);
   reviewButton.textContent=count>1?'Revisar cambio visible '+(nextReview+1)+' de '+count:'Revisar cambio de hora pendiente';
  }
  reviewButton.onclick=()=>{
@@ -810,7 +815,7 @@ function renderBookings(target){
   }
   focusDraft(item,true);
   const visible=visibleDrafts();
-  setReviewPosition(visible.indexOf(item)+1,visible.length);
+  setReviewPosition(visible.indexOf(item)+1,visible);
  };
  results.tabIndex=-1;
  let revealState;
@@ -901,7 +906,7 @@ function renderBookings(target){
   const inState=filter.value==='pendiente'?pending:cancelled;
   const partial=filter.value&&visible<inState;
   clearSearch.hidden=!terms.length||!rows.length||(visible>0&&!partial);
-  setReviewPosition(0,visibleDrafts().length);
+  setReviewPosition(0,visibleDrafts());
   const count=hiddenDrafts().length;
   showDrafts.hidden=count===0;
   if(count)showDrafts.textContent='Limpiar filtros y ver '+(count===1?'1 cambio de hora sin aplicar':count+' cambios de hora sin aplicar');
@@ -1084,7 +1089,7 @@ function renderBookings(target){
   // Si se descarta la propia propuesta siguiente, su sucesora ocupa la misma posición.
   const visible=visibleDrafts();
   const index=nextItem?visible.indexOf(nextItem):0;
-  setReviewPosition(index<0?nextReview:index,visible.length);
+  setReviewPosition(index<0?nextReview:index,visible);
   updateExitWarning();
   const detail=change.value?'de '+a.slot+' a '+change.value:'';
   move.disabled=!detail;
@@ -1146,6 +1151,12 @@ function renderBookings(target){
  }
  applyFilter();
  resumeVisit?.();
+ // El orden puede cambiar tras un traslado. Recuperar la cita solo si sigue visible con borrador.
+ if(resumeReview){
+  const visible=visibleDrafts();
+  const index=visible.findIndex(item=>item.record===resumeReview);
+  if(index>=0)setReviewPosition(index,visible);
+ }
  const failed=appointments.filter(a=>failedCancellations.has(a));
  if(failed.length){
   const notice=document.createElement('p');

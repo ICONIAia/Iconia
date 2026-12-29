@@ -422,6 +422,40 @@ for(const panel of ['clientBookings','adminBookings'])test('Escape desde el resu
   context.priorBookings=before;run('appointments=priorBookings;render()');delete context.priorBookings;
  }
 });
+for(const panel of ['clientBookings','adminBookings'])test('Revisar sigue por la misma propuesta tras aplicar otra en '+panel,()=>{
+ const before=run('appointments'),saved=Array.from(storage);
+ const button=get(panel+'Review'),search=get(panel+'Search'),filter=get(panel+'Filter');
+ const old=[search.value,filter.value];
+ try{
+  search.value='Demo';filter.value='pendiente';
+  run("appointments=slots.slice(0,3).map(slot=>({slot,status:'pendiente',vehicle:'Demo',reason:'Ejemplo'}));save('iconia_appointments',appointments);render()");
+  const rows=get(panel).children;
+  rows.forEach((row,i)=>{
+   const select=row.children.at(-4);
+   select.focus=()=>{};
+   select.value=run('slots['+(i+3)+']');select.onchange();
+  });
+  button.onclick();button.onclick();
+  assert.match(button.textContent,/3 de 3/);
+  rows[1].children.at(-3).onclick();
+  assert.ok(run('appointments[1].slot===slots[4]'));
+  assert.match(button.textContent,/2 de 2/);
+  const afterMove=Array.from(storage);
+  let focused;
+  for(const row of get(panel).children){
+   const select=row.children.at(-4);
+   select.focus=()=>{focused=select.value};
+  }
+  button.onclick();
+  assert.equal(focused,run('slots[5]'));
+  assert.deepEqual([search.value,filter.value],['Demo','pendiente']);
+  assert.deepEqual(Array.from(storage),afterMove);
+ }finally{
+  [search.value,filter.value]=old;
+  storage.clear();for(const [key,value] of saved)storage.set(key,value);
+  context.previous=before;run('appointments=previous;render()');delete context.previous;
+ }
+});
 for(const panel of ['clientBookings','adminBookings'])test('Revisar continúa por el siguiente borrador tras editar o descartar en '+panel,()=>{
  const before=run('appointments'),backup=new Map(storage);
  const button=get(panel+'Review'),search=get(panel+'Search'),filter=get(panel+'Filter');
