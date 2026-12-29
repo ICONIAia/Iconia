@@ -2384,6 +2384,33 @@ test('Restaurante móvil distingue comensales, horarios y contacto',()=>{
     active?.onblur?.();log.replaceChildren(...original);
    }
   });
+  test('La revisión móvil indica la posición sin copiar texto y la limpia al salir',()=>{
+   const chat=nodes['#chat'],log=nodes['#log'],original=log.children.slice();
+   const draft=nodes.input.value,position=nodes['#reviewPosition'];
+   const messages=['p','p','div'].map(tag=>doc.createElement(tag));
+   let active;
+   try{
+    log.replaceChildren(...messages);
+    messages.forEach((node,i)=>{
+     node.textContent='Ejemplo '+i;
+     node.previousElementSibling=messages[i-1];
+     node.removeAttribute=name=>{delete node[name]};
+     node.focus=()=>{active?.onblur?.();active=node};
+    });
+    nodes['#latestMessage'].onclick();
+    assert.equal(position.textContent,'Mensaje 3 de 3');
+    for(const n of [2,1]){
+     chat.onkeydown({target:active,key:'ArrowLeft',preventDefault(){}});
+     assert.equal(position.textContent,'Mensaje '+n+' de 3');
+    }
+    active.onblur();
+    assert.equal(position.textContent,'');
+    assert.equal(nodes.input.value,draft);
+    assert.ok(fs.readFileSync('movil/index.html','utf8').includes('id="reviewPosition" role="status"'));
+   }finally{
+    active?.onblur?.();log.replaceChildren(...original);
+   }
+  });
   test('Las flechas recorren mensajes sin salir del historial ni alterar el borrador',()=>{
    const chat=nodes['#chat'],log=nodes['#log'],draft=nodes.input.value;
    const first=doc.createElement('p'),last=doc.createElement('div');
