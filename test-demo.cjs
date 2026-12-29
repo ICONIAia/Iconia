@@ -446,8 +446,18 @@ for(const panel of ['clientBookings','adminBookings'])test('Revisar el cambio vi
   assert.doesNotMatch(button.textContent,/2 de 2/);
   button.onclick();
   assert.equal(focused,1);assert.equal(search.value,'Demo1');
+  focused=null;
   filter.value='cancelada';filter.onchange();button.onclick();
+  assert.equal(focused,1);assert.equal(search.value,'Demo1');assert.equal(filter.value,'');
+  assert.ok(get(panel).children[0].hidden);
+  assert.equal(get(panel).children[1].children.at(-4).value,run('slots[3]'));
+  filter.value='pendiente';filter.onchange();
+  search.value='Sin coincidencias';search.oninput();button.onclick();
+  assert.equal(focused,0);assert.equal(search.value,'');assert.equal(filter.value,'pendiente');
+  filter.value='cancelada';filter.onchange();
+  search.value='Sin coincidencias';search.oninput();button.onclick();
   assert.equal(focused,0);assert.equal(search.value,'');assert.equal(filter.value,'');
+  assert.ok(run('appointments.every((a,i)=>a.slot===slots[i])'));
   assert.deepEqual(storage,backup);
   for(const n of [0,1])get(panel).children[n].children.at(-1).onclick();
   assert.ok(button.hidden);

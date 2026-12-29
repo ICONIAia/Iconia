@@ -782,7 +782,7 @@ function renderBookings(target){
   if(!item)return;
   if(item.row.hidden){
    search.value='';
-   filter.value='';
+   if(!review)filter.value='';
    applyFilter();
   }
   const control=review?item.select:item.title;
@@ -798,8 +798,16 @@ function renderBookings(target){
   reviewButton.textContent=count>1?'Revisar cambio visible '+(nextReview+1)+' de '+count:'Revisar cambio de hora pendiente';
  }
  reviewButton.onclick=()=>{
-  const item=visibleDrafts()[nextReview]||hiddenDrafts()[0];
-  if(!item)return;
+  let item=visibleDrafts()[nextReview];
+  if(!item){
+   if(!hiddenDrafts().length)return;
+   // Todos los cambios de hora son de citas pendientes. Probar primero la búsqueda actual.
+   if(filter.value==='cancelada'){
+    filter.value='';
+    applyFilter();
+   }
+   item=visibleDrafts()[0]||hiddenDrafts()[0];
+  }
   focusDraft(item,true);
   const visible=visibleDrafts();
   setReviewPosition(visible.indexOf(item)+1,visible.length);
