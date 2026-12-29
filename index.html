@@ -342,12 +342,14 @@ function hasConfigContent(value){
  return /[^\s\u2800\p{Default_Ignorable_Code_Point}\p{Cf}]/u.test(value||'');
 }
 const blockedPasteLengths=new Map();
-function updateConfigCounts(missing=[],externalChange=false){
- blockedPasteLengths.clear();
+function updateConfigCounts(missing=[],externalChange=false,editedField=null){
  const edited=[];
  for(const key of configKeys){
   const field=el('config').elements[key];
-  el('paste-'+key).textContent='';
+  if(!editedField||editedField===field){
+   blockedPasteLengths.delete(key);
+   el('paste-'+key).textContent='';
+  }
   const invalid=!hasConfigContent(field.value);
   if(invalid)missing.push(configLabels[key]);
   field.ariaInvalid=String(invalid);
@@ -436,7 +438,7 @@ for(const key of configKeys){
   const field=el('config').elements[key];
   field.value=String(cfg[key]||'');
   const missing=[];
-  const changed=updateConfigCounts(missing);
+  const changed=updateConfigCounts(missing,false,field);
   const notice=draftConfigNotice(missing,changed?'Quedan cambios sin guardar.':'');
   el('configStatus').textContent='Se ha recuperado «'+configLabels[key]+'».'+
    (notice?' '+notice:'')+(configTemporary?' La configuración sigue siendo temporal.':'');
@@ -459,9 +461,9 @@ el('fixConfig').onclick=()=>{
  // Los caracteres invisibles también cuentan para maxlength.
  if(field.value&&!hasConfigContent(field.value))field.select?.();
 };
-el('config').oninput=()=>{
+el('config').oninput=event=>{
  const status=el('configStatus'),missing=[];
- const changed=updateConfigCounts(missing);
+ const changed=updateConfigCounts(missing,false,event?.target);
  const notice=draftConfigNotice(missing,changed?'Hay cambios sin guardar.':
   configTemporary?'Configuración temporal; almacenamiento no disponible.':'');
  if(status.textContent!==notice)status.textContent=notice;

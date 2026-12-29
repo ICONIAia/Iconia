@@ -1358,6 +1358,38 @@ test('Cliente evita pegados parciales sin perder el borrador ni sus avisos',()=>
   }
  }
 });
+test('Cliente conserva los avisos de pegado de otros campos durante la edición',()=>{
+ const form=get('config'),{name,hours,contact}=form.elements,saved=Array.from(storage);
+ const old=[name.value,hours.value,contact.value];
+ try{
+  name.value='Demo';hours.value='Horario';contact.value='Contacto';form.oninput();
+  for(const [field,text] of [[name,'x'.repeat(81)],[hours,'   ']]){
+   field.selectionStart=0;field.selectionEnd=field.value.length;
+   let blocked=false;
+   field.onpaste({clipboardData:{getData:()=>text},preventDefault(){blocked=true}});
+   assert.ok(blocked);
+  }
+  contact.value='';form.oninput({target:contact});
+  assert.equal(contact.ariaInvalid,'true');
+  assert.match(get('paste-name').textContent,/80 caracteres/);
+  assert.match(get('paste-hours').textContent,/conservado/);
+  const ask=context.confirm,focus=hours.focus;
+  try{
+   context.confirm=()=>true;hours.focus=()=>{};
+   get('undo-hours').onclick();
+   assert.equal(hours.value,old[1]);
+  }finally{context.confirm=ask;hours.focus=focus}
+  assert.equal(get('paste-hours').textContent,'');
+  name.onselect();
+  assert.match(get('paste-name').textContent,/80 caracteres/);
+  name.value='Otro';form.oninput({target:name});name.onselect();
+  assert.equal(get('paste-name').textContent,'');
+  assert.deepEqual(Array.from(storage),saved);
+ }finally{
+  for(const field of [name,hours]){delete field.selectionStart;delete field.selectionEnd}
+  [name.value,hours.value,contact.value]=old;form.oninput();
+ }
+});
 test('Cliente distingue el límite total del espacio recuperable al seleccionar',()=>{
  const form=get('config'),saved=Array.from(storage);
  for(const [key,max] of Object.entries({name:80,hours:160,services:500,contact:160})){
