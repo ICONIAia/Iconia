@@ -234,12 +234,21 @@ function loadSector(){
  sectorStatus.textContent='';
  reset();
 }
+function confirmDraftLoss(action){
+ return !input.value.trim()||window.confirm('Hay un mensaje sin enviar. ¿Quieres '+action+' y descartar el borrador y la conversación de esta demo?');
+}
 sector.onchange=()=>{
+ if(!confirmDraftLoss('cambiar de negocio')){
+  sector.selectedIndex=profiles.indexOf(profile);
+  return;
+ }
  sectorStatus.textContent='';
  reset();
  try{window.history.replaceState(null,'',sectorLink())}catch{}
 };
-el('#reset').onclick=reset;
+el('#reset').onclick=()=>{
+ if(confirmDraftLoss('reiniciar'))reset();
+};
 el('#copySector').onclick=async()=>{
  const url=sectorLink();
  try{

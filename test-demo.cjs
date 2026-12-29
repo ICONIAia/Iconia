@@ -1829,6 +1829,40 @@ test('La demo móvil mantiene márgenes seguros y acceso al formulario con poca 
  assert.match(css,/main\{[^}]*overflow-y:auto/);
  assert.match(css,/#chat\{[^}]*min-height:[1-9]/);
 });
+test('Cancelar Reiniciar o el cambio de negocio conserva el mensaje móvil y la conversación',()=>{
+ const mobile=fs.readFileSync('movil/index.html','utf8');
+ const nodes={},select={add(){},selectedIndex:0},prompts=[],urls=[];
+ const doc={querySelector:s=>s==='select'?select:(nodes[s]??=new Element()),createElement:()=>new Element()};
+ let allow=false;
+ const window={location:{hash:'#/academia',origin:'https://example.test',pathname:'/movil/'},
+  addEventListener(){},history:{replaceState:(_,title,url)=>urls.push(url)},
+  confirm:message=>{prompts.push(message);return allow}};
+ const app=vm.createContext({document:doc,Option:class {},navigator:{},window});
+ vm.runInContext(mobile.match(/<script>([\s\S]*?)<\/script>/)[1],app);
+ const input=nodes.input,log=nodes['#log'],reset=nodes['#reset'];
+ const draft='Borrador ficticio';
+ input.value=draft;
+ const first=log.children[0];
+ reset.onclick();
+ assert.equal(input.value,draft);
+ assert.equal(log.children[0],first);
+ select.selectedIndex=2;select.onchange();
+ assert.equal(select.selectedIndex,5);
+ assert.equal(input.value,draft);
+ assert.equal(log.children[0],first);
+ assert.equal(urls.length,0);
+ assert.equal(prompts.length,2);
+ assert.ok(prompts.every(message=>!message.includes(draft)));
+ allow=true;
+ select.selectedIndex=2;select.onchange();
+ assert.equal(input.value,'');
+ assert.equal(select.selectedIndex,2);
+ assert.equal(urls[0],'https://example.test/movil/#/restaurante');
+ input.value=draft;reset.onclick();
+ assert.equal(input.value,'');
+ reset.onclick();
+ assert.equal(prompts.length,4);
+});
 test('Restaurante móvil distingue comensales, horarios y contacto',()=>{
  const mobile=fs.readFileSync('movil/index.html','utf8');
  const nodes={},select={add(){},value:'2',selectedIndex:2};
