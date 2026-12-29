@@ -392,8 +392,16 @@ function fillConfigForm(message=''){
  el('configStatus').textContent=[message,missingConfigNotice(missing)].filter(Boolean).join(' ');
 }
 fillConfigForm();
+function firstMissingConfigKey(){
+ const fields=el('config').elements;
+ return configKeys.find(key=>!hasConfigContent(fields[key].value));
+}
 for(const key of configKeys){
  const input=el('config').elements[key];
+ // El navegador emite invalid por cada campo antes de enfocar el primero.
+ input.oninvalid=()=>{
+  if(input.value&&firstMissingConfigKey()===key)input.setSelectionRange(0,input.value.length);
+ };
  const notice=el('paste-'+key);
  function pasteSpace(){
   return input.maxLength-input.value.length+(input.selectionEnd-input.selectionStart);
@@ -454,7 +462,7 @@ el('undoConfig').onclick=()=>{
 };
 el('fixConfig').onclick=()=>{
  const fields=el('config').elements;
- const first=configKeys.find(key=>!hasConfigContent(fields[key].value));
+ const first=firstMissingConfigKey();
  if(!first)return;
  const field=fields[first];
  field.focus();

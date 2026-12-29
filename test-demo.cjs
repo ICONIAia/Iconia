@@ -1505,6 +1505,31 @@ test('Probar asistente indica qué falta antes de guardar y se actualiza al desh
   run('fillConfigForm()');get('configStatus').textContent='';
  }
 });
+test('Guardar prepara solo el primer campo invisible sin cancelar la validación nativa',()=>{
+ const form=get('config'),{name,hours,services}=form.elements,saved=new Map(storage);
+ const original=[name,hours,services].map(field=>[field,field.value,field.setSelectionRange]);
+ const ranges=[];
+ const invalid={preventDefault(){assert.fail('Mantener el aviso nativo')}};
+ try{
+  for(const [field] of original)field.setSelectionRange=(a,b)=>ranges.push([field,a,b]);
+  name.value='';hours.value=' '.repeat(160);services.value='\u200b'.repeat(500);
+  form.oninput();
+  name.oninvalid?.(invalid);hours.oninvalid?.(invalid);services.oninvalid?.(invalid);
+  assert.equal(ranges.length,0);
+  name.value='Demo';form.oninput();
+  hours.oninvalid?.(invalid);services.oninvalid?.(invalid);
+  assert.deepEqual(ranges.splice(0),[[hours,0,160]]);
+  assert.equal(hours.value,' '.repeat(160));
+  hours.value='Lunes';form.oninput();
+  services.oninvalid?.(invalid);
+  assert.deepEqual(ranges,[[services,0,500]]);
+  assert.equal(services.value,'\u200b'.repeat(500));
+  assert.deepEqual(storage,saved);
+ }finally{
+  for(const [field,value,setSelectionRange] of original)Object.assign(field,{value,setSelectionRange});
+  form.oninput();
+ }
+});
 test('Ir a permite sustituir un campo lleno de caracteres invisibles sin tocar el borrador',()=>{
  const form=get('config'),jump=get('fixConfig'),saved=Array.from(storage);
  const {name,services,hours}=form.elements;
