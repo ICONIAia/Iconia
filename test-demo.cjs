@@ -1644,6 +1644,33 @@ for(const panel of ['clientBookings','adminBookings']){
    context.previous=previous;run('appointments=previous;render()');delete context.previous;
   }
  });
+ test('Buscar por el título copiado de una cita simulada en '+panel,()=>{
+  const previous=run('appointments'),filter=get(panel+'Filter'),search=get(panel+'Search');
+  const before=[filter.value,search.value],saved=new Map(storage);
+  try{
+   filter.value='pendiente';
+   run("appointments=slots.map((slot,i)=>({slot,status:i===2?'cancelada':'pendiente',vehicle:'Demo',reason:i===0?'Revisión simulada':'Prueba'}));render()");
+   const query=value=>{
+    search.value=value;search.oninput();
+    assert.equal(search.value,value);
+    return get(panel).children.filter(row=>!row.hidden).map(row=>row.children[0].textContent);
+   };
+   const titles=query('');
+   assert.equal(titles.length,5);
+   for(const title of titles)assert.deepEqual(query(title),[title]);
+   for(const text of ['Miércoles, 10:00','miercoles,10:00',' MIÉRCOLES 10:00 · SIMULADA ']){
+    assert.deepEqual(query(text),['Miércoles 10:00 · SIMULADA']);
+   }
+   assert.deepEqual(query('simulada'),['Lunes 09:00 · SIMULADA']);
+   assert.deepEqual(query('Martes 16:00 · SIMULADA'),[]);
+   assert.equal(get(panel+'Reveal').hidden,false);
+   assert.equal(filter.value,'pendiente');
+   assert.deepEqual(storage,saved);
+  }finally{
+   [filter.value,search.value]=before;
+   context.previous=previous;run('appointments=previous;render()');delete context.previous;
+  }
+ });
  test('Buscar por franja respeta el estado y la vista semanal en '+panel,()=>{
   const previous=run('appointments'),filter=get(panel+'Filter'),search=get(panel+'Search'),period=get(panel+'Period');
   const before=[filter.value,search.value,period.value],saved=new Map(storage);

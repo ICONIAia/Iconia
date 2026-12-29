@@ -857,6 +857,9 @@ function renderBookings(target){
   // Unir las partes de la hora solo para buscar, sin cambiar el texto del filtro.
   const hours=['','una','dos','tres','cuatro','cinco','seis','siete','ocho','nueve','diez','once','doce'];
   const query=normalize(search.value)
+   // Permitir pegar el título de la tarjeta sin eliminar «simulada» de otros motivos.
+   .replace(/^\s*(lunes|martes|miercoles|jueves|viernes|sabado|domingo),\s*/,'$1 ')
+   .replace(/(\d{1,2}:\d{2})\s*·\s*simulada\s*$/,'$1')
    // Convertir solo horas completas con «y media» antes de aplicar la franja.
    .replace(/(^|\s)([a-z]+|[01]?\d|2[0-3])\s+y\s+media(?=\s|$)/g,(match,space,word)=>{
     const hour=hours.indexOf(word);
