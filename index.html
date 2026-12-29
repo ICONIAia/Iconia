@@ -844,7 +844,14 @@ function renderBookings(target){
   }
   reset.disabled=!filter.value&&!search.value;
   // Unir las partes de la hora solo para buscar, sin cambiar el texto del filtro.
+  const hours=['','una','dos','tres','cuatro','cinco','seis','siete','ocho','nueve','diez','once','doce'];
   const query=normalize(search.value)
+   // Convertir solo horas completas con «y media» antes de aplicar la franja.
+   .replace(/(^|\s)([a-z]+|[01]?\d|2[0-3])\s+y\s+media(?=\s|$)/g,(match,space,word)=>{
+    const hour=hours.indexOf(word);
+    if(hour<0&&!/^\d+$/.test(word))return match;
+    return space+(hour<0?word:hour)+':30';
+   })
    .replace(/(^|\s)(\d{1,2})\s*[.:]\s*(\d{2})\s*h(?=\s|$)/g,'$1$2:$3')
    .replace(/(^|\s)(\d{1,2})\s*([h:])\s*(\d{2})(?=\s|$)/g,'$1$2$3$4')
    .replace(/(^|\s)(\d{1,2})\s+h(?=\s|$)/g,'$1$2h')

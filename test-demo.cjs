@@ -1557,6 +1557,12 @@ for(const panel of ['clientBookings','adminBookings']){
    }
    assert.deepEqual(query('jueves a las 3 : 30 de la tarde'),['Jueves 15:30 · SIMULADA']);
    assert.deepEqual(query('11h30 de la mañana'),['Lunes 11:30 · SIMULADA']);
+   for(const term of ['once y media','lunes a las 11 y media de la mañana','ONCE   Y MEDIA revisión'])
+    assert.deepEqual(query(term),['Lunes 11:30 · SIMULADA']);
+   for(const term of ['jueves a las tres y media de la tarde','15 y media','3 y media de la tarde'])
+    assert.deepEqual(query(term),['Jueves 15:30 · SIMULADA']);
+   for(const term of ['tres y media de la mañana','martes once y media','tres y media'])
+    assert.deepEqual(query(term),[]);
    assert.deepEqual(query('12 de la tarde'),['Viernes 12:00 · SIMULADA']);
    assert.deepEqual(query('12 de la mañana'),['Viernes 12:00 · SIMULADA']);
    for(const term of ['4 de la mañana','a las 4','3:30 de la mañana'])
