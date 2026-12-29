@@ -149,8 +149,17 @@ input.onkeydown=event=>{
 input.onpaste=event=>{
  if(event.defaultPrevented||!event.clipboardData)return;
  clearPasteNotice();
+ const text=event.clipboardData.getData('text/plain');
+ const {value,selectionStart:start,selectionEnd:end}=input;
+ const visible=/[^\s\u2800\p{Default_Ignorable_Code_Point}\p{Cf}]/u;
+ if(text&&start<end&&!visible.test(text)&&visible.test(value)&&
+    !visible.test(value.slice(0,start)+value.slice(end))){
+  event.preventDefault();
+  pasteNotice.textContent='Se ha conservado el borrador. Pega texto visible para sustituirlo.';
+  return;
+ }
  // Los campos de una línea eliminan los saltos de línea al pegar.
- const length=event.clipboardData.getData('text/plain').replace(/[\r\n]/g,'').length;
+ const length=text.replace(/[\r\n]/g,'').length;
  if(length<=pasteSpace())return;
  event.preventDefault();
  blockedPasteLength=length;

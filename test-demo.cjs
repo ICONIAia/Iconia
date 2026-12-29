@@ -2185,6 +2185,38 @@ test('Restaurante móvil distingue comensales, horarios y contacto',()=>{
     delete input.selectionStart;delete input.selectionEnd;delete input.maxLength;
    }
   });
+  test('Mensaje móvil protege el último texto visible seleccionado al pegar',()=>{
+   const input=nodes.input,status=nodes['#pasteNotice'],draft=input.value;
+   const count=nodes['#log'].childElementCount;
+   const paste=text=>{
+    let blocked=false;
+    input.onpaste({clipboardData:{getData:()=>text},preventDefault(){blocked=true}});
+    return blocked;
+   };
+   try{
+    input.maxLength=300;
+    input.value='  Demo  ';
+    input.selectionStart=2;input.selectionEnd=6;
+    for(const text of ['   ','\r\n','\u200b\u2060','\u2800']){
+     assert.ok(paste(text));
+     assert.match(status.textContent,/conservado/);
+     assert.doesNotMatch(status.textContent,/Demo/);
+     assert.equal(input.value,'  Demo  ');
+    }
+    assert.equal(paste('👩‍🔧'),false);
+    assert.equal(status.textContent,'');
+    input.selectionEnd=4;
+    assert.equal(paste(' '),false);
+    input.selectionStart=0;input.selectionEnd=input.value.length;
+    assert.ok(paste('\u200b'));
+    input.oninput();
+    assert.equal(status.textContent,'');
+    assert.equal(nodes['#log'].childElementCount,count);
+   }finally{
+    input.value=draft;
+    delete input.selectionStart;delete input.selectionEnd;delete input.maxLength;
+   }
+  });
   test('El salto por teclado conserva la ruta, el sector y el mensaje sin enviar',()=>{
    const page=fs.readFileSync('movil/index.html','utf8');
    assert.match(page,/<body><button id="skipMessage" type="button">/);
