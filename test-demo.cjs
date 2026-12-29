@@ -2043,6 +2043,40 @@ test('Restaurante móvil distingue comensales, horarios y contacto',()=>{
    select.selectedIndex=2;select.onchange();
    assert.equal(updated,'https://example.test/movil/#/restaurante');
   });
+  test('Mensaje móvil evita pegar texto incompleto y respeta la selección',()=>{
+   const input=nodes.input,log=nodes['#log'],draft=input.value,count=log.childElementCount;
+   const paste=text=>{
+    let blocked=false;
+    input.onpaste({clipboardData:{getData:type=>type==='text/plain'?text:''},preventDefault(){blocked=true}});
+    return blocked;
+   };
+   try{
+    input.maxLength=300;
+    input.value='x'.repeat(299);
+    input.selectionStart=0;input.selectionEnd=2;
+    assert.ok(paste('Demo'));
+    const status=nodes['#pasteNotice'];
+    assert.match(status.textContent,/3 caracteres/);
+    assert.ok(!status.textContent.includes('Demo'));
+    assert.equal(input.value,'x'.repeat(299));
+    assert.equal(paste('a\r\nbc'),false);
+    assert.equal(status.textContent,'');
+    input.selectionEnd=0;
+    assert.ok(paste('ab'));
+    assert.match(status.textContent,/1 carácter/);
+    input.oninput();
+    assert.equal(status.textContent,'');
+    input.value+='x';
+    assert.ok(paste('a'));
+    assert.match(status.textContent,/lleno/);
+    input.onblur();
+    assert.equal(status.textContent,'');
+    assert.equal(log.childElementCount,count);
+   }finally{
+    input.value=draft;
+    delete input.selectionStart;delete input.selectionEnd;delete input.maxLength;
+   }
+  });
   test('El salto por teclado conserva la ruta, el sector y el mensaje sin enviar',()=>{
    const page=fs.readFileSync('movil/index.html','utf8');
    assert.match(page,/<body><button id="skipMessage" type="button">/);

@@ -64,6 +64,7 @@ button:focus-visible,select:focus-visible,input:focus-visible,a:focus-visible{
 #chat:focus-visible{outline:3px solid #11594f;outline-offset:-4px}
 #log > [tabindex="-1"]:focus-visible{outline:3px solid #11594f;outline-offset:3px;scroll-margin-block:7px}
 footer form{flex-wrap:wrap}
+#pasteNotice:empty{margin:0}
 /* Reservar 12 caracteres y el relleno horizontal antes de pasar Enviar a otra línea. */
 footer input{flex:1 1 calc(12ch + 28px)}
 footer form button{max-width:100%;overflow-wrap:anywhere;margin-left:auto}
@@ -79,6 +80,7 @@ footer form button{max-width:100%;overflow-wrap:anywhere;margin-left:auto}
 <section id="chat" tabindex="0" aria-label="Conversación de demostración" aria-describedby="chatHelp" aria-keyshortcuts="Home End Escape"><span hidden id="chatHelp">Pulsa Inicio para ir al primer mensaje, Fin para ir al último o Escape para volver al campo Mensaje.</span><span hidden id="latestHelp">Usa las flechas izquierda y derecha para recorrer los mensajes. Pulsa Fin para ir al último mensaje, Inicio para volver al botón Último mensaje o Escape para escribir.</span><small>DEMO · Negocio ficticio · Precios de ejemplo</small><div class="demoLinks"><button id="copySector" type="button">Copiar enlace de esta demo</button><a href="../#tarifas">Ver planes de IconIA</a></div><small id="sectorStatus" role="status"></small><div role="log" aria-live="polite" id="log"></div><div id="tips"></div></section>
 <footer><button id="reviewChat" type="button">Revisar conversación (Esc para volver)</button>
 <form><input aria-label="Mensaje" aria-describedby="messageNotice" placeholder="Escribe tu consulta…" maxlength="300" required autocomplete="off"><button>Enviar</button></form>
+<small id="pasteNotice" role="status"></small>
 <div class="messageTools"><small id="messageNotice">Sin reservas reales. Evita escribir datos personales.</small><button id="latestMessage" type="button" aria-controls="log">Último mensaje</button></div></footer></main>
 <dialog id="installGuide" aria-labelledby="installTitle"><h2 id="installTitle" tabindex="-1" autofocus>Instalar IconIA</h2><b>iPhone</b><br>Abre esta página en Safari. Pulsa Compartir → Añadir a pantalla de inicio. Activa «Abrir como app web» si aparece y toca Añadir.<br><br><b>Android</b><br>Abre esta página en Chrome. Pulsa ⋮ → Añadir a pantalla de inicio → Instalar.<br><br>
 <span id="offline" role="status">La primera visita requiere conexión.</span><br><br><a href="../">Visitar la web de IconIA</a><br><br><button id="close">Cerrar</button></dialog>
@@ -114,6 +116,23 @@ const profiles=[
  ['Otro negocio','Consulta inicial · 15 €','Servicio estándar · 30 €','Lunes a viernes, 9–17 h','10:30','15:30']
 ];
 const el=s=>document.querySelector(s), sector=el('select'),log=el('#log'),tips=el('#tips'),chat=el('#chat'),input=el('input');
+const pasteNotice=el('#pasteNotice');
+function clearPasteNotice(){pasteNotice.textContent=''}
+input.oninput=input.onblur=clearPasteNotice;
+input.onkeydown=event=>{
+ if(event.key==='Enter'&&!event.isComposing)clearPasteNotice();
+};
+input.onpaste=event=>{
+ if(event.defaultPrevented||!event.clipboardData)return;
+ clearPasteNotice();
+ const available=input.maxLength-input.value.length+(input.selectionEnd-input.selectionStart);
+ // Los campos de una línea eliminan los saltos de línea al pegar.
+ const length=event.clipboardData.getData('text/plain').replace(/[\r\n]/g,'').length;
+ if(length<=available)return;
+ event.preventDefault();
+ const space=available===0?'El campo está lleno.':available===1?'Cabe 1 carácter.':'Caben '+available+' caracteres.';
+ pasteNotice.textContent='No se ha pegado el texto. '+space+' Acorta el texto o selecciona más contenido.';
+};
 el('#skipMessage').onclick=()=>input.focus();
 el('#reviewChat').onclick=()=>chat.focus();
 let reviewedMessage;
