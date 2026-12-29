@@ -230,6 +230,12 @@ function loadSector(){
  const index=sectorRoutes.findIndex(route=>window.location.hash==='#/'+route);
  const next=index<0?0:index;
  if(profile&&sector.selectedIndex===next)return;
+ if(profile&&!confirmDraftLoss('cambiar de negocio')){
+  const hash='#/'+sectorRoutes[sector.selectedIndex];
+  try{window.history.replaceState(window.history.state,'',hash)}
+  catch{window.location.hash=hash}
+  return;
+ }
  sector.selectedIndex=next;
  sectorStatus.textContent='';
  reset();

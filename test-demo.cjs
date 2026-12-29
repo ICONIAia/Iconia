@@ -1829,6 +1829,47 @@ test('La demo móvil mantiene márgenes seguros y acceso al formulario con poca 
  assert.match(css,/main\{[^}]*overflow-y:auto/);
  assert.match(css,/#chat\{[^}]*min-height:[1-9]/);
 });
+test('La navegación móvil entre negocios protege el borrador al cambiar la URL',()=>{
+ const mobile=fs.readFileSync('movil/index.html','utf8');
+ const nodes={},select={add(){},selectedIndex:0},prompts=[],urls=[];
+ const doc={querySelector:s=>s==='select'?select:(nodes[s]??=new Element()),createElement:()=>new Element()};
+ let allow=false,navigate;
+ const window={location:{hash:'#/academia',origin:'https://example.test',pathname:'/movil/'},
+  addEventListener(type,fn){if(type==='hashchange')navigate=fn},
+  history:{replaceState:(_,title,url)=>urls.push(url)},
+  confirm:message=>{prompts.push(message);return allow}};
+ const app=vm.createContext({document:doc,Option:class {},navigator:{},window});
+ vm.runInContext(mobile.match(/<script>([\s\S]*?)<\/script>/)[1],app);
+ const input=nodes.input,log=nodes['#log'];
+ const draft='Borrador ficticio';
+ input.value=draft;
+ const first=log.children[0];
+
+ navigate();
+ assert.equal(prompts.length,0);
+ window.location.hash='#/taller';
+ navigate();
+ assert.equal(input.value,draft);
+ assert.equal(log.children[0],first);
+ assert.equal(select.selectedIndex,5);
+ assert.deepEqual(urls,['#/academia']);
+ window.history.replaceState=()=>{throw new Error('Historial no disponible')};
+ window.location.hash='#/otro';
+ navigate();
+ assert.equal(window.location.hash,'#/academia');
+ navigate();
+ assert.equal(prompts.length,2);
+ allow=true;
+ window.location.hash='#/taller';
+ navigate();
+ assert.equal(select.selectedIndex,0);
+ assert.equal(input.value,'');
+ window.location.hash='#/otro';
+ navigate();
+ assert.equal(select.selectedIndex,6);
+ assert.equal(prompts.length,3);
+});
+
 test('Cancelar Reiniciar o el cambio de negocio conserva el mensaje móvil y la conversación',()=>{
  const mobile=fs.readFileSync('movil/index.html','utf8');
  const nodes={},select={add(){},selectedIndex:0},prompts=[],urls=[];
