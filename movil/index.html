@@ -122,7 +122,26 @@ const profiles=[
 ];
 const el=s=>document.querySelector(s), sector=el('select'),log=el('#log'),tips=el('#tips'),chat=el('#chat'),input=el('input');
 const pasteNotice=el('#pasteNotice');
-function clearPasteNotice(){pasteNotice.textContent=''}
+let blockedPasteLength=0;
+function clearPasteNotice(){
+ blockedPasteLength=0;
+ pasteNotice.textContent='';
+}
+function pasteSpace(){
+ return input.maxLength-input.value.length+(input.selectionEnd-input.selectionStart);
+}
+function refreshPasteNotice(){
+ if(!blockedPasteLength)return;
+ const available=pasteSpace();
+ const space=available===0?'El campo está lleno.':available===1?'Cabe 1 carácter.':'Caben '+available+' caracteres.';
+ const message=blockedPasteLength>input.maxLength?
+  'No se ha pegado el texto. Acórtalo a un máximo de '+input.maxLength+' caracteres.':
+  blockedPasteLength<=available?
+  'El texto anterior ya cabe. Puedes volver a pegarlo.':
+  'No se ha pegado el texto. '+space+' Acorta el texto o selecciona más contenido.';
+ if(pasteNotice.textContent!==message)pasteNotice.textContent=message;
+}
+input.onselect=input.onselectionchange=refreshPasteNotice;
 input.oninput=input.onblur=clearPasteNotice;
 input.onkeydown=event=>{
  if(event.key==='Enter'&&!event.isComposing)clearPasteNotice();
@@ -130,13 +149,12 @@ input.onkeydown=event=>{
 input.onpaste=event=>{
  if(event.defaultPrevented||!event.clipboardData)return;
  clearPasteNotice();
- const available=input.maxLength-input.value.length+(input.selectionEnd-input.selectionStart);
  // Los campos de una línea eliminan los saltos de línea al pegar.
  const length=event.clipboardData.getData('text/plain').replace(/[\r\n]/g,'').length;
- if(length<=available)return;
+ if(length<=pasteSpace())return;
  event.preventDefault();
- const space=available===0?'El campo está lleno.':available===1?'Cabe 1 carácter.':'Caben '+available+' caracteres.';
- pasteNotice.textContent='No se ha pegado el texto. '+space+' Acorta el texto o selecciona más contenido.';
+ blockedPasteLength=length;
+ refreshPasteNotice();
 };
 el('#skipMessage').onclick=()=>input.focus();
 el('#reviewChat').onclick=()=>chat.focus();
