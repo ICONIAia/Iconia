@@ -1078,9 +1078,13 @@ function renderBookings(target){
  change.onchange=()=>{
   warnOverlaps();
   discard.hidden=!change.value;
+  const nextItem=nextReview>0?visibleDrafts()[nextReview]:null;
   if(change.value)drafts.set(a,{from:a.slot,to:change.value});
   else drafts.delete(a);
-  setReviewPosition(0,visibleDrafts().length);
+  // Si se descarta la propia propuesta siguiente, su sucesora ocupa la misma posición.
+  const visible=visibleDrafts();
+  const index=nextItem?visible.indexOf(nextItem):0;
+  setReviewPosition(index<0?nextReview:index,visible.length);
   updateExitWarning();
   const detail=change.value?'de '+a.slot+' a '+change.value:'';
   move.disabled=!detail;

@@ -422,6 +422,40 @@ for(const panel of ['clientBookings','adminBookings'])test('Escape desde el resu
   context.priorBookings=before;run('appointments=priorBookings;render()');delete context.priorBookings;
  }
 });
+for(const panel of ['clientBookings','adminBookings'])test('Revisar continúa por el siguiente borrador tras editar o descartar en '+panel,()=>{
+ const before=run('appointments'),backup=new Map(storage);
+ const button=get(panel+'Review'),search=get(panel+'Search'),filter=get(panel+'Filter');
+ const old=[search.value,filter.value];
+ try{
+  search.value='Demo';filter.value='pendiente';
+  run("appointments=slots.slice(0,3).map(slot=>({slot,status:'pendiente',vehicle:'Demo',reason:'Ejemplo'}));render()");
+  const rows=get(panel).children;
+  let focused;
+  const controls=rows.map((row,i)=>{
+   const select=row.children.at(-4);
+   select.focus=()=>{focused=i};
+   select.value=run('slots['+(i+3)+']');select.onchange();
+   return select;
+  });
+  const review=i=>{focused=null;button.onclick();assert.equal(focused,i)};
+  review(0);review(1);
+  controls[1].value=run('slots[3]');controls[1].onchange();
+  assert.match(button.textContent,/3 de 3/);
+  review(2);review(0);review(1);
+  rows[1].children.at(-1).onclick();
+  assert.equal(focused,1);
+  assert.match(button.textContent,/2 de 2/);
+  review(2);review(0);
+  rows[2].children.at(-1).onclick();
+  review(0);
+  assert.deepEqual([search.value,filter.value],['Demo','pendiente']);
+  assert.ok(run('appointments.every((a,i)=>a.slot===slots[i])'));
+  assert.deepEqual(storage,backup);
+ }finally{
+  [search.value,filter.value]=old;
+  context.previous=before;run('appointments=previous;render()');delete context.previous;
+ }
+});
 for(const panel of ['clientBookings','adminBookings'])test('Revisar el cambio visible antes de limpiar filtros en '+panel,()=>{
  const previous=run('appointments'),backup=new Map(storage);
  const button=get(panel+'Review'),search=get(panel+'Search'),filter=get(panel+'Filter');
