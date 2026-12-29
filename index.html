@@ -341,7 +341,9 @@ function hasConfigContent(value){
  // Comprobar sin modificar los caracteres que unen emojis o dan formato al texto.
  return /[^\s\u2800\p{Default_Ignorable_Code_Point}\p{Cf}]/u.test(value||'');
 }
+const blockedPasteLengths=new Map();
 function updateConfigCounts(missing=[],externalChange=false){
+ blockedPasteLengths.clear();
  const edited=[];
  for(const key of configKeys){
   const field=el('config').elements[key];
@@ -390,9 +392,24 @@ function fillConfigForm(message=''){
 fillConfigForm();
 for(const key of configKeys){
  const input=el('config').elements[key];
+ const notice=el('paste-'+key);
+ function pasteSpace(){
+  return input.maxLength-input.value.length+(input.selectionEnd-input.selectionStart);
+ }
+ function refreshPasteNotice(){
+  const length=blockedPasteLengths.get(key);
+  if(length===undefined)return;
+  const available=pasteSpace();
+  const space=available===0?'El campo está lleno.':available===1?'Cabe 1 carácter.':'Caben '+available+' caracteres.';
+  const message=length<=available?
+   'El texto anterior ya cabe. Puedes volver a pegarlo.':
+   'No se ha pegado el texto. '+space+' Acorta el texto o selecciona más contenido para sustituirlo.';
+  if(notice.textContent!==message)notice.textContent=message;
+ }
+ input.onselect=input.onselectionchange=refreshPasteNotice;
  input.onpaste=event=>{
   if(event.defaultPrevented||!event.clipboardData)return;
-  const notice=el('paste-'+key);
+  blockedPasteLengths.delete(key);
   notice.textContent='';
   const text=event.clipboardData.getData('text/plain');
   const {value,selectionStart:start,selectionEnd:end}=input;
@@ -404,11 +421,10 @@ for(const key of configKeys){
   }
   // El textarea normaliza los saltos de línea y los campos de una línea los eliminan.
   const length=text.replace(/\r\n?|\n/g,key==='services'?'\n':'').length;
-  const available=input.maxLength-value.length+(end-start);
-  if(length<=available)return;
+  if(length<=pasteSpace())return;
   event.preventDefault();
-  const space=available===0?'El campo está lleno.':available===1?'Cabe 1 carácter.':'Caben '+available+' caracteres.';
-  notice.textContent='No se ha pegado el texto. '+space+' Acorta el texto o selecciona más contenido para sustituirlo.';
+  blockedPasteLengths.set(key,length);
+  refreshPasteNotice();
  };
  const undo=el('undo-'+key);
  undo.onclick=()=>{
