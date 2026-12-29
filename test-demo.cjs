@@ -2375,6 +2375,23 @@ test('Restaurante móvil distingue comensales, horarios y contacto',()=>{
    assert.ok(manual.hidden);
    assert.equal(manual.value,'');
   });
+  doc.activeElement=null;
+  selected=null;
+  await copy.onclick();
+  test('La copia manual sin foco ofrece selección y cierre táctiles sin borrar el mensaje',()=>{
+   const actions=nodes['#manualActions'];
+   assert.match(mobile,/<div id="manualActions" hidden>/);
+   assert.equal(actions.hidden,false);
+   assert.equal(selected,null);
+   nodes['#selectLink'].onclick();
+   assert.equal(focused,manual);
+   assert.equal(selected,updated);
+   nodes['#closeLink'].onclick();
+   assert.equal(focused,copy);
+   assert.ok(actions.hidden&&manual.hidden);
+   assert.equal(manual.value,'');
+   assert.equal(nodes.input.value,'Texto ficticio que no se comparte');
+  });
   let rejectCopy;
   navigator.clipboard={writeText:()=>new Promise((_,reject)=>{rejectCopy=reject})};
   const pending=copy.onclick();
@@ -2384,9 +2401,11 @@ test('Restaurante móvil distingue comensales, horarios y contacto',()=>{
   test('Un fallo tardío no interrumpe la escritura y el cambio de sector limpia el enlace',()=>{
    assert.equal(focused,nodes.input);
    assert.equal(manual.value,updated);
+   assert.equal(nodes['#manualActions'].hidden,false);
    nodes.input.value='';
    select.selectedIndex=select.selectedIndex===0?1:0;
    select.onchange();
+   assert.ok(nodes['#manualActions'].hidden);
    assert.ok(manual.hidden);
    assert.equal(manual.value,'');
   });
