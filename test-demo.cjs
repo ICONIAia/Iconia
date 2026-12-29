@@ -1671,6 +1671,40 @@ for(const panel of ['clientBookings','adminBookings']){
    context.previous=previous;run('appointments=previous;render()');delete context.previous;
   }
  });
+ test('Accesos de mañana y tarde respetan la consulta y el estado en '+panel,()=>{
+  const previous=run('appointments'),filter=get(panel+'Filter'),search=get(panel+'Search'),period=get(panel+'Period');
+  const before=[filter.value,search.value,period.value],saved=new Map(storage);
+  const shortcuts=get(panel+'QuickSearch'),results=get(panel+'Results'),focus=results.focus;
+  let focused=false;
+  try{
+   filter.value='pendiente';period.value='morning';search.value='';
+   run('appointments=[];render()');
+   assert.equal(shortcuts.hidden,true);
+   run("appointments=slots.slice(0,3).map((slot,i)=>({slot,status:i===2?'cancelada':'pendiente',vehicle:'Demo',reason:'Revisión'}));render()");
+   assert.equal(shortcuts.hidden,false);
+   results.focus=()=>{focused=true};
+   get(panel+'Afternoon').onclick();
+   assert.equal(search.value,'por la tarde');
+   assert.equal(shortcuts.hidden,true);
+   assert.equal(get(panel+'Reveal').hidden,false);
+   assert.ok(focused);
+   search.value='Revisión';search.oninput();
+   get(panel+'Morning').onclick();
+   assert.equal(search.value,'Revisión');
+   search.value='';search.oninput();
+   assert.equal(shortcuts.hidden,false);
+   get(panel+'Morning').onclick();
+   assert.equal(search.value,'por la mañana');
+   assert.equal(get(panel).children.filter(row=>!row.hidden).length,2);
+   assert.equal(filter.value,'pendiente');
+   assert.equal(period.value,'morning');
+   assert.deepEqual(storage,saved);
+  }finally{
+   results.focus=focus;
+   [filter.value,search.value,period.value]=before;
+   context.previous=previous;run('appointments=previous;render()');delete context.previous;
+  }
+ });
  test('Buscar por franja respeta el estado y la vista semanal en '+panel,()=>{
   const previous=run('appointments'),filter=get(panel+'Filter'),search=get(panel+'Search'),period=get(panel+'Period');
   const before=[filter.value,search.value,period.value],saved=new Map(storage);

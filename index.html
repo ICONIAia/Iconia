@@ -162,6 +162,10 @@ nav .draftCount:not([hidden]){display:block;font-size:12px;line-height:1.3;margi
 <input type="search" id="clientBookingsSearch" aria-controls="clientBookings" enterkeyhint="search" placeholder="Día, hora (9h o 0900), vehículo o motivo" maxlength="100" autocomplete="off"></div>
 <button type="button" class="secondary" id="clientBookingsReset" aria-controls="clientBookings" disabled>Limpiar filtros</button>
 </div>
+<div id="clientBookingsQuickSearch" role="group" aria-label="Buscar citas simuladas por franja" hidden>
+<button type="button" class="secondary agendaShortcut" id="clientBookingsMorning" aria-controls="clientBookings">Por la mañana</button>
+<button type="button" class="secondary agendaShortcut" id="clientBookingsAfternoon" aria-controls="clientBookings">Por la tarde</button>
+</div>
 <p id="clientBookingsResults" role="status" aria-atomic="true"></p><button type="button" class="secondary agendaShortcut" id="clientBookingsReveal" aria-controls="clientBookings" hidden></button>
 <button type="button" class="secondary agendaShortcut" id="clientBookingsClearSearch" aria-controls="clientBookings" hidden>Quitar búsqueda</button>
 <button type="button" class="secondary agendaShortcut" id="clientBookingsDrafts" aria-controls="clientBookings" hidden></button>
@@ -198,6 +202,10 @@ nav .draftCount:not([hidden]){display:block;font-size:12px;line-height:1.3;margi
 <div><label for="adminBookingsSearch">Buscar en citas simuladas</label>
 <input type="search" id="adminBookingsSearch" aria-controls="adminBookings" enterkeyhint="search" placeholder="Día, hora (9h o 0900), vehículo o motivo" maxlength="100" autocomplete="off"></div>
 <button type="button" class="secondary" id="adminBookingsReset" aria-controls="adminBookings" disabled>Limpiar filtros</button>
+</div>
+<div id="adminBookingsQuickSearch" role="group" aria-label="Buscar citas simuladas por franja" hidden>
+<button type="button" class="secondary agendaShortcut" id="adminBookingsMorning" aria-controls="adminBookings">Por la mañana</button>
+<button type="button" class="secondary agendaShortcut" id="adminBookingsAfternoon" aria-controls="adminBookings">Por la tarde</button>
 </div>
 <p id="adminBookingsResults" role="status" aria-atomic="true"></p><button type="button" class="secondary agendaShortcut" id="adminBookingsReveal" aria-controls="adminBookings" hidden></button>
 <button type="button" class="secondary agendaShortcut" id="adminBookingsClearSearch" aria-controls="adminBookings" hidden>Quitar búsqueda</button>
@@ -843,6 +851,15 @@ function renderBookings(target){
   applyFilter();
   results.focus?.();
  };
+ const quickSearch=el(target+'QuickSearch');
+ for(const [suffix,phrase] of [['Morning','por la mañana'],['Afternoon','por la tarde']]){
+  el(target+suffix).onclick=()=>{
+   if(search.value||!rows.length)return;
+   search.value=phrase;
+   applyFilter();
+   results.focus();
+  };
+ }
  function applyFilter(fromWeek=false){
   // Una edición manual de la lista sustituye los filtros anteriores.
   if(fromWeek!==true){
@@ -853,6 +870,7 @@ function renderBookings(target){
     visit.previousFilters=null;
    }
   }
+  quickSearch.hidden=!rows.length||!!search.value;
   reset.disabled=!filter.value&&!search.value;
   // Unir las partes de la hora solo para buscar, sin cambiar el texto del filtro.
   const hours=['','una','dos','tres','cuatro','cinco','seis','siete','ocho','nueve','diez','once','doce'];
