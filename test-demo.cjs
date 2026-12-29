@@ -1782,6 +1782,34 @@ test('Cliente deshace cada campo por separado y conserva el resto del borrador',
   form.oninput();
  }
 });
+test('Cancelar Deshacer cambios conserva el aviso de pegado y el espacio disponible',()=>{
+ const form=get('config'),field=form.elements.name,undo=get('undoConfig');
+ const notice=get('paste-name'),ask=context.confirm,saved=new Map(storage);
+ const old=field.value;
+ try{
+  field.value='Demo';form.oninput({target:field});
+  field.selectionStart=field.selectionEnd=0;
+  let blocked=false;
+  field.onpaste({clipboardData:{getData:()=>'x'.repeat(field.maxLength)},preventDefault(){blocked=true}});
+  assert.ok(blocked);
+  const warning=notice.textContent;
+  assert.match(warning,/selecciona/);
+  context.confirm=()=>false;undo.onclick();
+  assert.equal(notice.textContent,warning);
+  assert.equal(field.value,'Demo');
+  field.selectionEnd=4;field.onselect();
+  assert.match(notice.textContent,/volver a pegar/);
+  context.confirm=()=>true;undo.onclick();
+  field.onselect();
+  assert.equal(notice.textContent,'');
+  assert.equal(field.value,old);
+  assert.deepEqual(storage,saved);
+ }finally{
+  context.confirm=ask;
+  delete field.selectionStart;delete field.selectionEnd;
+  field.value=old;form.oninput();
+ }
+});
 test('Deshacer ediciones de Cliente requiere confirmación y conserva los datos activos',()=>{
  const form=get('config'),undo=get('undoConfig'),ask=context.confirm,write=context.localStorage.setItem;
  const initial=Object.entries(form.elements).map(([key,f])=>[key,f.value]);
