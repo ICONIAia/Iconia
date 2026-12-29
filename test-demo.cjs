@@ -2357,9 +2357,47 @@ test('Restaurante móvil distingue comensales, horarios y contacto',()=>{
    assert.equal(copied,updated);assert.match(nodes['#sectorStatus'].textContent,/copiado/);
   });
   delete navigator.clipboard;
-  await nodes['#copySector'].onclick();
-  test('Sin portapapeles se muestra el enlace limpio',()=>{
-   assert.equal(nodes['#sectorStatus'].textContent,'Copia este enlace de ejemplo: '+updated);
+  const manual=nodes['#manualLink'],copy=nodes['#copySector'];
+  let focused,selected;
+  manual.focus=()=>{focused=manual};
+  manual.select=()=>{selected=manual.value};
+  copy.focus=()=>{focused=copy};
+  doc.activeElement=copy;
+  await copy.onclick();
+  test('Sin portapapeles se selecciona solo el enlace limpio y Escape devuelve el foco',()=>{
+   assert.match(mobile,/<textarea id="manualLink"[^>]*readonly[^>]*hidden/);
+   assert.equal(manual.hidden,false);
+   assert.equal(focused,manual);
+   assert.equal(selected,updated);
+   assert.equal(nodes.input.value,'Texto ficticio que no se comparte');
+   manual.onkeydown({key:'Escape',preventDefault(){}});
+   assert.equal(focused,copy);
+   assert.ok(manual.hidden);
+   assert.equal(manual.value,'');
+  });
+  let rejectCopy;
+  navigator.clipboard={writeText:()=>new Promise((_,reject)=>{rejectCopy=reject})};
+  const pending=copy.onclick();
+  focused=doc.activeElement=nodes.input;
+  rejectCopy(new Error('Denegado'));
+  await pending;
+  test('Un fallo tardío no interrumpe la escritura y el cambio de sector limpia el enlace',()=>{
+   assert.equal(focused,nodes.input);
+   assert.equal(manual.value,updated);
+   nodes.input.value='';
+   select.selectedIndex=select.selectedIndex===0?1:0;
+   select.onchange();
+   assert.ok(manual.hidden);
+   assert.equal(manual.value,'');
+  });
+  const stale=copy.onclick();
+  navigator.clipboard.writeText=async()=>{};
+  await copy.onclick();
+  rejectCopy(new Error('Respuesta anterior'));
+  await stale;
+  test('Una respuesta anterior no sustituye el aviso de copia correcta',()=>{
+   assert.ok(manual.hidden);
+   assert.match(nodes['#sectorStatus'].textContent,/copiado/);
   });
  }
  fresh();
