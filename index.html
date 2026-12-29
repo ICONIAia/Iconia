@@ -871,9 +871,11 @@ function renderBookings(target){
     if(!prefix&&!exact&&!/^\s+de\s+la\s+(manana|tarde)(?=\s|$)/.test(rest))return match;
     return space+hour+':00';
    })
-   .replace(/(^|\s)(\d{1,2})\s*[.:]\s*(\d{2})\s*h(?=\s|$)/g,'$1$2:$3')
+   .replace(/(^|\s)(\d{1,2})\s*[.:]\s*(\d{2})\s*h(?:oras)?(?=\s|$)/g,'$1$2:$3')
    .replace(/(^|\s)(\d{1,2})\s*([h:])\s*(\d{2})(?=\s|$)/g,'$1$2$3$4')
    .replace(/(^|\s)(\d{1,2})\s+h(?=\s|$)/g,'$1$2h')
+   // «2 horas» puede ser una duración del motivo. Solo quitar «horas» con una hora explícita.
+   .replace(/(^|\s)a\s+las\s+(\d{1,2})\s+horas(?=\s|$)/g,'$1$2:00')
    // «A las 9» indica la hora de la cita, aunque el motivo mencione otra hora.
    .replace(/(^|\s)a\s+las\s+(\d{1,2})(?:[h:.](\d{2})|h)?(?=\s|$)/g,
     (_,space,hour,minutes)=>space+hour+':'+(minutes||'00'))

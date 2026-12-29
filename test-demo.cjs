@@ -1619,6 +1619,31 @@ for(const panel of ['clientBookings','adminBookings']){
    context.previous=previous;run('appointments=previous;render()');delete context.previous;
   }
  });
+ test('Horas distingue el horario de una duración del motivo en '+panel,()=>{
+  const previous=run('appointments'),filter=get(panel+'Filter'),search=get(panel+'Search');
+  const before=[filter.value,search.value],saved=new Map(storage);
+  try{
+   filter.value='pendiente';
+   run("appointments=slots.slice(0,3).map((slot,i)=>({slot,status:i===2?'cancelada':'pendiente',vehicle:'Demo',reason:i===1?'Revisión de 2 horas':'Prueba'}));render()");
+   const query=value=>{
+    search.value=value;search.oninput();
+    assert.equal(search.value,value);
+    return get(panel).children.filter(row=>!row.hidden).map(row=>row.children[0].textContent);
+   };
+   for(const term of ['Lunes a las 9 horas','a las nueve horas','09:00 HORAS']){
+    assert.deepEqual(query(term),['Lunes 09:00 · SIMULADA']);
+   }
+   for(const term of ['11:30 horas','lunes 11.30 horas','2 horas','a las 11:30 horas revisión']){
+    assert.deepEqual(query(term),['Lunes 11:30 · SIMULADA']);
+   }
+   assert.deepEqual(query('martes a las 16 horas'),[]);
+   assert.equal(get(panel+'Reveal').hidden,false);
+   assert.deepEqual(storage,saved);
+  }finally{
+   [filter.value,search.value]=before;
+   context.previous=previous;run('appointments=previous;render()');delete context.previous;
+  }
+ });
  test('Buscar por franja respeta el estado y la vista semanal en '+panel,()=>{
   const previous=run('appointments'),filter=get(panel+'Filter'),search=get(panel+'Search'),period=get(panel+'Period');
   const before=[filter.value,search.value,period.value],saved=new Map(storage);
