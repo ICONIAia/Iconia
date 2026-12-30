@@ -1801,6 +1801,13 @@ for(const panel of ['clientBookings','adminBookings']){
    assert.equal(get(panel+'Reveal').hidden,false);
    assert.deepEqual(query('lunes a las nueve'),['Lunes 09:00 · SIMULADA']);
    assert.deepEqual(query('DIEZ DE LA MAÑANA'),['Miércoles 10:00 · SIMULADA']);
+   for(const term of ['viernes al mediodía','a mediodia','a las doce del mediodía','12:00 DEL MEDIODÍA revisión','12 del mediodía'])
+    assert.deepEqual(query(term),['Viernes 12:00 · SIMULADA']);
+   assert.deepEqual(query('lunes al mediodía'),[]);
+   filter.value='cancelada';filter.onchange();
+   assert.deepEqual(query('al mediodía'),[]);
+   assert.equal(get(panel+'Reveal').hidden,false);
+   filter.value='pendiente';filter.onchange();
    assert.deepEqual(query('a las doce en punto'),['Viernes 12:00 · SIMULADA']);
    assert.deepEqual(query('a las once'),[]);
    assert.equal(query('cuatro ruedas').length,5);
