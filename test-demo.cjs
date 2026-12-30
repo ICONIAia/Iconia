@@ -1991,7 +1991,36 @@ test('Restaurante móvil distingue comensales, horarios y contacto',()=>{
   form.elements.name.value='Taller de ejemplo';
   form.elements.hours.value='Martes de 9 a 13';
   form.oninput();submit('config');
-  execute("show('demo')");
+  execute("show('home')");
+  const widget=field('workshopWidget'),panel=field('workshopPanel'),demo=field('demo');
+  const opener=field('previewWorkshop');
+  for(const container of [demo,widget]){
+   container.append=node=>{node.parentNode=container};
+  }
+  demo.append(panel);
+  widget.showModal=()=>{widget.open=true};
+  widget.close=()=>{widget.open=false};
+  test('El widget reutiliza el taller sin salir de Inicio',()=>{
+   assert.match(html,/<button [^>]*id="previewWorkshop"[^>]*aria-controls="workshopWidget"/);
+   assert.match(html,/<dialog id="workshopWidget" aria-labelledby="widgetTitle">/);
+   assert.equal(html.split('id="workshopPanel"').length,2);
+   assert.equal(field('messages').childElementCount,0);
+   opener.onclick();
+   assert.ok(field('messages').childElementCount);
+   assert.equal(widget.open,true);
+   assert.equal(panel.parentNode,widget);
+   assert.equal(app.window.location.hash,'#/home');
+   assert.equal(field('botname').textContent,'Taller de ejemplo');
+   field('question').value='Horario';
+   field('closeWorkshop').onclick();
+   assert.equal(widget.open,false);
+   assert.equal(panel.parentNode,demo);
+   opener.onclick();
+   assert.equal(field('question').value,'Horario');
+   widget.close();widget.onclose();
+   assert.equal(panel.parentNode,demo);
+   opener.onclick();
+  });
   for(const q of ['Horario','Quiero cita','No sé']){
    field('question').value=q;
    await submit('chat');
@@ -2004,6 +2033,9 @@ test('Restaurante móvil distingue comensales, horarios y contacto',()=>{
    assert.equal(field('botname').textContent,'Taller de ejemplo');
    assert.match(field('messages').children.at(-1).textContent,/SIMULADA/);
    field('viewDemoBookings').onclick();
+   assert.equal(widget.open,false);
+   assert.equal(panel.parentNode,demo);
+   assert.equal(app.window.location.hash,'#/client');
    assert.equal(field('clientBookings').childElementCount,1);
    execute("show('admin')");
    assert.equal(field('adminBookings').childElementCount,1);
@@ -2017,6 +2049,13 @@ test('Restaurante móvil distingue comensales, horarios y contacto',()=>{
    assert.ok(guide,'Falta el recorrido del taller');
    for(const page of ['client','demo','admin'])assert.ok(guide.includes("show('"+page+"')"));
    assert.match(guide,/sin alta ni cobros/i);
+  });
+  test('Sin diálogo nativo se abre la demo completa',()=>{
+   execute("show('home')");
+   delete widget.showModal;
+   opener.onclick();
+   assert.equal(app.window.location.hash,'#/demo');
+   execute("show('home')");
   });
  }
  console.log(tests+' comprobaciones superadas');
