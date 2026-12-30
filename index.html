@@ -117,6 +117,7 @@ nav .draftCount:not([hidden]){display:block;font-size:12px;line-height:1.3;margi
 #workshopWidget #chat input{flex:1 1 155px}
 #workshopWidget :is(input,select,button){min-width:0;max-width:100%;white-space:normal}
 #workshopWidget :focus{scroll-margin-top:88px}
+.comparePlans:not([hidden]){display:inline-flex;align-items:center;min-height:44px;max-width:100%;margin-top:12px;color:inherit;text-decoration:underline;overflow-wrap:anywhere}
 </style><link rel="icon" href="./movil/icon-192.png"><button id="skipContent" type="button">Saltar al contenido</button><header><strong><img src="./movil/icon-192.png" alt="">IconIA</strong><nav aria-label="Principal"><button aria-controls="home" aria-current="page" onclick="show('home')">Inicio</button><button aria-controls="demo" onclick="show('demo')">Demo</button><button aria-controls="client" onclick="show('client')">Cliente<span class="draftCount" id="clientConfigState" hidden></span><span class="draftCount" id="clientDraftCount" hidden></span></button><button aria-controls="admin" onclick="show('admin')">Administración<span class="draftCount" id="adminDraftCount" hidden></span></button></nav></header><main><section id="home"><div class="hero">
 <svg class="waves" viewBox="0 0 640 440" preserveAspectRatio="none" aria-hidden="true" focusable="false"><defs><linearGradient id="tide"><stop stop-color="#65f3ca" stop-opacity="0"/><stop offset=".37" stop-color="#5aefc5"/><stop offset=".75" stop-color="#96bbff"/><stop offset="1" stop-color="#d0b1ff"/></linearGradient></defs><g stroke="url(#tide)" fill="none" stroke-width="1.25"><path d="M0 392 C220 420 280 -170 440 140 S620 140 700 -25"/><path d="M0 395 C220 411 280 -153 440 145 S620 133 700 -19"/><path d="M0 398 C220 402 280 -136 440 150 S620 126 700 -13"/><path d="M0 401 C220 393 280 -119 440 155 S620 119 700 -7"/><path d="M0 404 C220 384 280 -102 440 160 S620 112 700 -1"/><path d="M0 407 C220 375 280 -85 440 165 S620 105 700 5"/><path d="M0 410 C220 366 280 -68 440 170 S620 98 700 11"/><path d="M0 413 C220 357 280 -51 440 175 S620 91 700 17"/><path d="M0 416 C220 348 280 -34 440 180 S620 84 700 23"/><path d="M0 419 C220 339 280 -17 440 185 S620 77 700 29"/><path d="M0 422 C220 330 280 0 440 190 S620 70 700 35"/><path d="M0 425 C220 321 280 17 440 195 S620 63 700 41"/><path d="M0 428 C220 312 280 34 440 200 S620 56 700 47"/><path d="M0 431 C220 303 280 51 440 205 S620 49 700 53"/><path d="M0 434 C220 294 280 68 440 210 S620 42 700 59"/><path d="M0 437 C220 285 280 85 440 215 S620 35 700 65"/><path d="M0 440 C220 276 280 102 440 220 S620 28 700 71"/><path d="M0 443 C220 267 280 119 440 225 S620 21 700 77"/><path d="M0 446 C220 258 280 136 440 230 S620 14 700 83"/><path d="M0 449 C220 249 280 153 440 235 S620 7 700 89"/><path d="M0 452 C220 240 280 170 440 240 S620 0 700 95"/><path d="M0 455 C220 231 280 187 440 245 S620 -7 700 101"/><path d="M0 458 C220 222 280 204 440 250 S620 -14 700 107"/><path d="M0 461 C220 213 280 221 440 255 S620 -21 700 113"/><path d="M0 464 C220 204 280 238 440 260 S620 -28 700 119"/><path d="M0 467 C220 195 280 255 440 265 S620 -35 700 125"/><path d="M0 470 C220 186 280 272 440 270 S620 -42 700 131"/><path d="M0 473 C220 177 280 289 440 275 S620 -49 700 137"/><path d="M0 476 C220 168 280 306 440 280 S620 -56 700 143"/><path d="M0 479 C220 159 280 323 440 285 S620 -63 700 149"/><path d="M0 482 C220 150 280 340 440 290 S620 -70 700 155"/><path d="M0 485 C220 141 280 357 440 295 S620 -77 700 161"/><path d="M0 488 C220 132 280 374 440 300 S620 -84 700 167"/><path d="M0 491 C220 123 280 391 440 305 S620 -91 700 173"/><path d="M0 494 C220 114 280 408 440 310 S620 -98 700 179"/></g></svg>
 <div class="intro"><small>Asistente virtual para negocios</small>
@@ -157,7 +158,8 @@ nav .draftCount:not([hidden]){display:block;font-size:12px;line-height:1.3;margi
 <p>Vuelve a Inicio para comparar planes. Al elegir uno se prepara un correo. Solo se envía si lo confirmas en tu aplicación. La solicitud no crea una cuenta ni inicia la prueba.</p>
 </details>
 <div class="pricing" id="tarifas"><h2>Planes mensuales</h2><p>7 días de prueba cuando el servicio esté operativo.<br>Sin tarjeta ni renovación automática.</p></div><div class="grid" id="plans"></div><div class="card" id="contactPlan" hidden><h2 id="planTitle"></h2><p>Para solicitar el alta, envía este mensaje a <strong style="overflow-wrap:anywhere">mioaragheorghe9@gmail.com</strong>. Puedes añadir el nombre de tu negocio y tus dudas.</p><label>Mensaje para IconIA<textarea id="planText" rows="5" readonly></textarea></label><div class="row"><a id="openMail" class="mailButton">Abrir correo</a><button type="button" class="secondary" id="copyPlan">Copiar mensaje</button></div><p id="copyStatus" role="status"></p><small>Si tu aplicación de correo no se abre, copia el mensaje y envíalo a la dirección indicada. La solicitud no activa el servicio ni genera cargos.</small></div></section><section id="demo" hidden><div class="card" id="workshopPanel"><h2 id="botname"></h2><div class="notice">Taller ficticio. No introduzcas matrículas, teléfonos, nombres reales ni otros datos personales. La orientación no sustituye una inspección profesional.</div><p><small>La IA local es opcional, experimental y requiere descargar un modelo grande. Puede no funcionar en móviles. Las citas y consultas de seguridad se gestionan con reglas verificables.</small></p><div class="row"><button id="enableAI" type="button">Activar IA local</button><button id="resetChat" class="secondary" type="button">Nueva conversación</button></div><p id="aiStatus" role="status">Modo programado · sin IA generativa activa</p><div id="messages" aria-live="polite"></div><div id="examples" style="display:flex;flex-wrap:wrap;gap:6px;margin:12px 0"></div><form id="chat"><input id="question" aria-label="Tu mensaje" placeholder="Describe qué le ocurre al coche" maxlength="500" required><button id="sendChat">Enviar</button></form><div id="agendaBox" class="record" hidden><h3>Agenda de demostración</h3><p>Horarios ficticios. No se comunica ninguna reserva al taller.</p><p id="agendaHours"></p><form id="agendaForm"><label>Escoge un hueco de ejemplo<select id="slot" aria-describedby="agendaStatus" required></select></label><button id="bookBtn">Guardar solicitud simulada</button></form><p id="agendaStatus" role="status"></p></div>
-<button type="button" class="secondary" id="viewDemoBookings" aria-controls="clientBookings" hidden>Ver todas las citas simuladas en Cliente</button></div></section><section id="client" hidden><div class="card"><h2>Panel de cliente · demo</h2><p class="notice">Configuración local y editable, sin cuenta de usuario ni sincronización. No introduzcas información real.</p>
+<button type="button" class="secondary" id="viewDemoBookings" aria-controls="clientBookings" hidden>Ver todas las citas simuladas en Cliente</button>
+<a class="comparePlans" id="viewDemoBookingsPlans" href="#tarifas" hidden>Comparar planes sin iniciar el alta</a></div></section><section id="client" hidden><div class="card"><h2>Panel de cliente · demo</h2><p class="notice">Configuración local y editable, sin cuenta de usuario ni sincronización. No introduzcas información real.</p>
 <p>Esta demo usa un único taller en este navegador. Cambiar su nombre conserva la agenda y las solicitudes. No crea una cuenta para otra empresa.</p>
 <p>Para filtrar los huecos simulados, escribe «Martes de 15 a 18» o «Lunes a viernes, 9:00–13:00 y 15:00–18:00». Si el formato no se reconoce, no se ofrecen horas.</p>
 <button type="button" class="secondary agendaShortcut" id="clientAgendaShortcut" aria-controls="clientBookings">Ir a la agenda simulada</button>
@@ -203,7 +205,8 @@ nav .draftCount:not([hidden]){display:block;font-size:12px;line-height:1.3;margi
 <button type="button" class="secondary agendaShortcut" id="clientBookingsClearSearch" aria-controls="clientBookings" hidden>Quitar búsqueda</button>
 <button type="button" class="secondary agendaShortcut" id="clientBookingsDrafts" aria-controls="clientBookings" hidden></button>
 <button type="button" class="secondary agendaShortcut" id="clientBookingsStart" aria-controls="demo" hidden>Abrir la demo del taller</button>
-<div id="clientBookings"></div></div></section><section id="admin" hidden><div class="card"><h2>Panel de administración · demo</h2><p class="notice">Solo datos de prueba de este navegador. No hay acceso privado, usuarios reales ni ingresos registrados.</p>
+<div id="clientBookings"></div>
+<a class="comparePlans" id="clientBookingsPlans" href="#tarifas" hidden>Comparar planes sin iniciar el alta</a></div></section><section id="admin" hidden><div class="card"><h2>Panel de administración · demo</h2><p class="notice">Solo datos de prueba de este navegador. No hay acceso privado, usuarios reales ni ingresos registrados.</p>
 <button type="button" class="secondary agendaShortcut" id="adminAgendaShortcut" aria-controls="adminBookings">Ir a la agenda simulada</button>
 <button type="button" class="secondary agendaShortcut" id="adminBookingsReview" aria-controls="adminBookings" hidden>Revisar cambio de hora pendiente</button>
 <p id="count"></p><p id="commercialSummary" role="status"></p><div id="leads"></div><h3>Seguimiento comercial · datos ficticios</h3><form id="leadForm"><label>Negocio de ejemplo<input name="business" maxlength="80" required placeholder="Taller ficticio A"></label><label>Plan<select name="plan"><option>Básico</option><option>Profesional</option><option>Premium</option></select></label><button>Añadir oportunidad simulada</button></form><p id="leadStatus" role="status"></p><h3 id="adminAgendaTitle" tabindex="-1">Agenda local</h3><p class="agendaSummary" id="adminBookingsSummary" role="status" aria-atomic="true"></p>
@@ -241,6 +244,7 @@ nav .draftCount:not([hidden]){display:block;font-size:12px;line-height:1.3;margi
 <button type="button" class="secondary agendaShortcut" id="adminBookingsDrafts" aria-controls="adminBookings" hidden></button>
 <button type="button" class="secondary agendaShortcut" id="adminBookingsStart" aria-controls="demo" hidden>Abrir la demo del taller</button>
 <div id="adminBookings"></div>
+<a class="comparePlans" id="adminBookingsPlans" href="#tarifas" hidden>Comparar planes sin iniciar el alta</a>
 <div class="backupTools">
  <h3>Copias de ejemplo</h3>
  <button type="button" onclick="exportData()">Exportar datos de ejemplo</button>
@@ -527,6 +531,7 @@ el('viewDemoBookings').onclick=()=>{
 };
 function renderAgenda({returning=false}={}){
  el('viewDemoBookings').hidden=appointments.length===0;
+ el('viewDemoBookingsPlans').hidden=appointments.length===0;
  const select=el('slot'),button=el('bookBtn'),status=el('agendaStatus');
  const hours=workshopHours();
  el('agendaHours').textContent=hours?'Franja simulada: '+cfg.hours:hoursHelp;
@@ -701,6 +706,7 @@ function renderBookings(target){
  const drafts=moveDrafts[target];
  const start=el(target+'Start');
  start.onclick=()=>show('demo');
+ el(target+'Plans').hidden=appointments.length===0;
  // Comparar justo antes de guardar, incluso si el aviso de otra pestaña sigue pendiente.
  // La versión corresponde a lo mostrado, aunque otra pestaña ya haya guardado.
  const version=JSON.stringify(appointments);
@@ -1234,8 +1240,23 @@ window.addEventListener('storage',event=>{
  }
 });
 function clearData(){if(!confirm('¿Borrar las solicitudes de ejemplo de este navegador?'))return;leads=[];appointments=[];save('iconia_leads',leads);save('iconia_appointments',appointments);render();renderAgenda()}
+// El mismo fragmento no dispara hashchange al reabrir el widget desde Inicio.
+el('viewDemoBookingsPlans').onclick=event=>{
+ if(window.location.hash==='#tarifas'){
+  event.preventDefault();
+  restoreSection();
+ }
+};
 function restoreSection(){
  const hash=window.location.hash||'';
+ if(hash==='#tarifas'){
+  show('home',true,false);
+  const plans=el('tarifas');
+  plans.tabIndex=-1;
+  plans.focus?.({preventScroll:true});
+  plans.scrollIntoView({block:'start'});
+  return;
+ }
  show(hash.startsWith('#/')?hash.slice(2):'home',true);
 }
 window.addEventListener('hashchange',restoreSection);

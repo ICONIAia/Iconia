@@ -2055,6 +2055,29 @@ test('Restaurante móvil distingue comensales, horarios y contacto',()=>{
    for(const page of ['client','demo','admin'])assert.ok(guide.includes("show('"+page+"')"));
    assert.match(guide,/sin alta ni cobros/i);
   });
+  test('Widget y paneles llevan a tarifas sin enviar datos y permiten volver a la agenda',()=>{
+   const before=Array.from(data),url=app.window.location.href;
+   for(const id of ['viewDemoBookingsPlans','clientBookingsPlans','adminBookingsPlans']){
+    assert.ok(html.includes('id="'+id+'" href="#tarifas" hidden'));
+    assert.equal(field(id).hidden,false);
+   }
+   let focused=0,scrolled=0;
+   field('tarifas').focus=()=>focused++;
+   field('tarifas').scrollIntoView=()=>scrolled++;
+   app.window.location.hash='#/admin';execute('restoreSection()');
+   app.window.location.hash='#tarifas';execute('restoreSection()');
+   assert.equal(execute('activeSection'),'home');
+   opener.onclick();
+   let prevented=false;
+   field('viewDemoBookingsPlans').onclick({preventDefault(){prevented=true}});
+   assert.ok(prevented);
+   assert.equal(widget.open,false);
+   assert.equal(focused,2);assert.equal(scrolled,2);
+   assert.equal(app.window.location.href,url);
+   app.window.location.hash='#/admin';execute('restoreSection()');
+   assert.equal(field('adminBookings').childElementCount,1);
+   assert.deepEqual(Array.from(data),before);
+  });
   test('Cliente anticipa el efecto del horario sin modificar la agenda ni la configuración',()=>{
    execute("show('client')");
    const preview=field('schedulePreview'),before=Array.from(data);
