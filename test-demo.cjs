@@ -1754,6 +1754,68 @@ test('Ambos paneles reflejan agenda vacía, completa y cancelación',()=>{
   delete context.previousAppointments;
  }
 });
+test('Último mensaje queda junto al aviso, fuera del historial y del formulario',()=>{
+ const page=fs.readFileSync('movil/index.html','utf8');
+ const footer=page.split('<footer>')[1].split('</footer>')[0];
+ const actions=footer.split('</form>')[1];
+ assert.equal(page.split('id="latestMessage"').length,2);
+ assert.ok(actions.includes('id="messageNotice">Sin reservas reales. Evita escribir datos personales.'));
+ assert.ok(actions.includes('<button id="latestMessage" type="button" aria-controls="log">'));
+ assert.ok(page.indexOf('</section>')<page.indexOf('<footer>'));
+ assert.ok(page.includes('.messageTools{display:flex'));
+ assert.ok(page.includes('.messageTools #latestMessage{max-width:42%'));
+});
+test('El foco de la demo contrasta con la cabecera y los fondos claros',()=>{
+ const css=fs.readFileSync('movil/index.html','utf8').split('<style>')[1].split('</style>')[0];
+ const luminance=hex=>{
+  const [r,g,b]=hex.slice(1).match(/../g).map(pair=>parseInt(pair,16)/255)
+   .map(v=>v<=0.04045?v/12.92:((v+0.055)/1.055)**2.4);
+  return 0.2126*r+0.7152*g+0.0722*b;
+ };
+ const contrast=(a,b)=>{
+  const x=luminance(a),y=luminance(b);
+  return (Math.max(x,y)+0.05)/(Math.min(x,y)+0.05);
+ };
+ const rule=css.match(/button:focus-visible[^{]*\{[^}]+\}/)[0];
+ const outer=rule.match(/outline:3px solid (#[0-9a-f]{6})/)[1];
+ const inner=rule.match(/box-shadow:0 0 0 2px (#[0-9a-f]{6})/)?.[1];
+ for(const bg of ['#0b292f','#16544e','#474478','#ffffff','#dbfaf2','#e6e1ff','#fafcfc']){
+  assert.ok([outer,inner].some(color=>color&&contrast(color,bg)>=3),'Foco sobre '+bg);
+ }
+ assert.ok(contrast(inner,outer)>=3);
+ for(const tag of ['a','input','button','select'])assert.ok(rule.includes(tag+':focus-visible'));
+ assert.ok(css.includes('@media(forced-colors:active)'));
+ assert.ok(css.includes('outline-color:Highlight'));
+});
+test('Los accesos por teclado caben entre los márgenes seguros de la demo',()=>{
+ const css=fs.readFileSync('movil/index.html','utf8').split('<style>')[1].split('</style>')[0];
+ const shortcuts=css.split('#skipMessage,#reviewChat{')[1].split('}')[0];
+ assert.ok(css.includes('main{max-width:var(--demo-width)'));
+ assert.ok(shortcuts.includes('left:calc((100% - var(--panel)) / 2 + var(--left))'));
+ assert.ok(shortcuts.includes('max-width:calc(var(--panel) - var(--left) - var(--right))'));
+ for(const side of ['left','right']){
+  assert.ok(shortcuts.includes('--'+side+':calc(8px + env(safe-area-inset-'+side+',0px))'));
+ }
+ assert.ok(shortcuts.includes('--panel:min(100%,var(--demo-width))'));
+ assert.ok(shortcuts.includes('overflow-wrap:anywhere'));
+ assert.ok(shortcuts.includes('white-space:normal'));
+});
+test('La demo solicita ajustar el contenido al teclado virtual sin restringir el zoom',()=>{
+ const mobile=fs.readFileSync('movil/index.html','utf8');
+ const tags=[...mobile.matchAll(/<meta name="viewport" content="([^"]+)"/g)];
+ assert.equal(tags.length,1);
+ const options=tags[0][1].split(',').map(value=>value.trim());
+ for(const option of ['width=device-width','initial-scale=1','viewport-fit=cover','interactive-widget=resizes-content'])
+  assert.ok(options.includes(option),option);
+ assert.doesNotMatch(tags[0][1],/maximum-scale|user-scalable/);
+ assert.match(mobile,/main\{[^}]*height:100dvh/);
+});
+test('Mensaje conserva espacio para escribir y Enviar puede pasar a otra línea',()=>{
+ const css=fs.readFileSync('movil/index.html','utf8').split('<style>')[1].split('</style>')[0];
+ assert.match(css,/footer form\{[^}]*flex-wrap:wrap/);
+ assert.match(css,/footer input\{[^}]*flex:1 1 calc\(12ch \+ 28px\)/);
+ assert.match(css,/footer form button\{[^}]*max-width:100%[^}]*overflow-wrap:anywhere/);
+});
 test('La demo móvil mantiene márgenes seguros y acceso al formulario con poca altura',()=>{
  const mobile=fs.readFileSync('movil/index.html','utf8');
  const css=mobile.split('<style>')[1].split('</style>')[0];
@@ -1766,6 +1828,81 @@ test('La demo móvil mantiene márgenes seguros y acceso al formulario con poca 
  assert.ok(css.includes('header .row{flex-wrap:wrap}'));
  assert.match(css,/main\{[^}]*overflow-y:auto/);
  assert.match(css,/#chat\{[^}]*min-height:[1-9]/);
+});
+test('La navegación móvil entre negocios protege el borrador al cambiar la URL',()=>{
+ const mobile=fs.readFileSync('movil/index.html','utf8');
+ const nodes={},select={add(){},selectedIndex:0},prompts=[],urls=[];
+ const doc={querySelector:s=>s==='select'?select:(nodes[s]??=new Element()),createElement:()=>new Element()};
+ let allow=false,navigate;
+ const window={location:{hash:'#/academia',origin:'https://example.test',pathname:'/movil/'},
+  addEventListener(type,fn){if(type==='hashchange')navigate=fn},
+  history:{replaceState:(_,title,url)=>urls.push(url)},
+  confirm:message=>{prompts.push(message);return allow}};
+ const app=vm.createContext({document:doc,Option:class {},navigator:{},window});
+ vm.runInContext(mobile.match(/<script>([\s\S]*?)<\/script>/)[1],app);
+ const input=nodes.input,log=nodes['#log'];
+ const draft='Borrador ficticio';
+ input.value=draft;
+ const first=log.children[0];
+
+ navigate();
+ assert.equal(prompts.length,0);
+ window.location.hash='#/taller';
+ navigate();
+ assert.equal(input.value,draft);
+ assert.equal(log.children[0],first);
+ assert.equal(select.selectedIndex,5);
+ assert.deepEqual(urls,['#/academia']);
+ window.history.replaceState=()=>{throw new Error('Historial no disponible')};
+ window.location.hash='#/otro';
+ navigate();
+ assert.equal(window.location.hash,'#/academia');
+ navigate();
+ assert.equal(prompts.length,2);
+ allow=true;
+ window.location.hash='#/taller';
+ navigate();
+ assert.equal(select.selectedIndex,0);
+ assert.equal(input.value,'');
+ window.location.hash='#/otro';
+ navigate();
+ assert.equal(select.selectedIndex,6);
+ assert.equal(prompts.length,3);
+});
+
+test('Cancelar Reiniciar o el cambio de negocio conserva el mensaje móvil y la conversación',()=>{
+ const mobile=fs.readFileSync('movil/index.html','utf8');
+ const nodes={},select={add(){},selectedIndex:0},prompts=[],urls=[];
+ const doc={querySelector:s=>s==='select'?select:(nodes[s]??=new Element()),createElement:()=>new Element()};
+ let allow=false;
+ const window={location:{hash:'#/academia',origin:'https://example.test',pathname:'/movil/'},
+  addEventListener(){},history:{replaceState:(_,title,url)=>urls.push(url)},
+  confirm:message=>{prompts.push(message);return allow}};
+ const app=vm.createContext({document:doc,Option:class {},navigator:{},window});
+ vm.runInContext(mobile.match(/<script>([\s\S]*?)<\/script>/)[1],app);
+ const input=nodes.input,log=nodes['#log'],reset=nodes['#reset'];
+ const draft='Borrador ficticio';
+ input.value=draft;
+ const first=log.children[0];
+ reset.onclick();
+ assert.equal(input.value,draft);
+ assert.equal(log.children[0],first);
+ select.selectedIndex=2;select.onchange();
+ assert.equal(select.selectedIndex,5);
+ assert.equal(input.value,draft);
+ assert.equal(log.children[0],first);
+ assert.equal(urls.length,0);
+ assert.equal(prompts.length,2);
+ assert.ok(prompts.every(message=>!message.includes(draft)));
+ allow=true;
+ select.selectedIndex=2;select.onchange();
+ assert.equal(input.value,'');
+ assert.equal(select.selectedIndex,2);
+ assert.equal(urls[0],'https://example.test/movil/#/restaurante');
+ input.value=draft;reset.onclick();
+ assert.equal(input.value,'');
+ reset.onclick();
+ assert.equal(prompts.length,4);
 });
 test('Restaurante móvil distingue comensales, horarios y contacto',()=>{
  const mobile=fs.readFileSync('movil/index.html','utf8');
@@ -1906,11 +2043,40 @@ test('Restaurante móvil distingue comensales, horarios y contacto',()=>{
   vm.runInContext(mobile.match(/<script>([\s\S]*?)<\/script>/)[1],app);
   {
    const status=nodes['#offline']??=new Element();
-   nodes.dialog=new Element();
+   nodes.dialog??=new Element();
    nodes.dialog.showModal=()=>{nodes.dialog.open=true};
    const open=()=>nodes['#install'].onclick();
    await open();
    assert.match(status.textContent,/conexión/);
+   nodes.dialog.scrollTop=180;
+   doc.body=new Element();
+   doc.activeElement=doc.body;
+   let restores=0;
+   nodes['#install'].focus=()=>{restores++;doc.activeElement=nodes['#install']};
+   nodes.dialog.close=()=>{nodes.dialog.open=false;nodes.dialog.onclose?.({target:nodes.dialog})};
+   nodes['#close'].onclick();
+   assert.equal(nodes.dialog.open,false);
+   test('Instalar recupera el foco perdido sin interrumpir otro control',()=>{
+    assert.equal(restores,1);
+    assert.equal(doc.activeElement,nodes['#install']);
+    nodes.dialog.onclose({target:nodes.dialog});
+    doc.activeElement=select;
+    nodes.dialog.onclose({target:nodes.dialog});
+    assert.equal(restores,1);
+    doc.activeElement=doc.body;
+    nodes.dialog.showModal();
+    nodes.dialog.onclose({target:nodes.dialog}); // Cierre anterior recibido tras reabrir.
+    assert.equal(restores,1);
+    nodes.dialog.close(); // Cierre nativo sin pulsar el botón.
+    assert.equal(restores,2);
+   });
+   await open();
+   test('Instalar identifica la guía y vuelve al título al reabrirla',()=>{
+    assert.match(mobile,/<button id="install" aria-haspopup="dialog" aria-controls="installGuide">/);
+    assert.ok(mobile.includes('<dialog id="installGuide" aria-labelledby="installTitle"><h2 id="installTitle" tabindex="-1" autofocus>Instalar IconIA</h2>'));
+    assert.equal(nodes.dialog.open,true);
+    assert.equal(nodes.dialog.scrollTop,0);
+   });
    navigator.serviceWorker={controller:{scriptURL:'https://example.test/movil/sw.js'}};
    app.URL=URL;doc.baseURI='https://example.test/movil/?ejemplo=1';
    let cached,lookup;
@@ -1952,15 +2118,402 @@ test('Restaurante móvil distingue comensales, horarios y contacto',()=>{
    select.selectedIndex=2;select.onchange();
    assert.equal(updated,'https://example.test/movil/#/restaurante');
   });
+  test('Mensaje móvil evita pegar texto incompleto y respeta la selección',()=>{
+   const input=nodes.input,log=nodes['#log'],draft=input.value,count=log.childElementCount;
+   const paste=text=>{
+    let blocked=false;
+    input.onpaste({clipboardData:{getData:type=>type==='text/plain'?text:''},preventDefault(){blocked=true}});
+    return blocked;
+   };
+   try{
+    input.maxLength=300;
+    input.value='x'.repeat(299);
+    input.selectionStart=0;input.selectionEnd=2;
+    assert.ok(paste('Demo'));
+    const status=nodes['#pasteNotice'];
+    assert.match(status.textContent,/3 caracteres/);
+    assert.ok(!status.textContent.includes('Demo'));
+    assert.equal(input.value,'x'.repeat(299));
+    assert.equal(paste('a\r\nbc'),false);
+    assert.equal(status.textContent,'');
+    input.selectionEnd=0;
+    assert.ok(paste('ab'));
+    assert.match(status.textContent,/1 carácter/);
+    input.oninput();
+    assert.equal(status.textContent,'');
+    input.value+='x';
+    assert.ok(paste('a'));
+    assert.match(status.textContent,/lleno/);
+    input.onblur();
+    assert.equal(status.textContent,'');
+    assert.equal(log.childElementCount,count);
+   }finally{
+    input.value=draft;
+    delete input.selectionStart;delete input.selectionEnd;delete input.maxLength;
+   }
+  });
+  test('Mensaje móvil distingue el límite total del espacio al cambiar la selección',()=>{
+   const input=nodes.input,status=nodes['#pasteNotice'],draft=input.value;
+   const count=nodes['#log'].childElementCount;
+   const paste=text=>{
+    let blocked=false;
+    input.onpaste({clipboardData:{getData:()=>text},preventDefault(){blocked=true}});
+    assert.ok(blocked);
+   };
+   try{
+    input.maxLength=300;
+    input.value='Demo';
+    input.selectionStart=input.selectionEnd=0;
+    paste('x'.repeat(301));
+    assert.match(status.textContent,/300 caracteres/);
+    assert.doesNotMatch(status.textContent,/selecciona/i);
+    input.selectionEnd=4;input.onselect();
+    assert.match(status.textContent,/300 caracteres/);
+    input.selectionEnd=0;
+    paste('x'.repeat(300));
+    assert.match(status.textContent,/296 caracteres/);
+    input.selectionEnd=4;input.onselect();
+    assert.match(status.textContent,/volver a pegar/);
+    input.selectionEnd=1;input.onselectionchange();
+    assert.match(status.textContent,/297 caracteres/);
+    input.onblur();input.onselect();
+    assert.equal(status.textContent,'');
+    assert.equal(input.value,'Demo');
+    assert.equal(nodes['#log'].childElementCount,count);
+   }finally{
+    input.value=draft;
+    delete input.selectionStart;delete input.selectionEnd;delete input.maxLength;
+   }
+  });
+  test('Mensaje móvil protege el último texto visible seleccionado al pegar',()=>{
+   const input=nodes.input,status=nodes['#pasteNotice'],draft=input.value;
+   const count=nodes['#log'].childElementCount;
+   const paste=text=>{
+    let blocked=false;
+    input.onpaste({clipboardData:{getData:()=>text},preventDefault(){blocked=true}});
+    return blocked;
+   };
+   try{
+    input.maxLength=300;
+    input.value='  Demo  ';
+    input.selectionStart=2;input.selectionEnd=6;
+    for(const text of ['   ','\r\n','\u200b\u2060','\u2800']){
+     assert.ok(paste(text));
+     assert.match(status.textContent,/conservado/);
+     assert.doesNotMatch(status.textContent,/Demo/);
+     assert.equal(input.value,'  Demo  ');
+    }
+    assert.equal(paste('👩‍🔧'),false);
+    assert.equal(status.textContent,'');
+    input.selectionEnd=4;
+    assert.equal(paste(' '),false);
+    input.selectionStart=0;input.selectionEnd=input.value.length;
+    assert.ok(paste('\u200b'));
+    input.oninput();
+    assert.equal(status.textContent,'');
+    assert.equal(nodes['#log'].childElementCount,count);
+   }finally{
+    input.value=draft;
+    delete input.selectionStart;delete input.selectionEnd;delete input.maxLength;
+   }
+  });
+  test('El salto por teclado conserva la ruta, el sector y el mensaje sin enviar',()=>{
+   const page=fs.readFileSync('movil/index.html','utf8');
+   assert.match(page,/<body><button id="skipMessage" type="button">/);
+   assert.match(page,/<section id="chat" tabindex="0" aria-label="[^"]+"/);
+   assert.match(page,/<input [^>]*aria-describedby="messageNotice"/);
+   assert.match(page,/id="messageNotice">Sin reservas reales/);
+   const hash=location.hash,profile=vm.runInContext('profile',app);
+   let focused=false;
+   nodes.input.focus=()=>{focused=true};
+   nodes.input.value='Borrador ficticio';
+   nodes['#skipMessage'].onclick();
+   assert.ok(focused);
+   assert.equal(nodes.input.value,'Borrador ficticio');
+   assert.equal(location.hash,hash);
+   assert.equal(vm.runInContext('profile',app),profile);
+   assert.equal(select.selectedIndex,2);
+  });
+  test('Revisar la conversación y volver con Escape conserva el borrador y la posición',()=>{
+   const page=fs.readFileSync('movil/index.html','utf8');
+   assert.match(page,/<button id="reviewChat" type="button">[^<]+<\/button>\s*<form><input/);
+   assert.match(page,/<section id="chat" [^>]*aria-describedby="chatHelp"/);
+   const chat=nodes['#chat'],hash=location.hash;
+   let focus,handled=0;
+   chat.focus=()=>{focus='chat'};
+   nodes.input.focus=()=>{focus='input'};
+   chat.scrollTop=70;
+   nodes.input.value='Mensaje ficticio';
+   nodes['#reviewChat'].onclick();
+   assert.equal(focus,'chat');
+   const esc={key:'Escape',preventDefault(){handled++}};
+   for(const props of [{key:'Tab'},{isComposing:true},{defaultPrevented:true},{ctrlKey:true},{repeat:true}]){
+    chat.onkeydown({...esc,...props});
+    assert.equal(focus,'chat');
+   }
+   chat.onkeydown(esc);
+   assert.equal(handled,1);
+   assert.equal(focus,'input');
+   assert.equal(chat.scrollTop,70);
+   assert.equal(nodes.input.value,'Mensaje ficticio');
+   assert.equal(location.hash,hash);
+   assert.equal(select.selectedIndex,2);
+  });
+  test('Último mensaje enfoca la última respuesta sin perder sector ni borrador',()=>{
+   const page=fs.readFileSync('movil/index.html','utf8');
+   assert.match(page,/<button id="latestMessage" type="button" aria-controls="log">Último mensaje<\/button>/);
+   const log=nodes['#log'],jump=nodes['#latestMessage'],hash=location.hash;
+   const draft=nodes.input.value,index=select.selectedIndex;
+   const count=log.childElementCount;
+   for(const tag of ['p','div']){
+    const last=doc.createElement(tag);
+    let focused=false,position;
+    last.focus=()=>{focused=true};
+    last.scrollIntoView=options=>{position=options.block};
+    log.append(last);
+    jump.onclick();
+    assert.equal(last.tabIndex,-1);
+    assert.ok(focused);
+    assert.equal(position,'start');
+   }
+   assert.equal(log.childElementCount,count+2);
+   assert.equal(nodes.input.value,draft);
+   assert.equal(select.selectedIndex,index);
+   assert.equal(location.hash,hash);
+  });
+  test('Fin salta al último mensaje solo desde la conversación enfocada',()=>{
+   const chat=nodes['#chat'],log=nodes['#log'],last=log.children[log.childElementCount-1];
+   const draft=nodes.input.value,count=log.childElementCount,hash=location.hash;
+   let handled=0,focused=0;
+   const original=last.focus;
+   last.focus=()=>{focused++};
+   const end={key:'End',target:chat,preventDefault(){handled++}};
+   for(const props of [{target:last},{target:nodes['#latestMessage']},{target:nodes.input},
+    {ctrlKey:true},{metaKey:true},{shiftKey:true},{altKey:true},{isComposing:true},
+    {repeat:true},{defaultPrevented:true}])chat.onkeydown({...end,...props});
+   assert.deepEqual([handled,focused],[0,0]);
+   chat.onkeydown(end);
+   assert.deepEqual([handled,focused],[1,1]);
+   assert.equal(nodes.input.value,draft);
+   assert.equal(log.childElementCount,count);
+   assert.equal(location.hash,hash);
+   last.focus=original;
+   assert.match(fs.readFileSync('movil/index.html','utf8'),/<section id="chat" [^>]*aria-keyshortcuts="ArrowLeft ArrowRight Home End Escape"/);
+  });
+  test('Inicio vuelve al botón desde la última respuesta y respeta los controles internos',()=>{
+   const chat=nodes['#chat'],log=nodes['#log'],jump=nodes['#latestMessage'];
+   const last=log.children[log.childElementCount-1],draft=nodes.input.value;
+   let returned=0,handled=0,writing=0;
+   jump.focus=()=>{returned++};
+   nodes.input.focus=()=>{writing++};
+   const home={key:'Home',target:last,preventDefault(){handled++}};
+   for(const props of [{target:doc.createElement('button')},{target:log.children[0]},
+    {ctrlKey:true},{metaKey:true},{shiftKey:true},{altKey:true},{isComposing:true},
+    {repeat:true},{defaultPrevented:true},{key:'Tab'}])chat.onkeydown({...home,...props});
+   assert.equal(handled,0);
+   assert.equal(returned,0);
+   chat.onkeydown(home);
+   assert.equal(returned,1);
+   assert.equal(handled,1);
+   jump.onclick();
+   chat.onkeydown({...home,key:'Escape'});
+   assert.equal(writing,1);
+   assert.equal(last['aria-describedby'],'latestHelp');
+   assert.equal(last['aria-keyshortcuts'],'ArrowLeft ArrowRight Home End Escape');
+   last.removeAttribute=name=>{delete last[name]};
+   last.onblur();
+   assert.equal(last['aria-keyshortcuts'],undefined);
+   assert.equal(last['aria-describedby'],undefined);
+   assert.equal(nodes.input.value,draft);
+  });
+  for(const key of ['Home','ArrowRight','End','ArrowLeft'])test(key+' desde la conversación permite recorrer mensajes sin perder el borrador',()=>{
+   const chat=nodes['#chat'],log=nodes['#log'],original=log.children.slice(),draft=nodes.input.value;
+   const first=doc.createElement('p'),second=doc.createElement('div'),hash=location.hash;
+   let active,handled=0;
+   const startReading={key,target:chat,preventDefault(){handled++}};
+   try{
+    nodes.input.value='Ejemplo pendiente';
+    log.replaceChildren();
+    chat.onkeydown(startReading);
+    log.replaceChildren(first,second);
+    first.nextElementSibling=second;
+    second.previousElementSibling=first;
+    const backwards=key==='End'||key==='ArrowLeft';
+    const [start,next]=backwards?[second,first]:[first,second];
+    for(const node of [first,second]){
+     node.removeAttribute=name=>{delete node[name]};
+     node.focus=()=>{active?.onblur?.();active=node};
+    }
+    for(const extra of [{target:nodes.input},{target:doc.createElement('a')},{repeat:true},
+     {ctrlKey:true},{metaKey:true},{shiftKey:true},{altKey:true},{isComposing:true},{defaultPrevented:true}])
+     chat.onkeydown({...startReading,...extra});
+    assert.equal(handled,0);
+    chat.onkeydown(startReading);
+    assert.equal(handled,1);
+    assert.equal(active,start);
+    chat.onkeydown({...startReading,target:start,key:backwards?'ArrowLeft':'ArrowRight'});
+    assert.equal(active,next);
+    assert.equal(start['aria-describedby'],undefined);
+    assert.equal(nodes.input.value,'Ejemplo pendiente');
+    assert.equal(location.hash,hash);
+   }finally{
+    active?.onblur?.();log.replaceChildren(...original);nodes.input.value=draft;
+   }
+  });
+  test('Fin vuelve desde un mensaje anterior al último sin capturar controles internos',()=>{
+   const chat=nodes['#chat'],log=nodes['#log'],original=log.children.slice(),draft=nodes.input.value;
+   const messages=['p','p','div'].map(tag=>doc.createElement(tag));
+   let active,handled=0;
+   try{
+    log.replaceChildren(...messages);
+    messages.forEach((node,i)=>{
+     node.previousElementSibling=messages[i-1];
+     node.removeAttribute=name=>{delete node[name]};
+     node.focus=()=>{active?.onblur?.();active=node};
+    });
+    nodes['#latestMessage'].onclick();
+    const press=(key,extra={})=>chat.onkeydown({key,target:active,preventDefault(){handled++},...extra});
+    press('ArrowLeft');press('ArrowLeft');
+    assert.equal(active,messages[0]);
+    for(const extra of [{target:doc.createElement('a')},{ctrlKey:true},{isComposing:true},{repeat:true}])
+     press('End',extra);
+    assert.equal(handled,2);
+    press('End');
+    assert.equal(active,messages[2]);
+    assert.equal(messages[0]['aria-describedby'],undefined);
+    assert.equal(handled,3);
+    assert.equal(nodes.input.value,draft);
+   }finally{
+    active?.onblur?.();log.replaceChildren(...original);
+   }
+  });
+  test('La revisión móvil indica posición y tipo sin copiar texto y la limpia al salir',()=>{
+   const chat=nodes['#chat'],log=nodes['#log'],original=log.children.slice();
+   const draft=nodes.input.value,position=nodes['#reviewPosition'];
+   const messages=['p','p','div'].map(tag=>doc.createElement(tag));
+   messages[0].className='me';
+   messages[2].className='humanContact';
+   let active;
+   try{
+    log.replaceChildren(...messages);
+    messages.forEach((node,i)=>{
+     node.textContent='Ejemplo '+i;
+     node.previousElementSibling=messages[i-1];
+     node.removeAttribute=name=>{delete node[name]};
+     node.focus=()=>{active?.onblur?.();active=node};
+    });
+    nodes['#latestMessage'].onclick();
+    assert.equal(position.textContent,'Mensaje 3 de 3 · Tarjeta de contacto');
+    for(const n of [2,1]){
+     chat.onkeydown({target:active,key:'ArrowLeft',preventDefault(){}});
+     assert.equal(position.textContent,'Mensaje '+n+' de 3 · '+(n===2?'IconIA':'Tú'));
+    }
+    active.onblur();
+    assert.equal(position.textContent,'');
+    assert.equal(nodes.input.value,draft);
+    assert.ok(fs.readFileSync('movil/index.html','utf8').includes('id="reviewPosition" role="status"'));
+   }finally{
+    active?.onblur?.();log.replaceChildren(...original);
+   }
+  });
+  test('Las flechas recorren mensajes sin salir del historial ni alterar el borrador',()=>{
+   const chat=nodes['#chat'],log=nodes['#log'],draft=nodes.input.value;
+   const first=doc.createElement('p'),last=doc.createElement('div');
+   const original=log.children.slice();
+   let active,handled=0;
+   try{
+    log.replaceChildren(first,last);
+    first.nextElementSibling=last;last.previousElementSibling=first;
+    for(const node of [first,last]){
+     node.removeAttribute=name=>{delete node[name]};
+     node.focus=()=>{active?.onblur?.();active=node};
+    }
+    nodes['#latestMessage'].onclick();
+    const press=(key,extra={})=>chat.onkeydown({key,target:active,preventDefault(){handled++},...extra});
+    press('ArrowRight');
+    for(const extra of [{target:doc.createElement('a')},{shiftKey:true},{isComposing:true},{repeat:true}])
+     press('ArrowLeft',extra);
+    assert.equal(handled,0);
+    press('ArrowLeft');
+    assert.equal(active,first);
+    assert.equal(last['aria-describedby'],undefined);
+    press('ArrowLeft');
+    assert.equal(handled,1);
+    press('ArrowRight');
+    assert.equal(active,last);
+    assert.equal(handled,2);
+    assert.equal(first['aria-keyshortcuts'],undefined);
+    assert.equal(nodes.input.value,draft);
+   }finally{
+    active?.onblur?.();log.replaceChildren(...original);
+   }
+  });
   nodes.input.value='Texto ficticio que no se comparte';
   await nodes['#copySector'].onclick();
   test('La copia excluye parámetros y conversación',()=>{
    assert.equal(copied,updated);assert.match(nodes['#sectorStatus'].textContent,/copiado/);
   });
   delete navigator.clipboard;
-  await nodes['#copySector'].onclick();
-  test('Sin portapapeles se muestra el enlace limpio',()=>{
-   assert.equal(nodes['#sectorStatus'].textContent,'Copia este enlace de ejemplo: '+updated);
+  const manual=nodes['#manualLink'],copy=nodes['#copySector'];
+  let focused,selected;
+  manual.focus=()=>{focused=manual};
+  manual.select=()=>{selected=manual.value};
+  copy.focus=()=>{focused=copy};
+  doc.activeElement=copy;
+  await copy.onclick();
+  test('Sin portapapeles se selecciona solo el enlace limpio y Escape devuelve el foco',()=>{
+   assert.match(mobile,/<textarea id="manualLink"[^>]*readonly[^>]*hidden/);
+   assert.equal(manual.hidden,false);
+   assert.equal(focused,manual);
+   assert.equal(selected,updated);
+   assert.equal(nodes.input.value,'Texto ficticio que no se comparte');
+   manual.onkeydown({key:'Escape',preventDefault(){}});
+   assert.equal(focused,copy);
+   assert.ok(manual.hidden);
+   assert.equal(manual.value,'');
+  });
+  doc.activeElement=null;
+  selected=null;
+  await copy.onclick();
+  test('La copia manual sin foco ofrece selección y cierre táctiles sin borrar el mensaje',()=>{
+   const actions=nodes['#manualActions'];
+   assert.match(mobile,/<div id="manualActions" hidden>/);
+   assert.equal(actions.hidden,false);
+   assert.equal(selected,null);
+   nodes['#selectLink'].onclick();
+   assert.equal(focused,manual);
+   assert.equal(selected,updated);
+   nodes['#closeLink'].onclick();
+   assert.equal(focused,copy);
+   assert.ok(actions.hidden&&manual.hidden);
+   assert.equal(manual.value,'');
+   assert.equal(nodes.input.value,'Texto ficticio que no se comparte');
+  });
+  let rejectCopy;
+  navigator.clipboard={writeText:()=>new Promise((_,reject)=>{rejectCopy=reject})};
+  const pending=copy.onclick();
+  focused=doc.activeElement=nodes.input;
+  rejectCopy(new Error('Denegado'));
+  await pending;
+  test('Un fallo tardío no interrumpe la escritura y el cambio de sector limpia el enlace',()=>{
+   assert.equal(focused,nodes.input);
+   assert.equal(manual.value,updated);
+   assert.equal(nodes['#manualActions'].hidden,false);
+   nodes.input.value='';
+   select.selectedIndex=select.selectedIndex===0?1:0;
+   select.onchange();
+   assert.ok(nodes['#manualActions'].hidden);
+   assert.ok(manual.hidden);
+   assert.equal(manual.value,'');
+  });
+  const stale=copy.onclick();
+  navigator.clipboard.writeText=async()=>{};
+  await copy.onclick();
+  rejectCopy(new Error('Respuesta anterior'));
+  await stale;
+  test('Una respuesta anterior no sustituye el aviso de copia correcta',()=>{
+   assert.ok(manual.hidden);
+   assert.match(nodes['#sectorStatus'].textContent,/copiado/);
   });
  }
  fresh();
