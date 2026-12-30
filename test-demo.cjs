@@ -1671,6 +1671,13 @@ for(const panel of ['clientBookings','adminBookings']){
    context.previous=previous;run('appointments=previous;render()');delete context.previous;
   }
  });
+ test('Los accesos por franja se adaptan al ancho y respetan el atributo hidden en '+panel,()=>{
+  const css=html.slice(0,html.indexOf('</style>'));
+  assert.ok(html.includes('id="'+panel+'QuickSearch" class="bookingPeriods"'));
+  assert.ok(html.includes('id="'+panel+'Results" class="bookingResults"'));
+  assert.match(css,/\.bookingPeriods:not\(\[hidden\]\)\s*\{[^}]*display:grid[^}]*auto-fit[^}]*min\(100%,/);
+  assert.match(css,/\.bookingResults:focus-visible\s*\{[^}]*outline:3px solid/);
+ });
  test('Accesos de mañana y tarde respetan la consulta y el estado en '+panel,()=>{
   const previous=run('appointments'),filter=get(panel+'Filter'),search=get(panel+'Search'),period=get(panel+'Period');
   const before=[filter.value,search.value,period.value],saved=new Map(storage);
