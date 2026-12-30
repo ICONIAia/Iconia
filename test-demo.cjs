@@ -1466,6 +1466,15 @@ test('Cliente conserva el último texto visible al pegar una selección invisibl
   }
  }
 });
+test('Cliente distingue el aviso del foco sin depender solo del color',()=>{
+ const css=html.slice(0,html.indexOf('</style>')).replace(/\s+/g,' ').replace(/\{ /g,'{');
+ const invalid='#config [aria-invalid="true"]';
+ assert.ok(css.includes(invalid+'{border-style:dashed;'));
+ assert.ok(css.includes(invalid+' + small{font-weight:700;'));
+ const focus='#config :is(input,textarea):focus';
+ assert.ok(css.includes(focus+'{outline:3px solid'));
+ assert.ok(css.includes('@media (forced-colors:active){'+focus+'{outline-color:Highlight}'));
+});
 test('Cliente avisa por campo antes de guardar y limpia el aviso al corregir o restaurar',()=>{
  const form=get('config'),{hours,services}=form.elements;
  try{

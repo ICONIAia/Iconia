@@ -70,6 +70,12 @@ footer,small{color:#4d6269}a:focus-visible,button:focus-visible{outline:3px soli
 .demoWeek li.free{background:#e2f7ef;color:#11594f}
 .demoWeek strong{display:block;margin-bottom:4px}
 #config .undoField{min-height:44px;max-width:100%;margin-bottom:12px;white-space:normal}
+#config [aria-invalid="true"]{border-style:dashed;border-color:#9c3129}
+#config [aria-invalid="true"] + small{font-weight:700;color:#9c3129;text-align:left}
+#config :is(input,textarea):focus{outline:3px solid #554cc7;outline-offset:3px}
+@media (forced-colors:active){
+ #config :is(input,textarea):focus{outline-color:Highlight}
+}
 #config small{display:block;text-align:right;color:#46566c;font-size:14px;font-variant-numeric:tabular-nums;margin:4px 0 10px}
 .bookingFilters{display:flex;flex-wrap:wrap;align-items:flex-end;gap:12px}
 .bookingFilters>div{flex:1 1 235px;min-width:0}
