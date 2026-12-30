@@ -2133,6 +2133,20 @@ test('Restaurante móvil distingue comensales, horarios y contacto',()=>{
    setHours('Lunes a viernes, 9:00–18:00');
    assert.equal(execute('availableSlots().length'),5);
   });
+  test('Una pestaña con horario desactualizado no añade ni mueve citas simuladas',()=>{
+   const before=data.get('iconia_appointments'),config=data.get('iconia_config');
+   const controls=field('clientBookings').children[0].children;
+   const select=controls.at(-4);
+   select.value='Lunes 09:00';select.onchange();
+   data.set('iconia_config',JSON.stringify({...JSON.parse(config),hours:'Martes de 15 a 18'}));
+   controls.at(-3).onclick();
+   assert.match(controls.at(-2).textContent,/horario ha cambiado/);
+   assert.equal(execute('appointments[0].slot'),'Martes 16:00');
+   assert.match(execute("createAppointment('Lunes 09:00')"),/horario ha cambiado/);
+   assert.equal(execute('appointments.length'),1);
+   assert.equal(data.get('iconia_appointments'),before);
+   data.set('iconia_config',config);
+  });
   test('Sin diálogo nativo se abre la demo completa',()=>{
    execute("show('home')");
    delete widget.showModal;

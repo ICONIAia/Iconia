@@ -551,7 +551,15 @@ function renderAgenda({returning=false}={}){
  };
 }
 function offerAgenda(){booking=2;el('agendaBox').hidden=false;renderAgenda();return 'Selecciona un horario de ejemplo en la agenda que aparece debajo. No es disponibilidad real.'}
-function createAppointment(slot){const latest=get('iconia_appointments',appointments);if(Array.isArray(latest))appointments=latest;if(!availableSlots().includes(slot))return 'Ese hueco de ejemplo no está disponible. Elige otro.';const record={id:Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,7),slot,vehicle:(car+' '+motor).trim()||'Vehículo de ejemplo',reason:visitReason||issue||'Consulta general',status:'pendiente',created:new Date().toISOString()};appointments.push(record);const ok=save('iconia_appointments',appointments);booking=0;renderAgenda();el('agendaBox').hidden=true;return 'Solicitud SIMULADA guardada para '+slot+'. No es una reserva real'+(ok?'; queda registrada solo en este navegador.':'; solo queda en la memoria de esta sesión.')}
+// El evento storage de otra pestaña puede seguir en cola al confirmar.
+function scheduleChanged(){
+ if(configTemporary)return false;
+ const saved=get('iconia_config',null);
+ return saved!==null&&saved.hours!==cfg.hours;
+}
+function createAppointment(slot){
+ if(scheduleChanged())return 'El horario ha cambiado. Revisa los huecos de ejemplo antes de continuar.';
+ const latest=get('iconia_appointments',appointments);if(Array.isArray(latest))appointments=latest;if(!availableSlots().includes(slot))return 'Ese hueco de ejemplo no está disponible. Elige otro.';const record={id:Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,7),slot,vehicle:(car+' '+motor).trim()||'Vehículo de ejemplo',reason:visitReason||issue||'Consulta general',status:'pendiente',created:new Date().toISOString()};appointments.push(record);const ok=save('iconia_appointments',appointments);booking=0;renderAgenda();el('agendaBox').hidden=true;return 'Solicitud SIMULADA guardada para '+slot+'. No es una reserva real'+(ok?'; queda registrada solo en este navegador.':'; solo queda en la memoria de esta sesión.')}
 el('agendaForm').onsubmit=e=>{e.preventDefault();if(busy||booking!==2||!el('slot').value)return;msg(createAppointment(el('slot').value));if(booking===2)renderAgenda()};
 function resetConversation(){session++;awaitingVisit=false;visitReason='';el('messages').replaceChildren();issue='';booking=0;car='';motor='';pending='';history=[];el('agendaBox').hidden=true;el('question').value='';examples();msg('¡Buenas! Soy el asistente del taller ficticio. ¿Qué coche tienes y qué síntomas notas? También puedes consultar servicios o solicitar una cita de ejemplo.')}
 el('resetChat').onclick=resetConversation;
@@ -1043,6 +1051,10 @@ function renderBookings(target){
    if(!confirm('¿Mover la cita simulada de '+a.slot+' a '+next+'?\n\nSe descartará la propuesta distinta del otro panel para esta cita. Pulsa Cancelar para conservar ambas propuestas.'))return;
   }
   if(!canApplyChange(a,'el cambio de hora'))return;
+  if(scheduleChanged()){
+   feedback.textContent='El horario ha cambiado. Revisa los huecos de ejemplo antes de mover la cita simulada.';
+   return;
+  }
   if(!availableSlots().includes(next)){
    render();renderAgenda();
    el(target+'Summary').textContent+=' La cita o el horario han cambiado. Revisa las opciones de ejemplo.';
