@@ -1275,7 +1275,10 @@ test('Cliente separa los nombres de los campos de los contadores y avisos dinám
   assert.ok(html.includes('<span id="'+id+'">'+label+'</span>'));
   const field=html.match(new RegExp('<(?:input|textarea) name="'+key+'"[^>]*>'))[0];
   assert.ok(field.includes('aria-labelledby="'+id+'"'));
-  assert.ok(field.includes('aria-describedby="count-'+key+'"'));
+  assert.ok(field.includes('aria-describedby="count-'+key+' paste-'+key+'"'));
+  for(const prefix of ['count-','paste-']){
+   assert.equal(html.split('id="'+prefix+key+'"').length,2);
+  }
  }
 });
 test('Cliente muestra límites compatibles con el guardado y distingue ediciones locales',()=>{
@@ -1285,7 +1288,7 @@ test('Cliente muestra límites compatibles con el guardado y distingue ediciones
   for(const [key,max] of Object.entries({services:500,name:80,hours:160,contact:160})){
    const field=form.elements[key];
    assert.ok(html.includes('name="'+key+'" maxlength="'+max+'"'));
-   assert.ok(html.includes('aria-describedby="count-'+key+'"'));
+   assert.ok(html.includes('id="count-'+key+'"'));
    field.maxLength=max;
    const before=field.value;
    field.value='x'.repeat(max);form.oninput();
