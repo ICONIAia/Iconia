@@ -1678,6 +1678,38 @@ for(const panel of ['clientBookings','adminBookings']){
   assert.match(css,/\.bookingPeriods:not\(\[hidden\]\)\s*\{[^}]*display:grid[^}]*auto-fit[^}]*min\(100%,/);
   assert.match(css,/\.bookingResults:focus-visible\s*\{[^}]*outline:3px solid/);
  });
+ test('Intro desde una franja sin citas visibles enfoca el otro estado sin activarlo en '+panel,()=>{
+  const previous=run('appointments'),filter=get(panel+'Filter'),search=get(panel+'Search');
+  const results=get(panel+'Results'),reveal=get(panel+'Reveal'),saved=new Map(storage);
+  const old=[filter.value,search.value,results.focus,reveal.focus];
+  try{
+   filter.value='pendiente';search.value='';
+   run("appointments=[{slot:slots[2],status:'cancelada',vehicle:'Demo',reason:'Revisión'}];render()");
+   const focus=[];
+   results.focus=()=>focus.push('resumen');
+   reveal.focus=()=>focus.push('botón');
+   get(panel+'Afternoon').onclick();
+   assert.equal(results['aria-keyshortcuts'],'Enter Escape');
+   assert.match(results['aria-description'],/Ver coincidencias/);
+   let handled=0;
+   const enter={key:'Enter',currentTarget:results,preventDefault(){handled++}};
+   for(const extra of [{repeat:true},{isComposing:true},{ctrlKey:true},{defaultPrevented:true}])
+    results.onkeydown({...enter,...extra});
+   assert.deepEqual(focus,['resumen']);
+   results.onkeydown(enter);
+   assert.deepEqual(focus,['resumen','botón']);
+   reveal.onkeydown({...enter,currentTarget:reveal,repeat:true});
+   assert.equal(handled,2);
+   assert.deepEqual([filter.value,search.value],['pendiente','por la tarde']);
+   reveal.onclick();
+   assert.equal(filter.value,'cancelada');
+   assert.match(results['aria-description'],/primera cita/);
+   assert.deepEqual(storage,saved);
+  }finally{
+   [filter.value,search.value,results.focus,reveal.focus]=old;
+   context.previous=previous;run('appointments=previous;render()');delete context.previous;
+  }
+ });
  test('Accesos de mañana y tarde respetan la consulta y el estado en '+panel,()=>{
   const previous=run('appointments'),filter=get(panel+'Filter'),search=get(panel+'Search'),period=get(panel+'Period');
   const before=[filter.value,search.value,period.value],saved=new Map(storage);

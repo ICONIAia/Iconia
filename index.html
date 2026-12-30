@@ -846,9 +846,10 @@ function renderBookings(target){
    search.focus();
   }else if(event.key==='Enter'&&event.currentTarget===results){
    const first=rows.find(item=>!item.row.hidden);
-   if(!first)return;
+   if(!first&&reveal.hidden)return;
    event.preventDefault();
-   focusResult(first.title);
+   if(first)focusResult(first.title);
+   else reveal.focus();
   }
  };
  reveal.onclick=()=>{
@@ -972,9 +973,10 @@ function renderBookings(target){
    !filter.value?'':visible?'Citas '+state+' en esta demo: '+visible:
    'No hay citas '+state+' en esta demo. Elige «Todas las citas» para ver el historial.'+
    (onlyCancelled?' Para simular otra cita, abre la demo y pulsa «Pedir cita» con datos ficticios.':'');
-  results.setAttribute('aria-keyshortcuts',visible?'Enter Escape':'Escape');
+  results.setAttribute('aria-keyshortcuts',visible||!reveal.hidden?'Enter Escape':'Escape');
   results.setAttribute('aria-description',visible?
    'Intro para ir a la primera cita visible o Escape para volver al buscador.':
+   !reveal.hidden?'Intro para enfocar «Ver coincidencias» o Escape para volver al buscador.':
    'Escape para volver al buscador sin borrar la consulta.');
   if(results.textContent!==text)results.textContent=text;
  }
