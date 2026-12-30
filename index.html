@@ -76,6 +76,12 @@ footer,small{color:#4d6269}a:focus-visible,button:focus-visible{outline:3px soli
 .bookingFilters :is(input,select){min-height:46px;width:100%;margin:6px 0 0}
 .bookingFilters button{min-height:46px}
 @media(max-width:540px){.bookingFilters button{width:100%}}
+.bookingPeriods:not([hidden]){
+ display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,11rem),1fr));
+ max-width:32rem;gap:12px;margin-top:12px
+}
+.bookingPeriods button{margin-bottom:0;min-width:0;white-space:normal;overflow-wrap:anywhere}
+.bookingResults:focus-visible{outline:3px solid currentColor;outline-offset:4px;scroll-margin-block:12px}
 .demoWeek button{display:block;width:100%;margin-top:8px;min-height:44px}
 :is(#clientBookings,#adminBookings) .record:focus-within{outline:2px solid #554cc7;outline-offset:2px}
 main :is(h1,h2)[tabindex="-1"]:focus-visible{outline:3px solid currentColor;outline-offset:4px;border-radius:4px}
@@ -162,7 +168,11 @@ nav .draftCount:not([hidden]){display:block;font-size:12px;line-height:1.3;margi
 <input type="search" id="clientBookingsSearch" aria-controls="clientBookings" enterkeyhint="search" placeholder="Día, hora (9h o 0900), vehículo o motivo" maxlength="100" autocomplete="off"></div>
 <button type="button" class="secondary" id="clientBookingsReset" aria-controls="clientBookings" disabled>Limpiar filtros</button>
 </div>
-<p id="clientBookingsResults" role="status" aria-atomic="true"></p><button type="button" class="secondary agendaShortcut" id="clientBookingsReveal" aria-controls="clientBookings" hidden></button>
+<div id="clientBookingsQuickSearch" class="bookingPeriods" role="group" aria-label="Buscar citas simuladas por franja" hidden>
+<button type="button" class="secondary agendaShortcut" id="clientBookingsMorning" aria-controls="clientBookings">Por la mañana</button>
+<button type="button" class="secondary agendaShortcut" id="clientBookingsAfternoon" aria-controls="clientBookings">Por la tarde</button>
+</div>
+<p id="clientBookingsResults" class="bookingResults" role="status" aria-atomic="true"></p><button type="button" class="secondary agendaShortcut" id="clientBookingsReveal" aria-controls="clientBookings" hidden></button>
 <button type="button" class="secondary agendaShortcut" id="clientBookingsClearSearch" aria-controls="clientBookings" hidden>Quitar búsqueda</button>
 <button type="button" class="secondary agendaShortcut" id="clientBookingsDrafts" aria-controls="clientBookings" hidden></button>
 <button type="button" class="secondary agendaShortcut" id="clientBookingsStart" aria-controls="demo" hidden>Abrir la demo del taller</button>
@@ -199,7 +209,11 @@ nav .draftCount:not([hidden]){display:block;font-size:12px;line-height:1.3;margi
 <input type="search" id="adminBookingsSearch" aria-controls="adminBookings" enterkeyhint="search" placeholder="Día, hora (9h o 0900), vehículo o motivo" maxlength="100" autocomplete="off"></div>
 <button type="button" class="secondary" id="adminBookingsReset" aria-controls="adminBookings" disabled>Limpiar filtros</button>
 </div>
-<p id="adminBookingsResults" role="status" aria-atomic="true"></p><button type="button" class="secondary agendaShortcut" id="adminBookingsReveal" aria-controls="adminBookings" hidden></button>
+<div id="adminBookingsQuickSearch" class="bookingPeriods" role="group" aria-label="Buscar citas simuladas por franja" hidden>
+<button type="button" class="secondary agendaShortcut" id="adminBookingsMorning" aria-controls="adminBookings">Por la mañana</button>
+<button type="button" class="secondary agendaShortcut" id="adminBookingsAfternoon" aria-controls="adminBookings">Por la tarde</button>
+</div>
+<p id="adminBookingsResults" class="bookingResults" role="status" aria-atomic="true"></p><button type="button" class="secondary agendaShortcut" id="adminBookingsReveal" aria-controls="adminBookings" hidden></button>
 <button type="button" class="secondary agendaShortcut" id="adminBookingsClearSearch" aria-controls="adminBookings" hidden>Quitar búsqueda</button>
 <button type="button" class="secondary agendaShortcut" id="adminBookingsDrafts" aria-controls="adminBookings" hidden></button>
 <button type="button" class="secondary agendaShortcut" id="adminBookingsStart" aria-controls="demo" hidden>Abrir la demo del taller</button>
@@ -571,7 +585,14 @@ function renderDailyOccupancy(free){
   list.append(row);
  }
 }
+const weeklyVisits=new Map();
+const reviewTargets=new WeakMap();
+function bookingPeriod(slot){
+ return slot.slice(-5)<'14:00'?'morning':'afternoon';
+}
 function renderBookings(target){
+ const lastVisit=weeklyVisits.get(target);
+ let resumeVisit;
  const drafts=moveDrafts[target];
  const start=el(target+'Start');
  start.onclick=()=>show('demo');
@@ -642,10 +663,26 @@ function renderBookings(target){
   filterWeek();
   period.focus?.();
  };
- let returnButton;
+ let returnButton,returnItem,previousFilters;
+ function labelReturn(button,slot,restore=false){
+  button.textContent=restore?'Volver a la semana y recuperar filtros':'Volver a la semana';
+  button.setAttribute('aria-label',button.textContent+' · '+slot+' · simulación');
+ }
  const weekItems=[];
- function filterWeek(){
+ function restoreFilters(snapshot){
+  filter.value=snapshot.state;
+  search.value=snapshot.query;
+ }
+ function finishVisit(){
+  weeklyVisits.delete(target);
   if(returnButton)returnButton.hidden=true;
+  returnButton=null;
+  returnItem=null;
+  if(!previousFilters)return;
+  restoreFilters(previousFilters);
+  applyFilter();
+ }
+ function filterWeek(){
   let total=0,available=0;
   for(const {item,isFree,part} of weekItems){
    const included=!period.value||period.value===part;
@@ -655,6 +692,8 @@ function renderBookings(target){
     if(isFree)available++;
    }
   }
+  // Mantener el regreso mientras el horario de origen siga visible.
+  if(!returnItem||returnItem.hidden)finishVisit();
   alternative.hidden=!period.value||!freeOnly.checked||available>0||!free.length;
   if(!alternative.hidden){
    const other=period.value==='morning'?'tarde':'mañana';
@@ -689,31 +728,59 @@ function renderBookings(target){
    view.onclick=()=>{
     const match=pendingRows.get(slot);
     if(!match)return;
+    if(match.row.hidden&&!previousFilters)previousFilters={state:filter.value,query:search.value};
     if(filter.value&&filter.value!==match.record.status){
      filter.value='';
-     applyFilter();
+     applyFilter(true);
     }
     if(match.row.hidden){
      search.value='';
-     applyFilter();
+     applyFilter(true);
     }
+    bindReturn(match);
+    match.title.focus({preventScroll:true});
+    match.title.scrollIntoView({block:'center'});
+   };
+   function bindReturn(match){
+    weeklyVisits.set(target,{record:match.record,row:match.row,slot,previousFilters});
     if(returnButton)returnButton.hidden=true;
+    returnItem=item;
     returnButton=match.back;
+    labelReturn(returnButton,slot,previousFilters);
+    returnButton.setAttribute('aria-keyshortcuts','Escape');
     returnButton.hidden=false;
     returnButton.onclick=()=>{
      if(item.hidden)return;
      const details=week.closest?.('details');
      if(details)details.open=true;
-     match.back.hidden=true;
+     finishVisit();
      view.focus({preventScroll:true});
      view.scrollIntoView({block:'center'});
     };
-    match.title.focus({preventScroll:true});
-    match.title.scrollIntoView({block:'center'});
+   }
+   if(lastVisit?.record.slot===slot)resumeVisit=()=>{
+    const match=pendingRows.get(slot);
+    if(match?.record!==lastVisit.record)return;
+    const moved=lastVisit.slot!==slot;
+    if(moved&&lastVisit.row.hidden)return;
+    if(moved&&item.hidden&&!freeOnly.checked){
+     period.value=part;
+     filterWeek();
+    }
+    if(item.hidden)return;
+    previousFilters=lastVisit.previousFilters;
+    // La búsqueda por la hora anterior ya no coincide tras el traslado.
+    if(moved&&match.row.hidden&&search.value){
+     if(!previousFilters)previousFilters={state:filter.value,query:search.value};
+     search.value='';
+     applyFilter(true);
+    }
+    if(match.row.hidden)return;
+    bindReturn(match);
    };
    item.append(view);
   }
-  const part=slot.slice(-5)<'14:00'?'morning':'afternoon';
+  const part=bookingPeriod(slot);
   weekItems.push({item,isFree,part});
   week.append(item);
  }
@@ -730,7 +797,7 @@ function renderBookings(target){
   if(!item)return;
   if(item.row.hidden){
    search.value='';
-   filter.value='';
+   if(!review)filter.value='';
    applyFilter();
   }
   const control=review?item.select:item.title;
@@ -740,43 +807,148 @@ function renderBookings(target){
  showDrafts.onclick=()=>focusDraft(hiddenDrafts()[0]);
  const reviewButton=el(target+'Review');
  const visibleDrafts=()=>[...pendingRows.values()].filter(item=>!item.row.hidden&&drafts.has(item.record));
+ const resumeReview=reviewTargets.get(reviewButton);
  let nextReview=0;
- function setReviewPosition(index,count){
+ function setReviewPosition(index,visible){
+  const count=visible.length;
   nextReview=count?index%count:0;
+  if(nextReview)reviewTargets.set(reviewButton,visible[nextReview].record);
+  else reviewTargets.delete(reviewButton);
   reviewButton.textContent=count>1?'Revisar cambio visible '+(nextReview+1)+' de '+count:'Revisar cambio de hora pendiente';
  }
  reviewButton.onclick=()=>{
-  const item=visibleDrafts()[nextReview]||hiddenDrafts()[0];
-  if(!item)return;
+  let item=visibleDrafts()[nextReview];
+  if(!item){
+   if(!hiddenDrafts().length)return;
+   // Todos los cambios de hora son de citas pendientes. Probar primero la búsqueda actual.
+   if(filter.value==='cancelada'){
+    filter.value='';
+    applyFilter();
+   }
+   item=visibleDrafts()[0]||hiddenDrafts()[0];
+  }
   focusDraft(item,true);
   const visible=visibleDrafts();
-  setReviewPosition(visible.indexOf(item)+1,visible.length);
+  setReviewPosition(visible.indexOf(item)+1,visible);
  };
  results.tabIndex=-1;
  let revealState;
+ reveal.setAttribute('aria-keyshortcuts','Escape');
+ reveal.onkeydown=results.onkeydown=event=>{
+  if(event.defaultPrevented||event.isComposing||event.altKey||event.ctrlKey||event.metaKey||event.shiftKey)return;
+  // Mantener Intro desde el buscador no debe confirmar el cambio de estado.
+  if(event.repeat){
+   if(event.key==='Enter'&&event.currentTarget===reveal)event.preventDefault();
+   return;
+  }
+  if(event.key==='Escape'){
+   event.preventDefault();
+   search.focus();
+  }else if(event.key==='Enter'&&event.currentTarget===results){
+   const first=rows.find(item=>!item.row.hidden);
+   if(!first&&reveal.hidden)return;
+   event.preventDefault();
+   if(first)focusResult(first.title);
+   else reveal.focus();
+  }
+ };
  reveal.onclick=()=>{
   if(reveal.hidden)return;
   filter.value=revealState;
   applyFilter();
   results.focus?.();
  };
- function applyFilter(){
+ const quickSearch=el(target+'QuickSearch');
+ const periods=[['Morning','por la mañana'],['Afternoon','por la tarde']];
+ for(const [suffix,phrase] of periods){
+  el(target+suffix).onclick=()=>{
+   if(search.value.trim()||!rows.length)return;
+   search.value=phrase;
+   applyFilter();
+   results.focus();
+  };
+ }
+ function applyFilter(fromWeek=false){
+  // Una edición manual de la lista sustituye los filtros anteriores.
+  if(fromWeek!==true){
+   previousFilters=null;
+   const visit=weeklyVisits.get(target);
+   if(visit){
+    if(visit.previousFilters&&returnButton)labelReturn(returnButton,visit.slot);
+    visit.previousFilters=null;
+   }
+  }
+  quickSearch.hidden=!rows.length||!!search.value.trim();
   reset.disabled=!filter.value&&!search.value;
-  const terms=normalize(search.value).split(/\s+/).filter(Boolean).map(term=>{
+  // Unir las partes de la hora solo para buscar, sin cambiar el texto del filtro.
+  const hours=['','una','dos','tres','cuatro','cinco','seis','siete','ocho','nueve','diez','once','doce'];
+  const query=normalize(search.value)
+   // Permitir pegar el título de la tarjeta sin eliminar «simulada» de otros motivos.
+   .replace(/^\s*(lunes|martes|miercoles|jueves|viernes|sabado|domingo),\s*/,'$1 ')
+   .replace(/(\d{1,2}:\d{2})\s*·\s*simulada\s*$/,'$1')
+   // Interpretar expresiones de hora sin cambiar la búsqueda libre de «mediodía».
+   .replace(/(^|\s)(?:al?|(?:a\s+las\s+)?(?:doce|12(?::00)?)\s+del)\s+mediodia(?=\s|$)/g,(_,space)=>space+'12:00')
+   // Convertir solo horas completas con «y media» antes de aplicar la franja.
+   .replace(/(^|\s)([a-z]+|[01]?\d|2[0-3])\s+y\s+media(?=\s|$)/g,(match,space,word)=>{
+    const hour=hours.indexOf(word);
+    if(hour<0&&!/^\d+$/.test(word))return match;
+    return space+(hour<0?word:hour)+':30';
+   })
+   // Sin indicación horaria, «cuatro ruedas» sigue siendo texto del motivo.
+   .replace(/(^|\s)(a\s+las?\s+)?([a-z]+)(\s+en\s+punto)?(?=\s|$)/g,(match,space,prefix,word,exact,offset,input)=>{
+    const hour=hours.indexOf(word);
+    if(hour<0)return match;
+    const rest=input.slice(offset+match.length);
+    if(!prefix&&!exact&&!/^\s+de\s+la\s+(manana|tarde)(?=\s|$)/.test(rest))return match;
+    return space+hour+':00';
+   })
+   .replace(/(^|\s)(\d{1,2})\s*[.:]\s*(\d{2})\s*h(?:oras)?(?=\s|$)/g,'$1$2:$3')
+   .replace(/(^|\s)(\d{1,2})\s*([h:])\s*(\d{2})(?=\s|$)/g,'$1$2$3$4')
+   .replace(/(^|\s)(\d{1,2})\s+h(?=\s|$)/g,'$1$2h')
+   // «2 horas» puede ser una duración del motivo. Solo quitar «horas» con una hora explícita.
+   .replace(/(^|\s)a\s+las\s+(\d{1,2})\s+horas(?=\s|$)/g,'$1$2:00')
+   // «A las 9» indica la hora de la cita, aunque el motivo mencione otra hora.
+   .replace(/(^|\s)a\s+las\s+(\d{1,2})(?:[h:.](\d{2})|h)?(?=\s|$)/g,
+    (_,space,hour,minutes)=>space+hour+':'+(minutes||'00'))
+   // En español «12 de la mañana» y «12 de la tarde» indican mediodía.
+   .replace(/(^|\s)(0?[1-9]|1[0-2])(?:[h:.]([0-5]\d)|h)?\s+de\s+la\s+(manana|tarde)(?=\s|$)/g,
+    (_,space,hour,minutes,part)=>{
+     const h=Number(hour);
+     const clockHour=part==='tarde'&&h<12?h+12:h;
+     return space+clockHour+':'+(minutes||'00');
+    });
+  // Solo la frase completa filtra por franja. «Tarde» sigue buscando en el motivo.
+  const tokens=query.match(/por\s+la\s+(?:manana|tarde)(?=\s|$)|\S+/g)||[];
+  const terms=tokens.map(term=>{
+   if(term.startsWith('por')&&/\s/.test(term))return {part:term.endsWith('tarde')?'afternoon':'morning'};
    const time=term.replace(/^(\d{1,2})h$/,'$1:00').match(/^(\d{1,2})[.h:]?(\d{2})$/);
    return {term,hour:time?time[1].padStart(2,'0')+':'+time[2]:null};
   });
+  const counts={morning:0,afternoon:0};
   let visible=0,hiddenMatches=0;
   for(const {row,status,keywords,slot} of rows){
-   const matches=terms.every(({term,hour})=>
-    keywords.includes(term)||(hour?slot.endsWith(' '+hour):slot.includes(term))
-   );
+   const matches=terms.every(({term,hour,part})=>{
+    if(part)return bookingPeriod(slot)===part;
+    if(!hour)return keywords.includes(term)||slot.includes(term);
+    // Con h o dos puntos se pide la hora de la cita. Un número también puede ser un modelo.
+    return slot.endsWith(' '+hour)||(!/[h:]/.test(term)&&keywords.includes(term));
+   });
    row.hidden=!matches||(!!filter.value&&filter.value!==status);
-   if(!row.hidden)visible++;
+   if(!row.hidden){
+    visible++;
+    if(!quickSearch.hidden)counts[bookingPeriod(slot)]++;
+   }
    else if(matches)hiddenMatches++;
   }
-  clearSearch.hidden=!terms.length||visible>0||!rows.length;
-  setReviewPosition(0,visibleDrafts().length);
+  if(!quickSearch.hidden){
+   el(target+'Morning').textContent='Por la mañana ('+counts.morning+')';
+   el(target+'Afternoon').textContent='Por la tarde ('+counts.afternoon+')';
+  }
+  const inState=filter.value==='pendiente'?pending:cancelled;
+  const partial=filter.value&&visible<inState;
+  const periodSelected=terms.length===1&&!!terms[0].part;
+  clearSearch.hidden=!terms.length||!rows.length||(visible>0&&!partial&&!periodSelected);
+  setReviewPosition(0,visibleDrafts());
   const count=hiddenDrafts().length;
   showDrafts.hidden=count===0;
   if(count)showDrafts.textContent='Limpiar filtros y ver '+(count===1?'1 cambio de hora sin aplicar':count+' cambios de hora sin aplicar');
@@ -790,15 +962,22 @@ function renderBookings(target){
   }
   const searchHint=hiddenMatches?
    'Hay '+hiddenMatches+(hiddenMatches===1?' coincidencia':' coincidencias')+' en «'+otherState+'».':
-   'Sin coincidencias. Prueba con otro día, hora, vehículo o motivo.';
+   'Sin coincidencias. Prueba con otro día, hora, vehículo o motivo, o escribe «por la tarde».';
   const state=filter.value==='pendiente'?'pendientes':'canceladas';
+  const total=filter.value?inState+' '+(inState===1?filter.value:state):rows.length;
+  const matchesText=visible+' de '+total;
   const text=!rows.length?'No hay solicitudes ficticias guardadas. Para simular una cita, abre la demo del taller y pulsa «Pedir cita». Usa solo datos ficticios.':
-   terms.length&&visible&&hiddenMatches?'Citas simuladas visibles: '+visible+'. '+searchHint:
-   terms.length?(visible?'Citas simuladas encontradas: '+visible+' de '+rows.length:
+   terms.length&&visible&&hiddenMatches?'Citas simuladas visibles: '+matchesText+'. '+searchHint:
+   terms.length?(visible?'Citas simuladas encontradas: '+matchesText:
    searchHint):
    !filter.value?'':visible?'Citas '+state+' en esta demo: '+visible:
    'No hay citas '+state+' en esta demo. Elige «Todas las citas» para ver el historial.'+
    (onlyCancelled?' Para simular otra cita, abre la demo y pulsa «Pedir cita» con datos ficticios.':'');
+  results.setAttribute('aria-keyshortcuts',visible||!reveal.hidden?'Enter Escape':'Escape');
+  results.setAttribute('aria-description',visible?
+   'Intro para ir a la primera cita visible o Escape para volver al buscador.':
+   !reveal.hidden?'Intro para enfocar «Ver coincidencias» o Escape para volver al buscador.':
+   'Escape para volver al buscador sin borrar la consulta.');
   if(results.textContent!==text)results.textContent=text;
  }
  reset.onclick=()=>{
@@ -813,14 +992,27 @@ function renderBookings(target){
   search.focus?.();
  }
  clearSearch.onclick=removeQuery;
+ let searchResult;
+ search.setAttribute('aria-description','Pulsa Intro para ir al primer resultado o a la ayuda si no hay coincidencias. Si el filtro oculta todos los resultados, Intro te lleva al botón para verlos. Usa las flechas arriba y abajo para recorrerlos, Inicio y Fin para saltar al primero y al último, y Escape para volver.');
+ function focusResult(title){
+  searchResult=title;
+  title.focus({preventScroll:true});
+  title.scrollIntoView({block:'center'});
+ }
  search.onkeydown=event=>{
-  if(event.isComposing||!search.value)return;
+  if(event.isComposing||event.defaultPrevented||!search.value||
+     event.altKey||event.ctrlKey||event.metaKey||event.shiftKey)return;
+  if(event.repeat){
+   // Escape mantenido al volver de una cita no debe vaciar el campo de búsqueda.
+   if(event.key==='Escape')event.preventDefault();
+   return;
+  }
   if(event.key==='Enter'&&search.value.trim()){
    const first=rows.find(item=>!item.row.hidden);
-   if(!first)return;
    event.preventDefault();
-   first.title.focus({preventScroll:true});
-   first.title.scrollIntoView({block:'center'});
+   if(first)focusResult(first.title);
+   else if(!reveal.hidden)reveal.focus();
+   else results.focus();
    return;
   }
   if(event.key!=='Escape')return;
@@ -839,12 +1031,41 @@ function renderBookings(target){
  for(const a of ordered){let d=document.createElement('div');
  const title=document.createElement('strong');
  title.tabIndex=-1;
- rows.push({row:d,title,status:a.status,slot:normalize(a.slot),keywords:normalize([a.vehicle,a.reason].join(' '))});d.className='record';title.textContent=a.slot+' · SIMULADA';let p=document.createElement('p');p.textContent=a.vehicle+' · '+a.reason+' · '+(a.status==='cancelada'?'Cancelada':'Pendiente de ejemplo');d.append(title,p);if(a.status==='pendiente'){
+ title.onblur=()=>{if(searchResult===title)searchResult=null};
+ title.onkeydown=event=>{
+  if(event.defaultPrevented||event.repeat||event.isComposing||
+     event.altKey||event.ctrlKey||event.metaKey||event.shiftKey)return;
+  if(searchResult===title&&['ArrowDown','ArrowUp','Home','End'].includes(event.key)){
+   const visible=rows.filter(item=>!item.row.hidden);
+   const index=visible.findIndex(item=>item.title===title);
+   const destination=event.key==='Home'?0:event.key==='End'?visible.length-1:
+    index+(event.key==='ArrowDown'?1:-1);
+   const next=visible[destination];
+   if(index<0||!next)return;
+   event.preventDefault();
+   if(next.title!==title)focusResult(next.title);
+   return;
+  }
+  if(event.key!=='Escape')return;
+  if(searchResult===title){
+   event.preventDefault();
+   searchResult=null;
+   search.focus();
+   return;
+  }
+  const match=pendingRows.get(a.slot);
+  if(match?.title!==title||match.back.hidden||returnButton!==match.back)return;
+  event.preventDefault();
+  match.back.onclick();
+ };
+ rows.push({row:d,title,status:a.status,slot:normalize(a.slot),keywords:normalize([a.vehicle,a.reason].join(' '))});d.className='record';title.textContent=a.slot+' · SIMULADA';let p=document.createElement('p');p.textContent=a.vehicle+' · '+a.reason+' · '+(a.status==='cancelada'?'Cancelada':'Pendiente de ejemplo');
+ p.id=target+'Detail-'+rows.length;
+ title.setAttribute('aria-describedby',p.id);
+ d.append(title,p);if(a.status==='pendiente'){
  const back=document.createElement('button');
  back.type='button';
  back.className='secondary';
- back.textContent='Volver a la semana';
- back.setAttribute('aria-label',back.textContent+' · '+a.slot+' · simulación');
+ labelReturn(back,a.slot);
  back.hidden=true;
  d.append(back);
  pendingRows.set(a.slot,{row:d,title,record:a,back});
@@ -905,9 +1126,13 @@ function renderBookings(target){
  change.onchange=()=>{
   warnOverlaps();
   discard.hidden=!change.value;
+  const nextItem=nextReview>0?visibleDrafts()[nextReview]:null;
   if(change.value)drafts.set(a,{from:a.slot,to:change.value});
   else drafts.delete(a);
-  setReviewPosition(0,visibleDrafts().length);
+  // Si se descarta la propia propuesta siguiente, su sucesora ocupa la misma posición.
+  const visible=visibleDrafts();
+  const index=nextItem?visible.indexOf(nextItem):0;
+  setReviewPosition(index<0?nextReview:index,visible);
   updateExitWarning();
   const detail=change.value?'de '+a.slot+' a '+change.value:'';
   move.disabled=!detail;
@@ -948,20 +1173,33 @@ function renderBookings(target){
    return;
   }
   failedCancellations.delete(a);
+  const priorQuery=search.value;
   const moved=render()[target].get(next);
   renderAgenda();
-  const cleared=moved.row.hidden;
-  if(cleared){
+  if(moved.row.hidden){
    search.value='';
    search.oninput();
   }
   summary.textContent+=' Cambio simulado de '+previous+' a '+next+'.'+
-   (cleared?' Se ha limpiado la búsqueda para mostrar la cita.':'');
+   (priorQuery&&!search.value?' Se ha limpiado la búsqueda para mostrar la cita.':'');
   moved.title.focus?.({preventScroll:true});
   moved.title.scrollIntoView({block:'center'});
  };
  d.append(overlap,change,move,feedback,discard)}root.append(d)}
+ // Si desaparece la cita, ya no habrá botón para recuperar la lista.
+ // Una cita trasladada sigue pendiente y debe quedar visible en su nuevo horario.
+ if(lastVisit?.previousFilters&&
+    (lastVisit.record.status!=='pendiente'||!appointments.includes(lastVisit.record))){
+  restoreFilters(lastVisit.previousFilters);
+ }
  applyFilter();
+ resumeVisit?.();
+ // El orden puede cambiar tras un traslado. Recuperar la cita solo si sigue visible con borrador.
+ if(resumeReview){
+  const visible=visibleDrafts();
+  const index=visible.findIndex(item=>item.record===resumeReview);
+  if(index>=0)setReviewPosition(index,visible);
+ }
  const failed=appointments.filter(a=>failedCancellations.has(a));
  if(failed.length){
   const notice=document.createElement('p');

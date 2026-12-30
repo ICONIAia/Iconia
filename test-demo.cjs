@@ -148,6 +148,36 @@ for(const panel of ['clientBookings','adminBookings'])test('Borradores de horari
   context.previousBookings=previous;run('appointments=previousBookings;render()');delete context.previousBookings;
  }
 });
+for(const panel of ['clientBookings','adminBookings'])test('Intro sin coincidencias enfoca la ayuda y Escape conserva la búsqueda en '+panel,()=>{
+ const before=run('appointments'),saved=Array.from(storage);
+ const search=get(panel+'Search'),filter=get(panel+'Filter'),results=get(panel+'Results');
+ const old=[search.value,filter.value,search.focus,results.focus];
+ try{
+  search.value='inexistente';filter.value='pendiente';
+  run("appointments=[{slot:slots[0],status:'pendiente',vehicle:'Demo',reason:'Ejemplo'}];render()");
+  const focus=[];
+  results.focus=()=>focus.push('ayuda');
+  search.focus=()=>focus.push('buscar');
+  let handled=0;
+  const enter={key:'Enter',preventDefault(){handled++}};
+  search.onkeydown(enter);
+  assert.deepEqual(focus,['ayuda']);
+  assert.match(results.textContent,/Sin coincidencias/);
+  assert.equal(results['aria-keyshortcuts'],'Escape');
+  assert.doesNotMatch(results['aria-description'],/Intro/);
+  results.onkeydown({...enter,currentTarget:results});
+  results.onkeydown({...enter,key:'Escape',currentTarget:results});
+  assert.deepEqual(focus,['ayuda','buscar']);
+  assert.equal(handled,2);
+  assert.deepEqual([search.value,filter.value],['inexistente','pendiente']);
+  search.value='Demo';search.oninput();
+  assert.equal(results['aria-keyshortcuts'],'Enter Escape');
+  assert.deepEqual(Array.from(storage),saved);
+ }finally{
+  [search.value,filter.value,search.focus,results.focus]=old;
+  context.previous=before;run('appointments=previous;render()');delete context.previous;
+ }
+});
 for(const panel of ['clientBookings','adminBookings'])test('Intro enfoca la primera cita visible sin modificarla en '+panel,()=>{
  const before=run('appointments'),saved=Array.from(storage);
  const search=get(panel+'Search'),filter=get(panel+'Filter'),old=[search.value,filter.value];
@@ -166,7 +196,7 @@ for(const panel of ['clientBookings','adminBookings'])test('Intro enfoca la prim
    search.value=value;search.oninput();
    search.onkeydown({key:'Enter',isComposing,preventDefault:()=>prevented++});
   };
-  enter('  ');enter('inexistente');enter('Demo',true);
+  enter('  ');enter('inexistente',true);enter('Demo',true);
   assert.equal(prevented,0);
   enter('Demo');
   filter.value='cancelada';filter.onchange();enter('Demo');
@@ -174,6 +204,287 @@ for(const panel of ['clientBookings','adminBookings'])test('Intro enfoca la prim
   assert.equal(prevented,2);assert.equal(rows[2].children[0].tabIndex,-1);
   assert.equal(filter.value,'cancelada');assert.equal(search.value,'Demo');
   assert.equal(select.value,run('slots[3]'));assert.deepEqual(Array.from(storage),saved);
+ }finally{
+  [search.value,filter.value]=old;
+  context.previous=before;run('appointments=previous;render()');delete context.previous;
+ }
+});
+for(const panel of ['clientBookings','adminBookings'])test('Intro ofrece ver las citas ocultas sin cambiar el estado hasta confirmar en '+panel,()=>{
+ const before=run('appointments'),saved=Array.from(storage);
+ const search=get(panel+'Search'),filter=get(panel+'Filter'),reveal=get(panel+'Reveal');
+ const old=[search.value,filter.value,reveal.focus];
+ try{
+  search.value='';filter.value='';
+  run("appointments=['pendiente','cancelada'].map((status,i)=>({slot:slots[i],status,vehicle:'Demo',reason:'Ejemplo'}));render()");
+  const rows=get(panel).children,select=rows[0].children.at(-4);
+  select.value=run('slots[3]');select.onchange();
+  let focused=0,handled=0;
+  reveal.focus=()=>focused++;
+  const enter={key:'Enter',preventDefault(){handled++}};
+  for(const [state,query,other] of [['pendiente','11:30','cancelada'],['cancelada','9h','pendiente']]){
+   filter.value=state;search.value=query;search.oninput();
+   assert.ok(rows.every(row=>row.hidden));
+   const previous=focused;
+   for(const extra of [{isComposing:true},{repeat:true},{ctrlKey:true},{defaultPrevented:true}])
+    search.onkeydown({...enter,...extra});
+   assert.equal(focused,previous);
+   search.onkeydown(enter);
+   assert.equal(focused,previous+1);
+   reveal.onkeydown({...enter,currentTarget:reveal,repeat:true});
+   assert.equal(filter.value,state);
+   reveal.onkeydown({...enter,currentTarget:reveal,preventDefault(){assert.fail('Debe permitir confirmar')}});
+   reveal.onclick();
+   assert.equal(filter.value,other);
+   assert.equal(search.value,query);
+   assert.equal(rows.filter(row=>!row.hidden).length,1);
+  }
+  assert.equal(handled,4);
+  assert.equal(select.value,run('slots[3]'));
+  assert.deepEqual(Array.from(storage),saved);
+ }finally{
+  [search.value,filter.value,reveal.focus]=old;
+  context.previous=before;run('appointments=previous;render()');delete context.previous;
+ }
+});
+for(const panel of ['clientBookings','adminBookings'])test('El recuento permite leer las citas reveladas o volver a la consulta en '+panel,()=>{
+ const before=run('appointments'),saved=Array.from(storage);
+ const search=get(panel+'Search'),filter=get(panel+'Filter'),reveal=get(panel+'Reveal'),results=get(panel+'Results');
+ const old=[search.value,filter.value,search.focus,results.focus];
+ try{
+  search.value='11:30';filter.value='pendiente';
+  run("appointments=['pendiente','cancelada'].map((status,i)=>({slot:slots[i],status,vehicle:'Demo',reason:'Ejemplo'}));render()");
+  const [hidden,shown]=get(panel).children;
+  const title=shown.children[0];
+  let active,handled=0;
+  for(const node of [search,results,title])node.focus=()=>{active=node};
+  const key=(node,key,extra={})=>node.onkeydown({key,currentTarget:node,preventDefault(){handled++},...extra});
+  key(reveal,'Escape',{shiftKey:true});
+  assert.equal(handled,0);
+  key(reveal,'Escape');
+  assert.equal(active,search);
+  assert.equal(filter.value,'pendiente');
+  reveal.onclick();
+  assert.equal(active,results);
+  assert.ok(hidden.hidden&&!shown.hidden);
+  for(const extra of [{isComposing:true},{repeat:true},{ctrlKey:true},{defaultPrevented:true}]){
+   key(results,'Enter',extra);key(results,'Escape',extra);
+  }
+  assert.equal(handled,1);
+  key(results,'Enter');
+  assert.equal(active,title);
+  key(title,'Escape');
+  assert.equal(active,search);
+  results.focus();key(results,'Escape');
+  assert.equal(active,search);
+  assert.equal(handled,4);
+  assert.equal(search.value,'11:30');
+  assert.equal(filter.value,'cancelada');
+  assert.deepEqual(Array.from(storage),saved);
+ }finally{
+  [search.value,filter.value,search.focus,results.focus]=old;
+  context.previous=before;run('appointments=previous;render()');delete context.previous;
+ }
+});
+test('Cada resultado con el mismo horario describe su propio estado en ambos paneles',()=>{
+ const before=run('appointments');
+ const panels=['clientBookings','adminBookings'];
+ const filters=panels.map(panel=>get(panel+'Filter')),old=filters.map(f=>f.value);
+ try{
+  run("appointments=['cancelada','pendiente'].map(status=>({slot:slots[0],status,vehicle:'Demo',reason:'Ejemplo'}))");
+  for(const state of ['','pendiente']){
+   filters.forEach(f=>f.value=state);
+   run('render()');
+   const ids=new Set();
+   for(const panel of panels){
+    const rows=get(panel).children;
+    assert.equal(rows.length,2);
+    rows.forEach((row,i)=>{
+     const [title,detail]=row.children;
+     assert.ok(detail.id&&!ids.has(detail.id));
+     ids.add(detail.id);
+     assert.equal(title['aria-describedby'],detail.id);
+     assert.match(detail.textContent,!i?/Pendiente de ejemplo$/:/Cancelada$/);
+     assert.equal(row.hidden,!!state&&i===1);
+    });
+   }
+  }
+ }finally{
+  filters.forEach((f,i)=>f.value=old[i]);
+  context.priorBookings=before;run('appointments=priorBookings;render()');delete context.priorBookings;
+ }
+});
+for(const panel of ['clientBookings','adminBookings'])test('Inicio y Fin recorren solo resultados visibles tras Intro en '+panel,()=>{
+ const before=run('appointments'),saved=Array.from(storage);
+ const search=get(panel+'Search'),filter=get(panel+'Filter'),old=[search.value,filter.value,search.focus];
+ try{
+  search.value='Demo';filter.value='pendiente';
+  run("appointments=slots.slice(0,5).map((slot,i)=>({slot,status:i===4?'cancelada':'pendiente',vehicle:i?'Demo':'Otro',reason:'Ejemplo'}));render()");
+  const rows=get(panel).children,titles=rows.map(row=>row.children[0]);
+  const select=rows[2].children.at(-4);
+  select.value=run('slots[5]');select.onchange();
+  let active=search,handled=0;
+  for(const node of [search,...titles])node.focus=()=>{active.onblur?.();active=node};
+  const press=(key,extra={})=>active.onkeydown({key,preventDefault(){handled++},...extra});
+  press('Home');press('End');
+  assert.equal(handled,0);
+  press('Enter');press('End',{ctrlKey:true});
+  assert.equal(active,titles[1]);
+  press('End');
+  assert.equal(active,titles[3]);
+  press('Home');
+  assert.equal(active,titles[1]);
+  press('Escape');
+  assert.equal(active,search);
+  assert.equal(handled,4);
+  assert.deepEqual([search.value,filter.value,select.value],['Demo','pendiente',run('slots[5]')]);
+  assert.deepEqual(Array.from(storage),saved);
+ }finally{
+  [search.value,filter.value,search.focus]=old;
+  context.priorBookings=before;run('appointments=priorBookings;render()');delete context.priorBookings;
+ }
+});
+for(const panel of ['clientBookings','adminBookings'])test('Las flechas saltan citas ocultas y respetan los extremos en '+panel,()=>{
+ const before=run('appointments'),saved=Array.from(storage);
+ const search=get(panel+'Search'),filter=get(panel+'Filter'),old=[search.value,filter.value,search.focus];
+ try{
+  search.value='Demo';filter.value='pendiente';
+  run("appointments=slots.slice(0,4).map((slot,i)=>({slot,status:i===3?'cancelada':'pendiente',vehicle:i===1?'Otro':'Demo',reason:'Ejemplo'}));render()");
+  const rows=get(panel).children,titles=rows.map(row=>row.children[0]);
+  const select=rows[0].children.at(-4);
+  select.value=run('slots[4]');select.onchange();
+  let active=search,handled=0;
+  for(const node of [search,...titles])node.focus=()=>{active.onblur?.();active=node};
+  const press=(key,extra={})=>active.onkeydown({key,preventDefault(){handled++},...extra});
+  press('Enter');press('ArrowUp');
+  for(const extra of [{shiftKey:true},{isComposing:true},{repeat:true},{defaultPrevented:true}])
+   press('ArrowDown',extra);
+  assert.equal(active,titles[0]);
+  press('ArrowDown');press('ArrowDown');
+  assert.equal(active,titles[2]);
+  press('ArrowUp');
+  assert.equal(active,titles[0]);
+  press('Escape');
+  assert.equal(active,search);
+  assert.equal(handled,4);
+  assert.deepEqual([search.value,filter.value,select.value],['Demo','pendiente',run('slots[4]')]);
+  assert.deepEqual(Array.from(storage),saved);
+ }finally{
+  [search.value,filter.value,search.focus]=old;
+  context.priorBookings=before;run('appointments=priorBookings;render()');delete context.priorBookings;
+ }
+});
+for(const panel of ['clientBookings','adminBookings'])test('El buscador respeta atajos modificados y no repite Intro en '+panel,()=>{
+ const before=run('appointments'),search=get(panel+'Search'),filter=get(panel+'Filter');
+ const old=[search.value,filter.value,search.focus];
+ try{
+  search.value='Demo';filter.value='pendiente';
+  run("appointments=[{slot:slots[0],status:'pendiente',vehicle:'Demo',reason:'Ejemplo'}];render()");
+  const unexpected=()=>assert.fail('El buscador interceptó un atajo externo');
+  search.focus=get(panel).children[0].children[0].focus=unexpected;
+  for(const key of ['Escape','Enter']){
+   for(const flag of ['ctrlKey','metaKey','altKey','shiftKey','isComposing','defaultPrevented'])
+    search.onkeydown({key,[flag]:true,preventDefault:unexpected});
+  }
+  search.onkeydown({key:'Enter',repeat:true,preventDefault:unexpected});
+  assert.deepEqual([search.value,filter.value],['Demo','pendiente']);
+ }finally{
+  [search.value,filter.value,search.focus]=old;
+  context.priorBookings=before;run('appointments=priorBookings;render()');delete context.priorBookings;
+ }
+});
+for(const panel of ['clientBookings','adminBookings'])test('Escape desde el resultado regresa al buscador sin perder filtros en '+panel,()=>{
+ const before=run('appointments'),saved=Array.from(storage);
+ const search=get(panel+'Search'),filter=get(panel+'Filter'),old=[search.value,filter.value,search.focus];
+ try{
+  search.value='Demo';filter.value='';
+  run("appointments=['pendiente','cancelada'].map((status,i)=>({slot:slots[i],status,vehicle:'Demo',reason:'Ejemplo'}));render()");
+  let active;
+  search.focus=()=>{active=search};
+  for(const [i,state] of ['pendiente','cancelada'].entries()){
+   filter.value=state;filter.onchange();
+   const title=get(panel).children[i].children[0];
+   title.focus=()=>{active=title};
+   let handled=0;
+   const esc={key:'Escape',preventDefault(){handled++}};
+   search.onkeydown({...esc,key:'Enter'});
+   for(const extra of [{isComposing:true},{repeat:true},{shiftKey:true},{defaultPrevented:true}])
+    title.onkeydown({...esc,...extra});
+   assert.equal(active,title);
+   title.onkeydown(esc);
+   assert.equal(active,search);
+   assert.equal(handled,2);
+   search.onkeydown({...esc,repeat:true});
+   assert.deepEqual([search.value,filter.value],['Demo',state]);
+  }
+  assert.deepEqual(Array.from(storage),saved);
+ }finally{
+  [search.value,filter.value,search.focus]=old;
+  context.priorBookings=before;run('appointments=priorBookings;render()');delete context.priorBookings;
+ }
+});
+for(const panel of ['clientBookings','adminBookings'])test('Revisar sigue por la misma propuesta tras aplicar otra en '+panel,()=>{
+ const before=run('appointments'),saved=Array.from(storage);
+ const button=get(panel+'Review'),search=get(panel+'Search'),filter=get(panel+'Filter');
+ const old=[search.value,filter.value];
+ try{
+  search.value='Demo';filter.value='pendiente';
+  run("appointments=slots.slice(0,3).map(slot=>({slot,status:'pendiente',vehicle:'Demo',reason:'Ejemplo'}));save('iconia_appointments',appointments);render()");
+  const rows=get(panel).children;
+  rows.forEach((row,i)=>{
+   const select=row.children.at(-4);
+   select.focus=()=>{};
+   select.value=run('slots['+(i+3)+']');select.onchange();
+  });
+  button.onclick();button.onclick();
+  assert.match(button.textContent,/3 de 3/);
+  rows[1].children.at(-3).onclick();
+  assert.ok(run('appointments[1].slot===slots[4]'));
+  assert.match(button.textContent,/2 de 2/);
+  const afterMove=Array.from(storage);
+  let focused;
+  for(const row of get(panel).children){
+   const select=row.children.at(-4);
+   select.focus=()=>{focused=select.value};
+  }
+  button.onclick();
+  assert.equal(focused,run('slots[5]'));
+  assert.deepEqual([search.value,filter.value],['Demo','pendiente']);
+  assert.deepEqual(Array.from(storage),afterMove);
+ }finally{
+  [search.value,filter.value]=old;
+  storage.clear();for(const [key,value] of saved)storage.set(key,value);
+  context.previous=before;run('appointments=previous;render()');delete context.previous;
+ }
+});
+for(const panel of ['clientBookings','adminBookings'])test('Revisar continúa por el siguiente borrador tras editar o descartar en '+panel,()=>{
+ const before=run('appointments'),backup=new Map(storage);
+ const button=get(panel+'Review'),search=get(panel+'Search'),filter=get(panel+'Filter');
+ const old=[search.value,filter.value];
+ try{
+  search.value='Demo';filter.value='pendiente';
+  run("appointments=slots.slice(0,3).map(slot=>({slot,status:'pendiente',vehicle:'Demo',reason:'Ejemplo'}));render()");
+  const rows=get(panel).children;
+  let focused;
+  const controls=rows.map((row,i)=>{
+   const select=row.children.at(-4);
+   select.focus=()=>{focused=i};
+   select.value=run('slots['+(i+3)+']');select.onchange();
+   return select;
+  });
+  const review=i=>{focused=null;button.onclick();assert.equal(focused,i)};
+  review(0);review(1);
+  controls[1].value=run('slots[3]');controls[1].onchange();
+  assert.match(button.textContent,/3 de 3/);
+  review(2);review(0);review(1);
+  rows[1].children.at(-1).onclick();
+  assert.equal(focused,1);
+  assert.match(button.textContent,/2 de 2/);
+  review(2);review(0);
+  rows[2].children.at(-1).onclick();
+  review(0);
+  assert.deepEqual([search.value,filter.value],['Demo','pendiente']);
+  assert.ok(run('appointments.every((a,i)=>a.slot===slots[i])'));
+  assert.deepEqual(storage,backup);
  }finally{
   [search.value,filter.value]=old;
   context.previous=before;run('appointments=previous;render()');delete context.previous;
@@ -203,8 +514,18 @@ for(const panel of ['clientBookings','adminBookings'])test('Revisar el cambio vi
   assert.doesNotMatch(button.textContent,/2 de 2/);
   button.onclick();
   assert.equal(focused,1);assert.equal(search.value,'Demo1');
+  focused=null;
   filter.value='cancelada';filter.onchange();button.onclick();
+  assert.equal(focused,1);assert.equal(search.value,'Demo1');assert.equal(filter.value,'');
+  assert.ok(get(panel).children[0].hidden);
+  assert.equal(get(panel).children[1].children.at(-4).value,run('slots[3]'));
+  filter.value='pendiente';filter.onchange();
+  search.value='Sin coincidencias';search.oninput();button.onclick();
+  assert.equal(focused,0);assert.equal(search.value,'');assert.equal(filter.value,'pendiente');
+  filter.value='cancelada';filter.onchange();
+  search.value='Sin coincidencias';search.oninput();button.onclick();
   assert.equal(focused,0);assert.equal(search.value,'');assert.equal(filter.value,'');
+  assert.ok(run('appointments.every((a,i)=>a.slot===slots[i])'));
   assert.deepEqual(storage,backup);
   for(const n of [0,1])get(panel).children[n].children.at(-1).onclick();
   assert.ok(button.hidden);
@@ -748,6 +1069,40 @@ test('Semana simulada en ambos paneles independiente de filtros y sin detalles d
   context.previous=before;run('appointments=previous;render()');delete context.previous;
  }
 });
+for(const panel of ['clientBookings','adminBookings'])test('Quitar búsqueda recupera las demás citas del mismo estado en '+panel,()=>{
+ const before=run('appointments'),saved=Array.from(storage);
+ const search=get(panel+'Search'),filter=get(panel+'Filter'),clear=get(panel+'ClearSearch');
+ const old=[search.value,filter.value,search.focus];
+ try{
+  search.value='';filter.value='';
+  run("appointments=slots.slice(0,4).map((slot,i)=>({slot,status:i<2?'pendiente':'cancelada',vehicle:i%2?'Otro':'Demo',reason:'Ejemplo'+i}));render()");
+  const rows=get(panel).children,select=rows[1].children.at(-4);
+  select.value=run('slots[4]');select.onchange();
+  const visible=()=>rows.map(row=>!row.hidden);
+  let focused=0;
+  search.focus=()=>focused++;
+  for(const state of ['pendiente','cancelada']){
+   filter.value=state;filter.onchange();
+   const pending=state==='pendiente';
+   const results=get(panel+'Results'),total='1 de 2 '+state+'s';
+   search.value=pending?'Ejemplo0':'Ejemplo2';search.oninput();
+   assert.equal(results.textContent,'Citas simuladas encontradas: '+total);
+   search.value='Demo';search.oninput();
+   assert.equal(results.textContent,'Citas simuladas visibles: '+total+'. Hay 1 coincidencia en «'+(pending?'Canceladas':'Pendientes')+'».');
+   assert.deepEqual(visible(),[pending,false,!pending,false]);
+   assert.equal(clear.hidden,false);
+   clear.onclick();
+   assert.deepEqual(visible(),[pending,pending,!pending,!pending]);
+   assert.deepEqual([filter.value,search.value,clear.hidden],[state,'',true]);
+  }
+  assert.equal(focused,2);
+  assert.equal(select.value,run('slots[4]'));
+  assert.deepEqual(Array.from(storage),saved);
+ }finally{
+  [search.value,filter.value,search.focus]=old;
+  context.priorBookings=before;run('appointments=priorBookings;render()');delete context.priorBookings;
+ }
+});
 for(const panel of ['clientBookings','adminBookings'])test('Quitar la búsqueda conserva estado y borrador en '+panel,()=>{
  const before=run('appointments'),saved=Array.from(storage);
  const search=get(panel+'Search'),filter=get(panel+'Filter'),clear=get(panel+'ClearSearch');
@@ -769,7 +1124,7 @@ for(const panel of ['clientBookings','adminBookings'])test('Quitar la búsqueda 
   assert.equal(first.hidden,false);assert.ok(second.hidden);
   query('inexistente');
   const event={key:'Escape',preventDefault:()=>prevented++};
-  search.onkeydown({...event,isComposing:true});search.onkeydown({...event,key:'Enter'});
+  search.onkeydown({...event,isComposing:true});search.onkeydown({...event,key:'Enter',repeat:true});
   assert.equal(search.value,'inexistente');
   search.onkeydown(event);search.onkeydown(event);
   assert.equal(prevented,1);assert.equal(search.value,'');assert.ok(clear.hidden);
@@ -837,7 +1192,7 @@ for(const panel of ['clientBookings','adminBookings'])test('Buscar citas sin til
   otherSearch.value='';otherSearch.oninput();
   filter.value='cancelada';filter.onchange();assert.equal(reset.disabled,false);
   query('aceite');assert.equal(visible(panel),1);
-  assert.match(get(panel+'Results').textContent,/1 de 2/);
+  assert.match(get(panel+'Results').textContent,/1 de 1 cancelada$/);
   run('render()');assert.equal(visible(panel),1);
   assert.equal(get(panel+'Summary').textContent,summary);
   query('');filter.value='';filter.onchange();assert.equal(visible(panel),2);
@@ -875,6 +1230,207 @@ for(const panel of ['clientBookings','adminBookings'])test('Regresar al horario 
   assert.deepEqual(Array.from(storage),saved);
  }finally{
   [period.value,search.value,filter.value]=old;
+  context.previous=before;run('appointments=previous;render()');delete context.previous;
+ }
+});
+for(const panel of ['clientBookings','adminBookings'])test('Volver a la semana recupera filtros desplazados sin pisar ediciones en '+panel,()=>{
+ const before=run('appointments'),saved=Array.from(storage);
+ const search=get(panel+'Search'),filter=get(panel+'Filter');
+ const old=[search.value,filter.value];
+ try{
+  search.value='Sin resultados';filter.value='cancelada';
+  run("appointments=slots.slice(0,2).map(slot=>({slot,status:'pendiente',vehicle:'Demo',reason:'Ejemplo'}));render()");
+  const rows=get(panel).children,week=get(panel+'Week');
+  const links=week.children.slice(0,2).map(item=>item.children[2]);
+  const back=rows[1].children.find(b=>b.textContent==='Volver a la semana');
+  rows.forEach(row=>row.children[0].focus=()=>{});
+  links[1].focus=()=>{};
+  links[1].scrollIntoView=()=>{};
+  links[0].onclick();links[1].onclick();
+  assert.equal(back.textContent,'Volver a la semana y recuperar filtros');
+  assert.ok(back['aria-label'].startsWith(back.textContent));
+  assert.doesNotMatch(back['aria-label'],/Sin resultados/);
+  assert.ok(!rows[1].hidden);
+  back.onclick();
+  assert.deepEqual([search.value,filter.value],['Sin resultados','cancelada']);
+  assert.ok(rows[1].hidden);
+  links[1].onclick();
+  search.value='Demo';search.oninput();
+  assert.equal(back.textContent,'Volver a la semana');
+  assert.doesNotMatch(back['aria-label'],/recuperar filtros/);
+  back.onclick();
+  assert.deepEqual([search.value,filter.value],['Demo','']);
+  assert.ok(!rows[1].hidden);
+  assert.deepEqual(Array.from(storage),saved);
+ }finally{
+  [search.value,filter.value]=old;
+  context.previous=before;run('appointments=previous;render()');delete context.previous;
+ }
+});
+for(const panel of ['clientBookings','adminBookings'])test('Una franja que incluye la cita mantiene el regreso y la búsqueda en '+panel,()=>{
+ const before=run('appointments'),saved=Array.from(storage);
+ const search=get(panel+'Search'),filter=get(panel+'Filter');
+ const period=get(panel+'Period'),free=get(panel+'FreeOnly');
+ const old=[search.value,filter.value,period.value,free.checked];
+ try{
+  for(const slot of run('slots')){
+   search.value='Sin resultados';filter.value='cancelada';
+   period.value='';free.checked=false;
+   const part=slot.slice(-5)<'14:00'?'morning':'afternoon';
+   context.exampleSlot=slot;
+   run("appointments=[{slot:exampleSlot,status:'pendiente',vehicle:'Demo',reason:'Ejemplo'}];render()");
+   const row=get(panel).children[0],week=get(panel+'Week');
+   const item=week.children.find(it=>it.children[0].textContent===slot);
+   const link=item.children[2],back=row.children.find(b=>b.textContent==='Volver a la semana');
+   let focused=false;
+   row.children[0].focus=()=>{};
+   link.focus=()=>{focused=true};
+   link.onclick();
+   for(const value of [part,'',part]){
+    period.value=value;period.onchange();
+    assert.ok(!item.hidden&&!row.hidden&&!back.hidden);
+    assert.deepEqual([search.value,filter.value],['','']);
+   }
+   const title=row.children[0];
+   assert.equal(back['aria-keyshortcuts'],'Escape');
+   const escape={key:'Escape',preventDefault(){assert.fail('Escape fuera de contexto')}};
+   for(const extra of [{key:'Enter'},{repeat:true},{isComposing:true},{defaultPrevented:true},
+                       {altKey:true},{metaKey:true},{ctrlKey:true},{shiftKey:true}]){
+    title.onkeydown({...escape,...extra});
+    assert.ok(!focused&&!back.hidden);
+   }
+   let prevented=false;
+   title.onkeydown({...escape,preventDefault(){prevented=true}});
+   assert.ok(prevented&&focused&&back.hidden&&row.hidden);
+   title.onkeydown(escape);
+   assert.deepEqual([search.value,filter.value,period.value],['Sin resultados','cancelada',part]);
+  }
+  assert.deepEqual(Array.from(storage),saved);
+ }finally{
+  delete context.exampleSlot;
+  [search.value,filter.value,period.value,free.checked]=old;
+  context.previous=before;run('appointments=previous;render()');delete context.previous;
+ }
+});
+for(const panel of ['clientBookings','adminBookings'])test('Cambiar la vista semanal recupera filtros al salir de Ver cita en '+panel,()=>{
+ const before=run('appointments'),saved=Array.from(storage);
+ const search=get(panel+'Search'),filter=get(panel+'Filter');
+ const period=get(panel+'Period'),free=get(panel+'FreeOnly');
+ const old=[search.value,filter.value,period.value,free.checked];
+ try{
+  search.value='Sin resultados';filter.value='cancelada';
+  period.value='';free.checked=false;
+  run("appointments=[{slot:slots[0],status:'pendiente',vehicle:'Demo',reason:'Ejemplo'}];render()");
+  const row=get(panel).children[0],link=get(panel+'Week').children[0].children[2];
+  const back=row.children.find(b=>b.textContent==='Volver a la semana');
+  row.children[0].focus=()=>{};
+  for(const control of [period,free]){
+   link.onclick();
+   assert.ok(!row.hidden&&!back.hidden);
+   if(control===period)period.value='afternoon';
+   else free.checked=true;
+   control.onchange();
+   assert.ok(back.hidden&&row.hidden);
+   assert.deepEqual([search.value,filter.value],['Sin resultados','cancelada']);
+   period.value='';free.checked=false;control.onchange();
+  }
+  link.onclick();
+  search.value='Demo';search.oninput();
+  free.checked=true;free.onchange();
+  assert.deepEqual([search.value,filter.value],['Demo','']);
+  assert.deepEqual(Array.from(storage),saved);
+ }finally{
+  [search.value,filter.value,period.value,free.checked]=old;
+  context.previous=before;run('appointments=previous;render()');delete context.previous;
+ }
+});
+for(const panel of ['clientBookings','adminBookings'])test('El regreso semanal sobrevive al redibujado sin saltar a otra cita en '+panel,()=>{
+ const before=run('appointments'),saved=Array.from(storage);
+ const search=get(panel+'Search'),filter=get(panel+'Filter');
+ const old=[search.value,filter.value];
+ const row=()=>get(panel).children[0];
+ const back=()=>row().children.find(b=>b.textContent.startsWith('Volver a la semana'));
+ const link=()=>get(panel+'Week').children[0].children[2];
+ try{
+  search.value='Sin resultados';filter.value='cancelada';
+  run("appointments=[{slot:slots[0],status:'pendiente',vehicle:'Demo',reason:'Ejemplo'}];render()");
+  row().children[0].focus=()=>{};
+  link().onclick();
+  const original=back();
+  run('render();render()');
+  assert.notEqual(back(),original);
+  assert.equal(back().textContent,'Volver a la semana y recuperar filtros');
+  assert.ok(!back().hidden);
+  let focused=false;
+  link().focus=()=>{focused=true};
+  link().scrollIntoView=()=>{};
+  back().onclick();
+  assert.ok(focused&&row().hidden);
+  assert.deepEqual([search.value,filter.value],['Sin resultados','cancelada']);
+  row().children[0].focus=()=>{};
+  link().onclick();
+  run('appointments=[{...appointments[0]}];render()');
+  assert.ok(back().hidden);
+  assert.deepEqual([search.value,filter.value],['Sin resultados','cancelada']);
+  assert.ok(row().hidden);
+  assert.deepEqual(Array.from(storage),saved);
+ }finally{
+  [search.value,filter.value]=old;
+  context.previous=before;run('appointments=previous;render()');delete context.previous;
+ }
+});
+for(const panel of ['clientBookings','adminBookings'])test('El regreso sigue la cita trasladada y recupera la búsqueda por hora en '+panel,()=>{
+ const before=run('appointments'),saved=Array.from(storage);
+ const other=panel==='clientBookings'?'adminBookings':'clientBookings';
+ const period=get(panel+'Period'),search=get(panel+'Search'),filter=get(panel+'Filter');
+ const old=[period.value,search.value,filter.value];
+ try{
+  for(const [source,query] of [[panel,'09:00'],[other,'9 H 00'],[panel,'Lunes a las 9'],[other,'Lunes a las 9 de la mañana']]){
+   period.value='morning';search.value=query;filter.value='cancelada';
+   run("appointments=[{slot:slots[0],status:'pendiente',vehicle:'Demo',reason:'Ejemplo'}];save('iconia_appointments',appointments);render()");
+   const week=get(panel+'Week');
+   get(panel).children[0].children[0].focus=()=>{};
+   week.children[0].children[2].onclick();
+   const [select,move]=get(source).children[0].children.slice(-4);
+   select.value=run('slots[2]');select.onchange();move.onclick();
+   assert.ok(run('appointments[0].slot===slots[2]'));
+   const moved=get(panel).children[0],item=week.children[2];
+   const back=moved.children.find(b=>b.textContent==='Volver a la semana y recuperar filtros');
+   assert.ok(!moved.hidden&&!back.hidden&&!item.hidden);
+   let focused=false;
+   item.children[2].focus=()=>{focused=true};
+   item.children[2].scrollIntoView=()=>{};
+   const afterMove=Array.from(storage);
+   back.onclick();
+   assert.ok(focused&&moved.hidden);
+   assert.deepEqual([search.value,filter.value],[query,'cancelada']);
+   assert.deepEqual(Array.from(storage),afterMove);
+  }
+ }finally{
+  [period.value,search.value,filter.value]=old;
+  storage.clear();for(const [key,value] of saved)storage.set(key,value);
+  context.previous=before;run('appointments=previous;render()');delete context.previous;
+ }
+});
+for(const panel of ['clientBookings','adminBookings'])test('Una cancelación recupera la lista previa salvo si se editó en '+panel,()=>{
+ const before=run('appointments'),saved=Array.from(storage);
+ const search=get(panel+'Search'),filter=get(panel+'Filter');
+ const old=[search.value,filter.value];
+ try{
+  for(const edited of [false,true]){
+   search.value='Lunes';filter.value='cancelada';
+   run("appointments=[{slot:slots[0],status:'pendiente',vehicle:'Demo',reason:'Ejemplo'}];render()");
+   get(panel).children[0].children[0].focus=()=>{};
+   get(panel+'Week').children[0].children[2].onclick();
+   assert.equal(filter.value,'');
+   if(edited){search.value='Martes';search.oninput()}
+   run("appointments[0].status='cancelada';render()");
+   assert.deepEqual([search.value,filter.value],edited?['Martes','']:['Lunes','cancelada']);
+   assert.equal(get(panel).children[0].hidden,edited);
+  }
+  assert.deepEqual(Array.from(storage),saved);
+ }finally{
+  [search.value,filter.value]=old;
   context.previous=before;run('appointments=previous;render()');delete context.previous;
  }
 });
@@ -1002,7 +1558,333 @@ test('La búsqueda cuenta solo las citas coincidentes ocultas por estado',()=>{
   context.previous=previous;run('appointments=previous;render()');delete context.previous;
  }
 });
+test('La franja cambia a las 14:00',()=>{
+ assert.equal(run("bookingPeriod('Lunes 13:59')"),'morning');
+ assert.equal(run("bookingPeriod('Lunes 14:00')"),'afternoon');
+});
 for(const panel of ['clientBookings','adminBookings']){
+ test('Las horas explícitas filtran la cita y no las horas del motivo en '+panel,()=>{
+  const previous=run('appointments'),filter=get(panel+'Filter'),search=get(panel+'Search');
+  const before=[filter.value,search.value],saved=new Map(storage);
+  try{
+   filter.value='pendiente';
+   run("appointments=[{slot:slots[0],status:'pendiente',vehicle:'Demo',reason:'Revisión'},{slot:slots[2],status:'cancelada',vehicle:'Demo 1200',reason:'Ruido entre 19h y 21:30'}];render()");
+   const [morning,evening]=get(panel).children;
+   const query=value=>{search.value=value;search.oninput()};
+   query('9h');
+   assert.ok(!morning.hidden&&evening.hidden);
+   assert.equal(get(panel+'Reveal').hidden,true);
+   filter.value='';filter.onchange();
+   for(const term of ['9 h','9h','09:00']){
+    query(term);
+    assert.ok(!morning.hidden&&evening.hidden);
+   }
+   for(const term of ['1:30','21:30','19h','21:30 h','21.30h']){
+    query(term);
+    assert.ok(morning.hidden&&evening.hidden);
+   }
+   for(const term of ['1200','ruido','16 h ruido','16:00 1200']){
+    query(term);
+    assert.ok(morning.hidden&&!evening.hidden);
+   }
+   assert.deepEqual(storage,saved);
+  }finally{
+   [filter.value,search.value]=before;
+   context.previous=previous;run('appointments=previous;render()');delete context.previous;
+  }
+ });
+ test('Buscar por día y hora en lenguaje natural en '+panel,()=>{
+  const previous=run('appointments'),filter=get(panel+'Filter'),search=get(panel+'Search');
+  const before=[filter.value,search.value],saved=new Map(storage);
+  try{
+   filter.value='pendiente';
+   run("appointments=slots.slice(0,3).map((slot,i)=>({slot,status:i===2?'cancelada':'pendiente',vehicle:'Demo 1200',reason:'Revisión a las 9'}));render()");
+   const query=value=>{
+    search.value=value;search.oninput();
+    assert.equal(search.value,value);
+    return get(panel).children.filter(row=>!row.hidden).map(row=>row.children[0].textContent);
+   };
+   for(const term of ['Lunes a las 9','A LAS 09:00','a las 9 h revisión']){
+    assert.deepEqual(query(term),['Lunes 09:00 · SIMULADA']);
+   }
+   assert.equal(get(panel+'Reveal').hidden,true);
+   assert.deepEqual(query('lunes a las 11 : 30'),['Lunes 11:30 · SIMULADA']);
+   assert.deepEqual(query('a las 11'),[]);
+   assert.deepEqual(query('martes a las 16'),[]);
+   assert.equal(get(panel+'Reveal').hidden,false);
+   assert.equal(query('Demo 1200').length,2);
+   assert.deepEqual(storage,saved);
+  }finally{
+   [filter.value,search.value]=before;
+   context.previous=previous;run('appointments=previous;render()');delete context.previous;
+  }
+ });
+ test('Horas distingue el horario de una duración del motivo en '+panel,()=>{
+  const previous=run('appointments'),filter=get(panel+'Filter'),search=get(panel+'Search');
+  const before=[filter.value,search.value],saved=new Map(storage);
+  try{
+   filter.value='pendiente';
+   run("appointments=slots.slice(0,3).map((slot,i)=>({slot,status:i===2?'cancelada':'pendiente',vehicle:'Demo',reason:i===1?'Revisión de 2 horas':'Prueba'}));render()");
+   const query=value=>{
+    search.value=value;search.oninput();
+    assert.equal(search.value,value);
+    return get(panel).children.filter(row=>!row.hidden).map(row=>row.children[0].textContent);
+   };
+   for(const term of ['Lunes a las 9 horas','a las nueve horas','09:00 HORAS']){
+    assert.deepEqual(query(term),['Lunes 09:00 · SIMULADA']);
+   }
+   for(const term of ['11:30 horas','lunes 11.30 horas','2 horas','a las 11:30 horas revisión']){
+    assert.deepEqual(query(term),['Lunes 11:30 · SIMULADA']);
+   }
+   assert.deepEqual(query('martes a las 16 horas'),[]);
+   assert.equal(get(panel+'Reveal').hidden,false);
+   assert.deepEqual(storage,saved);
+  }finally{
+   [filter.value,search.value]=before;
+   context.previous=previous;run('appointments=previous;render()');delete context.previous;
+  }
+ });
+ test('Buscar por el título copiado de una cita simulada en '+panel,()=>{
+  const previous=run('appointments'),filter=get(panel+'Filter'),search=get(panel+'Search');
+  const before=[filter.value,search.value],saved=new Map(storage);
+  try{
+   filter.value='pendiente';
+   run("appointments=slots.map((slot,i)=>({slot,status:i===2?'cancelada':'pendiente',vehicle:'Demo',reason:i===0?'Revisión simulada':'Prueba'}));render()");
+   const query=value=>{
+    search.value=value;search.oninput();
+    assert.equal(search.value,value);
+    return get(panel).children.filter(row=>!row.hidden).map(row=>row.children[0].textContent);
+   };
+   const titles=query('');
+   assert.equal(titles.length,5);
+   for(const title of titles)assert.deepEqual(query(title),[title]);
+   for(const text of ['Miércoles, 10:00','miercoles,10:00',' MIÉRCOLES 10:00 · SIMULADA ']){
+    assert.deepEqual(query(text),['Miércoles 10:00 · SIMULADA']);
+   }
+   assert.deepEqual(query('simulada'),['Lunes 09:00 · SIMULADA']);
+   assert.deepEqual(query('Martes 16:00 · SIMULADA'),[]);
+   assert.equal(get(panel+'Reveal').hidden,false);
+   assert.equal(filter.value,'pendiente');
+   assert.deepEqual(storage,saved);
+  }finally{
+   [filter.value,search.value]=before;
+   context.previous=previous;run('appointments=previous;render()');delete context.previous;
+  }
+ });
+ test('Los accesos por franja se adaptan al ancho y respetan el atributo hidden en '+panel,()=>{
+  const css=html.slice(0,html.indexOf('</style>'));
+  assert.ok(html.includes('id="'+panel+'QuickSearch" class="bookingPeriods"'));
+  assert.ok(html.includes('id="'+panel+'Results" class="bookingResults"'));
+  assert.match(css,/\.bookingPeriods:not\(\[hidden\]\)\s*\{[^}]*display:grid[^}]*auto-fit[^}]*min\(100%,/);
+  assert.match(css,/\.bookingResults:focus-visible\s*\{[^}]*outline:3px solid/);
+ });
+ test('Intro desde una franja sin citas visibles enfoca el otro estado sin activarlo en '+panel,()=>{
+  const previous=run('appointments'),filter=get(panel+'Filter'),search=get(panel+'Search');
+  const results=get(panel+'Results'),reveal=get(panel+'Reveal'),saved=new Map(storage);
+  const old=[filter.value,search.value,results.focus,reveal.focus];
+  try{
+   filter.value='pendiente';search.value='';
+   run("appointments=[{slot:slots[2],status:'cancelada',vehicle:'Demo',reason:'Revisión'}];render()");
+   const focus=[];
+   results.focus=()=>focus.push('resumen');
+   reveal.focus=()=>focus.push('botón');
+   get(panel+'Afternoon').onclick();
+   assert.equal(results['aria-keyshortcuts'],'Enter Escape');
+   assert.match(results['aria-description'],/Ver coincidencias/);
+   let handled=0;
+   const enter={key:'Enter',currentTarget:results,preventDefault(){handled++}};
+   for(const extra of [{repeat:true},{isComposing:true},{ctrlKey:true},{defaultPrevented:true}])
+    results.onkeydown({...enter,...extra});
+   assert.deepEqual(focus,['resumen']);
+   results.onkeydown(enter);
+   assert.deepEqual(focus,['resumen','botón']);
+   reveal.onkeydown({...enter,currentTarget:reveal,repeat:true});
+   assert.equal(handled,2);
+   assert.deepEqual([filter.value,search.value],['pendiente','por la tarde']);
+   reveal.onclick();
+   assert.equal(filter.value,'cancelada');
+   assert.match(results['aria-description'],/primera cita/);
+   assert.deepEqual(storage,saved);
+  }finally{
+   [filter.value,search.value,results.focus,reveal.focus]=old;
+   context.previous=previous;run('appointments=previous;render()');delete context.previous;
+  }
+ });
+ test('Accesos de mañana y tarde respetan la consulta y el estado en '+panel,()=>{
+  const previous=run('appointments'),filter=get(panel+'Filter'),search=get(panel+'Search'),period=get(panel+'Period');
+  const before=[filter.value,search.value,period.value],saved=new Map(storage);
+  const shortcuts=get(panel+'QuickSearch'),results=get(panel+'Results'),focus=results.focus;
+  let focused=false;
+  try{
+   filter.value='pendiente';period.value='morning';search.value='';
+   run('appointments=[];render()');
+   assert.equal(shortcuts.hidden,true);
+   run("appointments=slots.slice(0,3).map((slot,i)=>({slot,status:i===2?'cancelada':'pendiente',vehicle:'Demo',reason:'Revisión'}));render()");
+   assert.equal(shortcuts.hidden,false);
+   results.focus=()=>{focused=true};
+   search.value='   ';search.oninput();
+   assert.equal(shortcuts.hidden,false);
+   assert.equal(search.value,'   ');
+   get(panel+'Afternoon').onclick();
+   assert.equal(search.value,'por la tarde');
+   assert.equal(shortcuts.hidden,true);
+   assert.equal(get(panel+'Reveal').hidden,false);
+   assert.ok(focused);
+   search.value='Revisión';search.oninput();
+   get(panel+'Morning').onclick();
+   assert.equal(search.value,'Revisión');
+   search.value='';search.oninput();
+   assert.equal(shortcuts.hidden,false);
+   get(panel+'Morning').onclick();
+   assert.equal(search.value,'por la mañana');
+   assert.equal(get(panel).children.filter(row=>!row.hidden).length,2);
+   assert.equal(filter.value,'pendiente');
+   assert.equal(period.value,'morning');
+   assert.deepEqual(storage,saved);
+  }finally{
+   results.focus=focus;
+   [filter.value,search.value,period.value]=before;
+   context.previous=previous;run('appointments=previous;render()');delete context.previous;
+  }
+ });
+ test('Quitar la franja conserva el estado aunque coincidan todas las citas en '+panel,()=>{
+  const previous=run('appointments'),filter=get(panel+'Filter'),search=get(panel+'Search');
+  const results=get(panel+'Results'),clear=get(panel+'ClearSearch');
+  const before=[filter.value,search.value,results.focus],saved=new Map(storage);
+  try{
+   search.value='';
+   results.focus=()=>{};
+   run("appointments=[slots[0],slots[2]].map((slot,i)=>({slot,status:i?'cancelada':'pendiente',vehicle:'Demo',reason:'Revisión'}));render()");
+   for(const [state,button] of [['pendiente','Morning'],['cancelada','Afternoon']]){
+    filter.value=state;filter.onchange();
+    get(panel+button).onclick();
+    assert.equal(get(panel).children.filter(row=>!row.hidden).length,1);
+    assert.equal(clear.hidden,false);
+    clear.onclick();
+    assert.deepEqual([filter.value,search.value,clear.hidden],[state,'',true]);
+    assert.equal(get(panel+'QuickSearch').hidden,false);
+   }
+   for(const phrase of ['  POR   LA TARDE ', 'por la MANANA']){
+    filter.value=phrase.includes('TARDE')?'cancelada':'pendiente';
+    filter.onchange();
+    search.value=phrase;search.oninput();
+    assert.equal(search.value,phrase);
+    assert.equal(get(panel).children.filter(row=>!row.hidden).length,1);
+    assert.equal(clear.hidden,false);
+    clear.onclick();
+    assert.equal(search.value,'');
+   }
+   assert.deepEqual(storage,saved);
+  }finally{
+   [filter.value,search.value,results.focus]=before;
+   context.previous=previous;run('appointments=previous;render()');delete context.previous;
+  }
+ });
+ test('Los botones cuentan las citas de cada franja según el estado en '+panel,()=>{
+  const previous=run('appointments'),filter=get(panel+'Filter'),search=get(panel+'Search');
+  const before=[filter.value,search.value],saved=new Map(storage);
+  const morning=get(panel+'Morning'),afternoon=get(panel+'Afternoon');
+  const results=get(panel+'Results'),focus=results.focus;
+  try{
+   filter.value='';search.value='';
+   run("appointments=slots.map((slot,i)=>({slot,status:i===2?'cancelada':'pendiente',vehicle:'Demo',reason:'Revisión'}));render()");
+   const check=(am,pm)=>{
+    assert.equal(morning.textContent,'Por la mañana ('+am+')');
+    assert.equal(afternoon.textContent,'Por la tarde ('+pm+')');
+    assert.equal(search.value,'');
+    assert.equal(get(panel).children.filter(row=>!row.hidden).length,am+pm);
+   };
+   check(4,2);
+   filter.value='pendiente';filter.onchange();check(4,1);
+   filter.value='cancelada';filter.onchange();check(0,1);
+   assert.equal(morning.disabled,false);
+   results.focus=()=>{};
+   morning.onclick();
+   assert.equal(get(panel+'Reveal').hidden,false);
+   get(panel+'Reset').onclick();check(4,2);
+   run("appointments=appointments.slice(0,2);render()");check(2,0);
+   assert.deepEqual(storage,saved);
+  }finally{
+   results.focus=focus;
+   [filter.value,search.value]=before;
+   context.previous=previous;run('appointments=previous;render()');delete context.previous;
+  }
+ });
+ test('Buscar por franja respeta el estado y la vista semanal en '+panel,()=>{
+  const previous=run('appointments'),filter=get(panel+'Filter'),search=get(panel+'Search'),period=get(panel+'Period');
+  const before=[filter.value,search.value,period.value],saved=new Map(storage);
+  try{
+   filter.value='pendiente';period.value='morning';search.value='';
+   run("appointments=slots.slice(0,3).map((slot,i)=>({slot,status:i===2?'cancelada':'pendiente',vehicle:'Demo',reason:'Revisión por la tarde'}));render()");
+   const query=value=>{
+    search.value=value;search.oninput();
+    assert.equal(search.value,value);
+    return get(panel).children.filter(row=>!row.hidden).map(row=>row.children[0].textContent);
+   };
+   assert.equal(query('Lunes POR LA MAÑANA').length,2);
+   assert.deepEqual(query('por  la manana 11:30'),['Lunes 11:30 · SIMULADA']);
+   assert.deepEqual(query('por la tarde'),[]);
+   assert.equal(get(panel+'Reveal').hidden,false);
+   assert.deepEqual(query('lunes por la tarde'),[]);
+   assert.equal(get(panel+'Reveal').hidden,true);
+   filter.value='';filter.onchange();
+   assert.deepEqual(query('martes por la tarde revisión'),['Martes 16:00 · SIMULADA']);
+   assert.equal(query('tarde').length,3);
+   assert.equal(period.value,'morning');
+   assert.deepEqual(storage,saved);
+  }finally{
+   [filter.value,search.value,period.value]=before;
+   context.previous=previous;run('appointments=previous;render()');delete context.previous;
+  }
+ });
+ test('La búsqueda en formato de 12 horas identifica la cita en '+panel,()=>{
+  const previous=run('appointments'),filter=get(panel+'Filter'),search=get(panel+'Search');
+  const before=[filter.value,search.value],saved=new Map(storage);
+  try{
+   filter.value='pendiente';
+   run("appointments=slots.map((slot,i)=>({slot,status:i===2?'cancelada':'pendiente',vehicle:'Demo',reason:'Revisión a las 4 de la tarde con cuatro ruedas'}));render()");
+   const query=value=>{
+    search.value=value;search.oninput();
+    assert.equal(search.value,value);
+    return get(panel).children.filter(row=>!row.hidden).map(row=>row.children[0].textContent);
+   };
+   assert.deepEqual(query('martes a las 4 de la tarde'),[]);
+   assert.deepEqual(query('martes a las cuatro de la tarde'),[]);
+   assert.equal(get(panel+'Reveal').hidden,false);
+   assert.deepEqual(query('lunes a las nueve'),['Lunes 09:00 · SIMULADA']);
+   assert.deepEqual(query('DIEZ DE LA MAÑANA'),['Miércoles 10:00 · SIMULADA']);
+   for(const term of ['viernes al mediodía','a mediodia','a las doce del mediodía','12:00 DEL MEDIODÍA revisión','12 del mediodía'])
+    assert.deepEqual(query(term),['Viernes 12:00 · SIMULADA']);
+   assert.deepEqual(query('lunes al mediodía'),[]);
+   filter.value='cancelada';filter.onchange();
+   assert.deepEqual(query('al mediodía'),[]);
+   assert.equal(get(panel+'Reveal').hidden,false);
+   filter.value='pendiente';filter.onchange();
+   assert.deepEqual(query('a las doce en punto'),['Viernes 12:00 · SIMULADA']);
+   assert.deepEqual(query('a las once'),[]);
+   assert.equal(query('cuatro ruedas').length,5);
+   filter.value='';filter.onchange();
+   for(const term of ['a las 4 de la tarde','a las cuatro de la tarde','cuatro de la tarde','martes 4 DE LA TARDE revisión','16:00']){
+    assert.deepEqual(query(term),['Martes 16:00 · SIMULADA']);
+   }
+   assert.deepEqual(query('jueves a las 3 : 30 de la tarde'),['Jueves 15:30 · SIMULADA']);
+   assert.deepEqual(query('11h30 de la mañana'),['Lunes 11:30 · SIMULADA']);
+   for(const term of ['once y media','lunes a las 11 y media de la mañana','ONCE   Y MEDIA revisión'])
+    assert.deepEqual(query(term),['Lunes 11:30 · SIMULADA']);
+   for(const term of ['jueves a las tres y media de la tarde','15 y media','3 y media de la tarde'])
+    assert.deepEqual(query(term),['Jueves 15:30 · SIMULADA']);
+   for(const term of ['tres y media de la mañana','martes once y media','tres y media'])
+    assert.deepEqual(query(term),[]);
+   assert.deepEqual(query('12 de la tarde'),['Viernes 12:00 · SIMULADA']);
+   assert.deepEqual(query('12 de la mañana'),['Viernes 12:00 · SIMULADA']);
+   for(const term of ['4 de la mañana','a las 4','3:30 de la mañana'])
+    assert.deepEqual(query(term),[]);
+   assert.deepEqual(storage,saved);
+  }finally{
+   [filter.value,search.value]=before;
+   context.previous=previous;run('appointments=previous;render()');delete context.previous;
+  }
+ });
  test('Búsqueda por hora compacta y términos literales en '+panel,()=>{
   const previous=run('appointments'),filter=get(panel+'Filter'),search=get(panel+'Search');
   const before=[filter.value,search.value],saved=new Map(storage);
@@ -1017,6 +1899,13 @@ for(const panel of ['clientBookings','adminBookings']){
     assert.deepEqual(query(term),['Lunes 09:00 · SIMULADA']);
    }
    assert.deepEqual(query('1130'),['Lunes 11:30 · SIMULADA']);
+   for(const term of ['11:30 h','11.30h','lunes 11 : 30 H revisión','11:30h','11 h 30','11H 30','lunes 11 : 30 revisión','11\u202fh\u202f30']){
+    assert.deepEqual(query(term),['Lunes 11:30 · SIMULADA']);
+    assert.equal(search.value,term);
+   }
+   assert.deepEqual(query('lunes 9 h revisión'),['Lunes 09:00 · SIMULADA']);
+   assert.deepEqual(query('1 h 30'),[]);
+   assert.deepEqual(query('16 h'),['Martes 16:00 · SIMULADA']);
    for(const term of ['11h','1h','6h','130','1:30','lunes 1:30','6:00']){
     assert.deepEqual(query(term),[]);
     assert.equal(get(panel+'Reveal').hidden,true);
@@ -1027,6 +1916,8 @@ for(const panel of ['clientBookings','adminBookings']){
    filter.value='pendiente';filter.onchange();
    assert.deepEqual(query('6:00'),[]);
    assert.equal(get(panel+'Reveal').hidden,true);
+   assert.deepEqual(query('16:00 h'),[]);
+   assert.equal(get(panel+'Reveal').hidden,false);
    assert.deepEqual(query('16h'),[]);
    assert.equal(get(panel+'Reveal').hidden,false);
    assert.deepEqual(query('1600'),[]);
