@@ -1705,6 +1705,36 @@ for(const panel of ['clientBookings','adminBookings']){
    context.previous=previous;run('appointments=previous;render()');delete context.previous;
   }
  });
+ test('Los botones cuentan las citas de cada franja según el estado en '+panel,()=>{
+  const previous=run('appointments'),filter=get(panel+'Filter'),search=get(panel+'Search');
+  const before=[filter.value,search.value],saved=new Map(storage);
+  const morning=get(panel+'Morning'),afternoon=get(panel+'Afternoon');
+  const results=get(panel+'Results'),focus=results.focus;
+  try{
+   filter.value='';search.value='';
+   run("appointments=slots.map((slot,i)=>({slot,status:i===2?'cancelada':'pendiente',vehicle:'Demo',reason:'Revisión'}));render()");
+   const check=(am,pm)=>{
+    assert.equal(morning.textContent,'Por la mañana ('+am+')');
+    assert.equal(afternoon.textContent,'Por la tarde ('+pm+')');
+    assert.equal(search.value,'');
+    assert.equal(get(panel).children.filter(row=>!row.hidden).length,am+pm);
+   };
+   check(4,2);
+   filter.value='pendiente';filter.onchange();check(4,1);
+   filter.value='cancelada';filter.onchange();check(0,1);
+   assert.equal(morning.disabled,false);
+   results.focus=()=>{};
+   morning.onclick();
+   assert.equal(get(panel+'Reveal').hidden,false);
+   get(panel+'Reset').onclick();check(4,2);
+   run("appointments=appointments.slice(0,2);render()");check(2,0);
+   assert.deepEqual(storage,saved);
+  }finally{
+   results.focus=focus;
+   [filter.value,search.value]=before;
+   context.previous=previous;run('appointments=previous;render()');delete context.previous;
+  }
+ });
  test('Buscar por franja respeta el estado y la vista semanal en '+panel,()=>{
   const previous=run('appointments'),filter=get(panel+'Filter'),search=get(panel+'Search'),period=get(panel+'Period');
   const before=[filter.value,search.value,period.value],saved=new Map(storage);

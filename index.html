@@ -914,6 +914,7 @@ function renderBookings(target){
    const time=term.replace(/^(\d{1,2})h$/,'$1:00').match(/^(\d{1,2})[.h:]?(\d{2})$/);
    return {term,hour:time?time[1].padStart(2,'0')+':'+time[2]:null};
   });
+  const counts={morning:0,afternoon:0};
   let visible=0,hiddenMatches=0;
   for(const {row,status,keywords,slot} of rows){
    const matches=terms.every(({term,hour,part})=>{
@@ -923,8 +924,15 @@ function renderBookings(target){
     return slot.endsWith(' '+hour)||(!/[h:]/.test(term)&&keywords.includes(term));
    });
    row.hidden=!matches||(!!filter.value&&filter.value!==status);
-   if(!row.hidden)visible++;
+   if(!row.hidden){
+    visible++;
+    if(!quickSearch.hidden)counts[bookingPeriod(slot)]++;
+   }
    else if(matches)hiddenMatches++;
+  }
+  if(!quickSearch.hidden){
+   el(target+'Morning').textContent='Por la mañana ('+counts.morning+')';
+   el(target+'Afternoon').textContent='Por la tarde ('+counts.afternoon+')';
   }
   const inState=filter.value==='pendiente'?pending:cancelled;
   const partial=filter.value&&visible<inState;
