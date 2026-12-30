@@ -147,17 +147,18 @@ nav .draftCount:not([hidden]){display:block;font-size:12px;line-height:1.3;margi
 <summary>Probar el recorrido completo de un taller · sin alta ni cobros</summary>
 <p>Usa solo datos ficticios en este navegador. La configuración es local y no se comparte con las demos por sector. Puedes usar «Probar widget simulado» en Inicio para ver el taller en una ventana. No se instala ningún widget en tu web.</p>
 <ol>
-<li>En Cliente, cambia el horario por «Martes de 9 a 13» y guarda la configuración local.
+<li>En Cliente, cambia el horario por «Martes de 15 a 18» y guarda la configuración local.
 <button type="button" onclick="show('client')">Configurar el taller de ejemplo</button></li>
-<li>En una conversación nueva, escribe «Horario» y después «Quiero cita». Si te pide un modelo, responde «No sé». Elige un hueco ficticio y guarda la solicitud simulada. Los huecos de ejemplo son independientes del horario escrito.
+<li>En una conversación nueva, escribe «Horario» y después «Quiero cita». Si te pide un modelo, responde «No sé». Elige un hueco ficticio y guarda la solicitud simulada. Solo aparecerá el martes a las 16:00 si sigue libre.
 <button type="button" onclick="show('demo')">Probar la consulta y la cita</button></li>
 <li>Abre las citas en Cliente y comprueba la misma solicitud en Administración. No se envía al taller.
 <button type="button" onclick="show('admin')">Revisar la agenda simulada</button></li>
 </ol>
 <p>Vuelve a Inicio para comparar planes. Al elegir uno se prepara un correo. Solo se envía si lo confirmas en tu aplicación. La solicitud no crea una cuenta ni inicia la prueba.</p>
 </details>
-<div class="pricing" id="tarifas"><h2>Planes mensuales</h2><p>7 días de prueba cuando el servicio esté operativo.<br>Sin tarjeta ni renovación automática.</p></div><div class="grid" id="plans"></div><div class="card" id="contactPlan" hidden><h2 id="planTitle"></h2><p>Para solicitar el alta, envía este mensaje a <strong style="overflow-wrap:anywhere">mioaragheorghe9@gmail.com</strong>. Puedes añadir el nombre de tu negocio y tus dudas.</p><label>Mensaje para IconIA<textarea id="planText" rows="5" readonly></textarea></label><div class="row"><a id="openMail" class="mailButton">Abrir correo</a><button type="button" class="secondary" id="copyPlan">Copiar mensaje</button></div><p id="copyStatus" role="status"></p><small>Si tu aplicación de correo no se abre, copia el mensaje y envíalo a la dirección indicada. La solicitud no activa el servicio ni genera cargos.</small></div></section><section id="demo" hidden><div class="card" id="workshopPanel"><h2 id="botname"></h2><div class="notice">Taller ficticio. No introduzcas matrículas, teléfonos, nombres reales ni otros datos personales. La orientación no sustituye una inspección profesional.</div><p><small>La IA local es opcional, experimental y requiere descargar un modelo grande. Puede no funcionar en móviles. Las citas y consultas de seguridad se gestionan con reglas verificables.</small></p><div class="row"><button id="enableAI" type="button">Activar IA local</button><button id="resetChat" class="secondary" type="button">Nueva conversación</button></div><p id="aiStatus" role="status">Modo programado · sin IA generativa activa</p><div id="messages" aria-live="polite"></div><div id="examples" style="display:flex;flex-wrap:wrap;gap:6px;margin:12px 0"></div><form id="chat"><input id="question" aria-label="Tu mensaje" placeholder="Describe qué le ocurre al coche" maxlength="500" required><button id="sendChat">Enviar</button></form><div id="agendaBox" class="record" hidden><h3>Agenda de demostración</h3><p>Horarios ficticios. No se comunica ninguna reserva al taller.</p><form id="agendaForm"><label>Escoge un hueco de ejemplo<select id="slot" aria-describedby="agendaStatus" required></select></label><button id="bookBtn">Guardar solicitud simulada</button></form><p id="agendaStatus" role="status"></p></div>
+<div class="pricing" id="tarifas"><h2>Planes mensuales</h2><p>7 días de prueba cuando el servicio esté operativo.<br>Sin tarjeta ni renovación automática.</p></div><div class="grid" id="plans"></div><div class="card" id="contactPlan" hidden><h2 id="planTitle"></h2><p>Para solicitar el alta, envía este mensaje a <strong style="overflow-wrap:anywhere">mioaragheorghe9@gmail.com</strong>. Puedes añadir el nombre de tu negocio y tus dudas.</p><label>Mensaje para IconIA<textarea id="planText" rows="5" readonly></textarea></label><div class="row"><a id="openMail" class="mailButton">Abrir correo</a><button type="button" class="secondary" id="copyPlan">Copiar mensaje</button></div><p id="copyStatus" role="status"></p><small>Si tu aplicación de correo no se abre, copia el mensaje y envíalo a la dirección indicada. La solicitud no activa el servicio ni genera cargos.</small></div></section><section id="demo" hidden><div class="card" id="workshopPanel"><h2 id="botname"></h2><div class="notice">Taller ficticio. No introduzcas matrículas, teléfonos, nombres reales ni otros datos personales. La orientación no sustituye una inspección profesional.</div><p><small>La IA local es opcional, experimental y requiere descargar un modelo grande. Puede no funcionar en móviles. Las citas y consultas de seguridad se gestionan con reglas verificables.</small></p><div class="row"><button id="enableAI" type="button">Activar IA local</button><button id="resetChat" class="secondary" type="button">Nueva conversación</button></div><p id="aiStatus" role="status">Modo programado · sin IA generativa activa</p><div id="messages" aria-live="polite"></div><div id="examples" style="display:flex;flex-wrap:wrap;gap:6px;margin:12px 0"></div><form id="chat"><input id="question" aria-label="Tu mensaje" placeholder="Describe qué le ocurre al coche" maxlength="500" required><button id="sendChat">Enviar</button></form><div id="agendaBox" class="record" hidden><h3>Agenda de demostración</h3><p>Horarios ficticios. No se comunica ninguna reserva al taller.</p><p id="agendaHours"></p><form id="agendaForm"><label>Escoge un hueco de ejemplo<select id="slot" aria-describedby="agendaStatus" required></select></label><button id="bookBtn">Guardar solicitud simulada</button></form><p id="agendaStatus" role="status"></p></div>
 <button type="button" class="secondary" id="viewDemoBookings" aria-controls="clientBookings" hidden>Ver todas las citas simuladas en Cliente</button></div></section><section id="client" hidden><div class="card"><h2>Panel de cliente · demo</h2><p class="notice">Configuración local y editable, sin cuenta de usuario ni sincronización. No introduzcas información real.</p>
+<p>Para limitar la agenda simulada a una franja, escribe un día y dos horas, por ejemplo «Martes de 15 a 18». Otros formatos mantienen la semana de ejemplo.</p>
 <button type="button" class="secondary agendaShortcut" id="clientAgendaShortcut" aria-controls="clientBookings">Ir a la agenda simulada</button>
 <button type="button" class="secondary agendaShortcut" id="clientBookingsReview" aria-controls="clientBookings" hidden>Revisar cambio de hora pendiente</button>
 <form id="config"><label>Nombre del negocio<input name="name" maxlength="80" aria-describedby="count-name" required><small id="count-name"></small></label>
@@ -452,11 +453,24 @@ el('config').onsubmit=e=>{e.preventDefault();const candidate=Object.fromEntries(
  }
  if(!validConfig(candidate)){el('configStatus').textContent='Nombre: máximo 80 caracteres; horario y contacto: 160; servicios: 500.';return}
  if(configConflict&&!confirm('¿Reemplazar la configuración de la otra pestaña con los cuatro campos de este formulario?'))return;
- const ok=save('iconia_config',candidate);cfg=candidate;configTemporary=!ok;fillConfigForm();el('botname').textContent=cfg.name;el('configStatus').textContent=ok?'Configuración guardada en este navegador.':'Configuración temporal; almacenamiento no disponible.'};let issue='',booking=0,car='',motor='',pending='';
+ const ok=save('iconia_config',candidate);cfg=candidate;configTemporary=!ok;fillConfigForm();render({refreshBookings:false});el('botname').textContent=cfg.name;el('configStatus').textContent=ok?'Configuración guardada en este navegador.':'Configuración temporal; almacenamiento no disponible.'};let issue='',booking=0,car='',motor='',pending='';
 const failedCancellations=new WeakSet();
 const slots=['Lunes 09:00','Lunes 11:30','Martes 16:00','Miércoles 10:00','Jueves 15:30','Viernes 12:00'];
 const normalize=q=>q.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
-function availableSlots(){return slots.filter(s=>!appointments.some(a=>a.slot===s&&a.status==='pendiente'))}
+// La lista original sigue identificando citas guardadas tras cambiar el horario.
+function workshopHours(){
+ const match=/^(lunes|martes|mi[eé]rcoles|jueves|viernes|s[aá]bado|domingo) de ([01]?\d|2[0-3])(?::([0-5]\d))? a ([01]?\d|2[0-3])(?::([0-5]\d))?$/i.exec(String(cfg.hours).trim());
+ if(!match)return null;
+ const [,day,h,m=0,end,min=0]=match;
+ const start=Number(h)*60+Number(m),stop=Number(end)*60+Number(min);
+ return slots.filter(slot=>{
+  const [weekday,time]=slot.split(' ');
+  const [hours,minutes]=time.split(':').map(Number);
+  const at=hours*60+minutes;
+  return normalize(weekday)===normalize(day)&&at>=start&&at<stop;
+ });
+}
+function availableSlots(){return (workshopHours()??slots).filter(s=>!appointments.some(a=>a.slot===s&&a.status==='pendiente'))}
 function focusAgenda(panel){
  const title=el(panel+'AgendaTitle');
  title.focus?.({preventScroll:true});
@@ -474,6 +488,8 @@ el('viewDemoBookings').onclick=()=>{
 function renderAgenda({returning=false}={}){
  el('viewDemoBookings').hidden=appointments.length===0;
  const select=el('slot'),button=el('bookBtn'),status=el('agendaStatus');
+ const hours=workshopHours();
+ el('agendaHours').textContent=hours?'Franja simulada: '+cfg.hours:'Semana ficticia fija. Este formato de horario no filtra los huecos.';
  const previous=select.value,available=availableSlots();
  const prompt=document.createElement('option');
  prompt.value='';
@@ -494,7 +510,7 @@ function renderAgenda({returning=false}={}){
   button.textContent='Guardar solicitud simulada'+(button.disabled?'':' · '+select.value);
  }
  updateBookingButton();
- status.textContent=keep?'Hora de ejemplo seleccionada. Aún no se ha guardado la cita simulada.':!available.length?'No quedan huecos ficticios. Cancela uno en el panel para liberar espacio.':
+ status.textContent=hours?.length===0?'La franja no incluye ningún hueco de ejemplo. Cambia el horario en Cliente.':keep?'Hora de ejemplo seleccionada. Aún no se ha guardado la cita simulada.':!available.length?'No quedan huecos ficticios. Cancela uno en el panel para liberar espacio.':
   !previous||booking!==2?priorNotice:available.includes(previous)?
   'Se ha actualizado la agenda simulada. Vuelve a elegir una hora.':
   'La hora elegida ya no está libre en la demo. Elige otra.';
@@ -608,10 +624,10 @@ function validStoredAgenda(saved){
   return true;
  });
 }
-function renderDailyOccupancy(free){
+function renderDailyOccupancy(free,weekSlots){
  const list=el('adminDailyOccupancy');
  const days=new Map();
- for(const slot of slots){
+ for(const slot of weekSlots){
   const [day,time]=slot.split(' ');
   if(!days.has(day))days.set(day,{total:0,occupied:0,first:null});
   const stats=days.get(day);
@@ -672,13 +688,14 @@ function renderBookings(target){
   warning.focus?.();
   return false;
  }
- const free=availableSlots();
+ const free=availableSlots(),hours=workshopHours();
+ const weekSlots=hours?slots.filter(slot=>hours.includes(slot)||appointments.some(a=>a.slot===slot&&a.status==='pendiente')):slots;
  const pending=appointments.filter(a=>a.status==='pendiente').length;
  const cancelled=appointments.filter(a=>a.status==='cancelada').length;
  const summary=el(target+'Summary');
- const message='Agenda simulada · Pendientes: '+pending+' · Canceladas: '+cancelled+' · '+(free.length?'Horarios libres: '+free.length+' de '+slots.length:'Sin horarios libres para reservar o cambiar una cita.');
+ const message='Agenda simulada · Pendientes: '+pending+' · Canceladas: '+cancelled+' · '+(free.length?'Horarios libres: '+free.length+' de '+weekSlots.length:'Sin horarios libres para reservar o cambiar una cita.');
  if(summary.textContent!==message)summary.textContent=message;
- if(target==='adminBookings')renderDailyOccupancy(free);
+ if(target==='adminBookings')renderDailyOccupancy(free,weekSlots);
  const pendingRows=new Map();
  const proposedTimes=new Map();
  function warnOverlaps(){
@@ -719,25 +736,25 @@ function renderBookings(target){
    const other=period.value==='morning'?'tarde':'mañana';
    alternative.textContent='Ver '+free.length+(free.length===1?' hueco libre':' huecos libres')+' por la '+other;
   }
-  if(period.value){
+  if(period.value&&hours?.length!==0){
    const label=period.value==='morning'?'Mañana':'Tarde';
    weekStatus.textContent=label+' · Horarios libres en la simulación: '+available+' de '+total+'.'+
     (!free.length?' Semana simulada completa.':!alternative.hidden?' Hay disponibilidad en la otra franja.':'')+
     (!available&&freeOnly.checked?' Desmarca «Solo horarios libres» para consultar las citas.':'');
    return;
   }
-  weekStatus.textContent=!freeOnly.checked?'':free.length?
-   'Horarios libres en la simulación: '+free.length+' de '+slots.length+'.':
+  weekStatus.textContent=hours?.length===0?'La franja no incluye ningún hueco de ejemplo.':!freeOnly.checked?'':free.length?
+   'Horarios libres en la simulación: '+free.length+' de '+weekSlots.length+'.':
    'Semana simulada completa. Desmarca «Solo horarios libres» para consultar las citas.';
  }
  period.onchange=filterWeek;
  freeOnly.onchange=filterWeek;
  week.replaceChildren();
- for(const slot of slots){
+ for(const slot of weekSlots){
   const item=document.createElement('li'),time=document.createElement('strong'),state=document.createElement('span');
   const isFree=free.includes(slot);
   time.textContent=slot;
-  state.textContent=isFree?'Libre':'Ocupado';
+  state.textContent=isFree?'Libre':hours&&!hours.includes(slot)?'Ocupado · fuera del horario':'Ocupado';
   if(isFree)item.className='free';
   item.append(time,state);
   if(!isFree){
@@ -1033,7 +1050,15 @@ function renderBookings(target){
  updateExitWarning();
  return pendingRows;
 }
-function render({refreshBookings=true}={}){const summary=commercialSummary();el('commercialSummary').textContent=summary.total+' oportunidades ficticias · '+summary.interested+' interesadas · '+summary.potential+' €/mes de valor hipotético (no ingresos ni cobros).';el('count').textContent=leads.length+' solicitudes de interés ficticias · '+appointments.filter(a=>a.status==='pendiente').length+' citas simuladas pendientes · 0 cobros en esta demo';el('leads').replaceChildren();if(!leads.length)el('leads').textContent='No hay solicitudes de interés de ejemplo.';for(const l of leads){let d=document.createElement('p');d.textContent=l.business+' · '+(l.plan||'Sin plan')+' · SIMULADA ';const select=document.createElement('select');select.setAttribute('aria-label','Estado de oportunidad ficticia');for(const status of ['nuevo','contactado','interesado','descartado']){const o=document.createElement('option');o.value=status;o.textContent=status;select.append(o)}select.value=l.status||'nuevo';select.onchange=()=>{l.status=select.value;el('leadStatus').textContent=save('iconia_leads',leads)?'Estado guardado localmente.':'Estado temporal.'};d.append(select);const remove=document.createElement('button');remove.type='button';remove.className='secondary';remove.textContent='Eliminar oportunidad ficticia';remove.onclick=()=>{if(!confirm('¿Eliminar esta oportunidad de ejemplo?'))return;const next=leads.filter(item=>item!==l);if(!save('iconia_leads',next)){el('leadStatus').textContent='No se pudo guardar la eliminación.';return}leads=next;render();el('leadStatus').textContent='Oportunidad ficticia eliminada.'};d.append(remove);el('leads').append(d)}
+let lastWeek=slots.join('|');
+function render({refreshBookings=true}={}){
+ const week=(workshopHours()??slots).join('|');
+ if(week!==lastWeek){
+  lastWeek=week;
+  refreshBookings=true;
+  renderAgenda({returning:true});
+ }
+ const summary=commercialSummary();el('commercialSummary').textContent=summary.total+' oportunidades ficticias · '+summary.interested+' interesadas · '+summary.potential+' €/mes de valor hipotético (no ingresos ni cobros).';el('count').textContent=leads.length+' solicitudes de interés ficticias · '+appointments.filter(a=>a.status==='pendiente').length+' citas simuladas pendientes · 0 cobros en esta demo';el('leads').replaceChildren();if(!leads.length)el('leads').textContent='No hay solicitudes de interés de ejemplo.';for(const l of leads){let d=document.createElement('p');d.textContent=l.business+' · '+(l.plan||'Sin plan')+' · SIMULADA ';const select=document.createElement('select');select.setAttribute('aria-label','Estado de oportunidad ficticia');for(const status of ['nuevo','contactado','interesado','descartado']){const o=document.createElement('option');o.value=status;o.textContent=status;select.append(o)}select.value=l.status||'nuevo';select.onchange=()=>{l.status=select.value;el('leadStatus').textContent=save('iconia_leads',leads)?'Estado guardado localmente.':'Estado temporal.'};d.append(select);const remove=document.createElement('button');remove.type='button';remove.className='secondary';remove.textContent='Eliminar oportunidad ficticia';remove.onclick=()=>{if(!confirm('¿Eliminar esta oportunidad de ejemplo?'))return;const next=leads.filter(item=>item!==l);if(!save('iconia_leads',next)){el('leadStatus').textContent='No se pudo guardar la eliminación.';return}leads=next;render();el('leadStatus').textContent='Oportunidad ficticia eliminada.'};d.append(remove);el('leads').append(d)}
  if(!refreshBookings)return;
  return {
  clientBookings:renderBookings('clientBookings'),

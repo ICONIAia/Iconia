@@ -1989,7 +1989,7 @@ test('Restaurante móvil distingue comensales, horarios y contacto',()=>{
   execute("show('client')");
   const form=field('config');
   form.elements.name.value='Taller de ejemplo';
-  form.elements.hours.value='Martes de 9 a 13';
+  form.elements.hours.value='Martes de 15 a 18';
   form.oninput();submit('config');
   execute("show('home')");
   const widget=field('workshopWidget'),panel=field('workshopPanel'),demo=field('demo');
@@ -2024,10 +2024,15 @@ test('Restaurante móvil distingue comensales, horarios y contacto',()=>{
   for(const q of ['Horario','Quiero cita','No sé']){
    field('question').value=q;
    await submit('chat');
-   if(q==='Horario')assert.match(field('messages').children.at(-1).textContent,/Martes de 9 a 13/);
+   if(q==='Horario')assert.match(field('messages').children.at(-1).textContent,/Martes de 15 a 18/);
   }
   assert.equal(field('agendaBox').hidden,false);
-  field('slot').value=execute('slots[0]');field('slot').onchange();
+  test('El widget ofrece solo los huecos dentro del horario guardado',()=>{
+   assert.deepEqual(field('slot').children.map(o=>o.value),['','Martes 16:00']);
+   assert.match(execute("createAppointment('Lunes 09:00')"),/no está disponible/);
+   assert.equal(execute('appointments.length'),0);
+  });
+  field('slot').value='Martes 16:00';field('slot').onchange();
   submit('agendaForm');
   test('Taller ficticio: configuración, consulta, cita en ambos paneles y solicitud sin alta',()=>{
    assert.equal(field('botname').textContent,'Taller de ejemplo');
@@ -2043,12 +2048,30 @@ test('Restaurante móvil distingue comensales, horarios y contacto',()=>{
    const link=new URL(app.window.location.href);
    assert.equal(link.protocol,'mailto:');
    assert.equal(link.searchParams.get('body'),field('planText').value);
-   assert.doesNotMatch(field('planText').value,/Taller de ejemplo|Martes de 9 a 13/);
+   assert.doesNotMatch(field('planText').value,/Taller de ejemplo|Martes de 15 a 18/);
    assert.equal(execute('leads.length'),0);
    const guide=html.split('id="tallerGuide"')[1]?.split('</details>')[0];
    assert.ok(guide,'Falta el recorrido del taller');
    for(const page of ['client','demo','admin'])assert.ok(guide.includes("show('"+page+"')"));
    assert.match(guide,/sin alta ni cobros/i);
+  });
+  test('Cambiar la franja conserva citas previas y excluye la hora de cierre',()=>{
+   execute("show('client')");
+   form.elements.hours.value='Lunes de 09:00 a 11:30';
+   form.oninput();submit('config');
+   assert.deepEqual(Array.from(execute('availableSlots()')),['Lunes 09:00']);
+   for(const id of ['clientBookings','adminBookings']){
+    const rows=field(id+'Week').children;
+    assert.deepEqual(rows.map(row=>row.children[0].textContent),['Lunes 09:00','Martes 16:00']);
+    assert.match(rows[1].children[1].textContent,/fuera del horario/);
+   }
+   assert.equal(field('adminDailyOccupancy').childElementCount,2);
+   form.elements.hours.value='Martes de 9 a 13';
+   form.oninput();submit('config');
+   assert.equal(execute('availableSlots().length'),0);
+   assert.equal(field('slot').disabled,true);
+   assert.match(field('agendaStatus').textContent,/ningún hueco/i);
+   assert.equal(execute('appointments.length'),1);
   });
   test('Sin diálogo nativo se abre la demo completa',()=>{
    execute("show('home')");
