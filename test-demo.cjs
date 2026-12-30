@@ -2298,7 +2298,7 @@ test('Restaurante móvil distingue comensales, horarios y contacto',()=>{
    assert.equal(log.childElementCount,count);
    assert.equal(location.hash,hash);
    last.focus=original;
-   assert.match(fs.readFileSync('movil/index.html','utf8'),/<section id="chat" [^>]*aria-keyshortcuts="Home End Escape"/);
+   assert.match(fs.readFileSync('movil/index.html','utf8'),/<section id="chat" [^>]*aria-keyshortcuts="ArrowRight Home End Escape"/);
   });
   test('Inicio vuelve al botón desde la última respuesta y respeta los controles internos',()=>{
    const chat=nodes['#chat'],log=nodes['#log'],jump=nodes['#latestMessage'];
@@ -2326,15 +2326,15 @@ test('Restaurante móvil distingue comensales, horarios y contacto',()=>{
    assert.equal(last['aria-describedby'],undefined);
    assert.equal(nodes.input.value,draft);
   });
-  test('Inicio desde la conversación permite leer desde el primer mensaje sin perder el borrador',()=>{
+  for(const key of ['Home','ArrowRight'])test(key+' desde la conversación permite leer desde el primer mensaje sin perder el borrador',()=>{
    const chat=nodes['#chat'],log=nodes['#log'],original=log.children.slice(),draft=nodes.input.value;
    const first=doc.createElement('p'),second=doc.createElement('div'),hash=location.hash;
    let active,handled=0;
-   const home={key:'Home',target:chat,preventDefault(){handled++}};
+   const startReading={key,target:chat,preventDefault(){handled++}};
    try{
     nodes.input.value='Ejemplo pendiente';
     log.replaceChildren();
-    chat.onkeydown(home);
+    chat.onkeydown(startReading);
     log.replaceChildren(first,second);
     first.nextElementSibling=second;
     for(const node of [first,second]){
@@ -2343,12 +2343,12 @@ test('Restaurante móvil distingue comensales, horarios y contacto',()=>{
     }
     for(const extra of [{target:nodes.input},{target:doc.createElement('a')},{repeat:true},
      {ctrlKey:true},{metaKey:true},{shiftKey:true},{altKey:true},{isComposing:true},{defaultPrevented:true}])
-     chat.onkeydown({...home,...extra});
+     chat.onkeydown({...startReading,...extra});
     assert.equal(handled,0);
-    chat.onkeydown(home);
+    chat.onkeydown(startReading);
     assert.equal(handled,1);
     assert.equal(active,first);
-    chat.onkeydown({...home,target:first,key:'ArrowRight'});
+    chat.onkeydown({...startReading,target:first,key:'ArrowRight'});
     assert.equal(active,second);
     assert.equal(first['aria-describedby'],undefined);
     assert.equal(nodes.input.value,'Ejemplo pendiente');
