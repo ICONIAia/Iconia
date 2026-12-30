@@ -190,7 +190,9 @@ function focusMessage(message){
  message.focus({preventScroll:true});
  reviewedMessage=message;
  const position=Array.prototype.indexOf.call(log.children,message)+1;
- reviewPosition.textContent='Mensaje '+position+' de '+log.childElementCount;
+ const label=message.className==='me'?'Tú':
+  message.className==='humanContact'?'Tarjeta de contacto':'IconIA';
+ reviewPosition.textContent='Mensaje '+position+' de '+log.childElementCount+' · '+label;
  message.scrollIntoView({block:'start',inline:'nearest'});
 }
 el('#latestMessage').onclick=focusLatestMessage;

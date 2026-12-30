@@ -2387,10 +2387,12 @@ test('Restaurante móvil distingue comensales, horarios y contacto',()=>{
     active?.onblur?.();log.replaceChildren(...original);
    }
   });
-  test('La revisión móvil indica la posición sin copiar texto y la limpia al salir',()=>{
+  test('La revisión móvil indica posición y tipo sin copiar texto y la limpia al salir',()=>{
    const chat=nodes['#chat'],log=nodes['#log'],original=log.children.slice();
    const draft=nodes.input.value,position=nodes['#reviewPosition'];
    const messages=['p','p','div'].map(tag=>doc.createElement(tag));
+   messages[0].className='me';
+   messages[2].className='humanContact';
    let active;
    try{
     log.replaceChildren(...messages);
@@ -2401,10 +2403,10 @@ test('Restaurante móvil distingue comensales, horarios y contacto',()=>{
      node.focus=()=>{active?.onblur?.();active=node};
     });
     nodes['#latestMessage'].onclick();
-    assert.equal(position.textContent,'Mensaje 3 de 3');
+    assert.equal(position.textContent,'Mensaje 3 de 3 · Tarjeta de contacto');
     for(const n of [2,1]){
      chat.onkeydown({target:active,key:'ArrowLeft',preventDefault(){}});
-     assert.equal(position.textContent,'Mensaje '+n+' de 3');
+     assert.equal(position.textContent,'Mensaje '+n+' de 3 · '+(n===2?'IconIA':'Tú'));
     }
     active.onblur();
     assert.equal(position.textContent,'');
