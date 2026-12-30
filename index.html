@@ -852,7 +852,8 @@ function renderBookings(target){
   results.focus?.();
  };
  const quickSearch=el(target+'QuickSearch');
- for(const [suffix,phrase] of [['Morning','por la mañana'],['Afternoon','por la tarde']]){
+ const periods=[['Morning','por la mañana'],['Afternoon','por la tarde']];
+ for(const [suffix,phrase] of periods){
   el(target+suffix).onclick=()=>{
    if(search.value||!rows.length)return;
    search.value=phrase;
@@ -936,7 +937,8 @@ function renderBookings(target){
   }
   const inState=filter.value==='pendiente'?pending:cancelled;
   const partial=filter.value&&visible<inState;
-  clearSearch.hidden=!terms.length||!rows.length||(visible>0&&!partial);
+  const periodSelected=periods.some(([,phrase])=>search.value===phrase);
+  clearSearch.hidden=!terms.length||!rows.length||(visible>0&&!partial&&!periodSelected);
   setReviewPosition(0,visibleDrafts());
   const count=hiddenDrafts().length;
   showDrafts.hidden=count===0;

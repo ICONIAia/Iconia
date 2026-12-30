@@ -1705,6 +1705,29 @@ for(const panel of ['clientBookings','adminBookings']){
    context.previous=previous;run('appointments=previous;render()');delete context.previous;
   }
  });
+ test('Quitar la franja conserva el estado aunque coincidan todas las citas en '+panel,()=>{
+  const previous=run('appointments'),filter=get(panel+'Filter'),search=get(panel+'Search');
+  const results=get(panel+'Results'),clear=get(panel+'ClearSearch');
+  const before=[filter.value,search.value,results.focus],saved=new Map(storage);
+  try{
+   search.value='';
+   results.focus=()=>{};
+   run("appointments=[slots[0],slots[2]].map((slot,i)=>({slot,status:i?'cancelada':'pendiente',vehicle:'Demo',reason:'Revisión'}));render()");
+   for(const [state,button] of [['pendiente','Morning'],['cancelada','Afternoon']]){
+    filter.value=state;filter.onchange();
+    get(panel+button).onclick();
+    assert.equal(get(panel).children.filter(row=>!row.hidden).length,1);
+    assert.equal(clear.hidden,false);
+    clear.onclick();
+    assert.deepEqual([filter.value,search.value,clear.hidden],[state,'',true]);
+    assert.equal(get(panel+'QuickSearch').hidden,false);
+   }
+   assert.deepEqual(storage,saved);
+  }finally{
+   [filter.value,search.value,results.focus]=before;
+   context.previous=previous;run('appointments=previous;render()');delete context.previous;
+  }
+ });
  test('Los botones cuentan las citas de cada franja según el estado en '+panel,()=>{
   const previous=run('appointments'),filter=get(panel+'Filter'),search=get(panel+'Search');
   const before=[filter.value,search.value],saved=new Map(storage);
