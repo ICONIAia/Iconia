@@ -1973,5 +1973,51 @@ test('Restaurante móvil distingue comensales, horarios y contacto',()=>{
   assert.match(get('messages').children.at(-1).textContent,/horario/);
   assert(!get('agendaBox').hidden);
  });
+ // Recorrido de empresa en un navegador simulado aislado, sin abrir correo real.
+ {
+  const nodes={},field=id=>nodes[id]??=new Element(),data=new Map();
+  const app=vm.createContext({
+   document:{getElementById:field,createElement:()=>new Element(),querySelectorAll:()=>[]},
+   window:{location:{},addEventListener(){},removeEventListener(){}},
+   localStorage:{getItem:k=>data.get(k),setItem:(k,v)=>data.set(k,v)},
+   FormData:function(form){return Object.entries(form.elements).map(([k,f])=>[k,f.value])},
+   navigator:{},console
+  });
+  const execute=code=>vm.runInContext(code,app);
+  execute(html.match(/<script>([\s\S]*?)<\/script>/)[1]);
+  const submit=id=>field(id).onsubmit({target:field(id),preventDefault(){}});
+  execute("show('client')");
+  const form=field('config');
+  form.elements.name.value='Taller de ejemplo';
+  form.elements.hours.value='Martes de 9 a 13';
+  form.oninput();submit('config');
+  execute("show('demo')");
+  for(const q of ['Horario','Quiero cita','No sé']){
+   field('question').value=q;
+   await submit('chat');
+   if(q==='Horario')assert.match(field('messages').children.at(-1).textContent,/Martes de 9 a 13/);
+  }
+  assert.equal(field('agendaBox').hidden,false);
+  field('slot').value=execute('slots[0]');field('slot').onchange();
+  submit('agendaForm');
+  test('Taller ficticio: configuración, consulta, cita en ambos paneles y solicitud sin alta',()=>{
+   assert.equal(field('botname').textContent,'Taller de ejemplo');
+   assert.match(field('messages').children.at(-1).textContent,/SIMULADA/);
+   field('viewDemoBookings').onclick();
+   assert.equal(field('clientBookings').childElementCount,1);
+   execute("show('admin')");
+   assert.equal(field('adminBookings').childElementCount,1);
+   execute("show('home');requestPlan('Básico',15)");
+   const link=new URL(app.window.location.href);
+   assert.equal(link.protocol,'mailto:');
+   assert.equal(link.searchParams.get('body'),field('planText').value);
+   assert.doesNotMatch(field('planText').value,/Taller de ejemplo|Martes de 9 a 13/);
+   assert.equal(execute('leads.length'),0);
+   const guide=html.split('id="tallerGuide"')[1]?.split('</details>')[0];
+   assert.ok(guide,'Falta el recorrido del taller');
+   for(const page of ['client','demo','admin'])assert.ok(guide.includes("show('"+page+"')"));
+   assert.match(guide,/sin alta ni cobros/i);
+  });
+ }
  console.log(tests+' comprobaciones superadas');
 })().catch(err=>{console.error(err);process.exitCode=1});
