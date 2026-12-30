@@ -2055,6 +2055,35 @@ test('Restaurante móvil distingue comensales, horarios y contacto',()=>{
    for(const page of ['client','demo','admin'])assert.ok(guide.includes("show('"+page+"')"));
    assert.match(guide,/sin alta ni cobros/i);
   });
+  test('Cliente anticipa el efecto del horario sin modificar la agenda ni la configuración',()=>{
+   execute("show('client')");
+   const preview=field('schedulePreview'),before=Array.from(data);
+   assert.match(preview.textContent,/Todos los huecos están ocupados/);
+   form.elements.hours.value='Lunes de 9 a 12';
+   form.oninput();
+   assert.match(preview.textContent,/Sin guardar/);
+   assert.match(preview.textContent,/Lunes 09:00, Lunes 11:30/);
+   assert.match(preview.textContent,/Fuera del horario: 1/);
+   assert.equal(execute('availableSlots().length'),0);
+   assert.deepEqual(Array.from(data),before);
+   app.confirm=()=>true;
+   let focused=false;form.elements.hours.focus=()=>{focused=true};
+   field('undo-hours').onclick();
+   assert.ok(focused);
+   assert.doesNotMatch(preview.textContent,/Sin guardar/);
+   assert.match(preview.textContent,/Todos los huecos están ocupados/);
+  });
+  test('Cliente distingue una franja sin huecos de un horario no reconocido',()=>{
+   const preview=field('schedulePreview');
+   form.elements.hours.value='Sábado de 9 a 13';
+   form.oninput();
+   assert.match(preview.textContent,/ningún hueco/);
+   form.elements.hours.value='Solo mañanas';
+   form.oninput();
+   assert.match(preview.textContent,/Formato de horario no reconocido/);
+   assert.match(preview.textContent,/Sin disponibilidad/);
+   assert.equal(execute('appointments.length'),1);
+  });
   test('Cambiar la franja conserva citas previas y excluye la hora de cierre',()=>{
    execute("show('client')");
    form.elements.hours.value='Lunes de 09:00 a 11:30';

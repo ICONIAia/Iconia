@@ -169,6 +169,7 @@ nav .draftCount:not([hidden]){display:block;font-size:12px;line-height:1.3;margi
 <button type="button" id="undo-services" class="secondary undoField" hidden>Deshacer edición de servicios</button>
 <label>Contacto<input name="contact" maxlength="160" aria-describedby="count-contact" required><small id="count-contact"></small></label>
 <button type="button" id="undo-contact" class="secondary undoField" hidden>Deshacer edición de contacto</button>
+<p id="schedulePreview" class="notice" role="status" aria-atomic="true"></p>
 <div class="row"><button type="submit">Guardar configuración local</button>
 <button type="button" id="undoConfig" class="secondary" disabled>Deshacer cambios</button></div></form><p id="configStatus" role="status"></p>
 <p id="demoConfigHint" class="notice" hidden></p>
@@ -361,6 +362,9 @@ for(const [name,price] of [['Básico',15],['Profesional',25],['Premium',50]]){
  el('plans').append(d)
 }
 
+const slots=['Lunes 09:00','Lunes 11:30','Martes 16:00','Miércoles 10:00','Jueves 15:30','Viernes 12:00'];
+const normalize=q=>q.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+const hoursHelp='Formato de horario no reconocido. En Cliente, prueba «Lunes a viernes, 9:00–13:00 y 15:00–18:00».';
 const configLabels={name:'Nombre del negocio',hours:'Horario',services:'Servicios',contact:'Contacto'};
 const configKeys=['name','hours','services','contact'];
 const moveDrafts={clientBookings:new WeakMap(),adminBookings:new WeakMap()};
@@ -407,6 +411,7 @@ function updateConfigCounts(){
   'Sin guardar en '+edited.join(', ')+'. La demo usará la '+source+', sin los cambios del borrador. Para probarlos, pulsa «Guardar configuración local».':
   configTemporary?'La demo usará la configuración temporal. Puedes perderla al recargar.':'';
  configNeedsWarning=changed||configTemporary;
+ updateSchedulePreview();
  const state=el('clientConfigState');
  state.hidden=!configNeedsWarning;
  const label=changed?'Configuración sin guardar':configTemporary?'Configuración temporal':'';
@@ -455,13 +460,25 @@ el('config').onsubmit=e=>{e.preventDefault();const candidate=Object.fromEntries(
  if(configConflict&&!confirm('¿Reemplazar la configuración de la otra pestaña con los cuatro campos de este formulario?'))return;
  const ok=save('iconia_config',candidate);cfg=candidate;configTemporary=!ok;fillConfigForm();render({refreshBookings:false});el('botname').textContent=cfg.name;el('configStatus').textContent=ok?'Configuración guardada en este navegador.':'Configuración temporal; almacenamiento no disponible.'};let issue='',booking=0,car='',motor='',pending='';
 const failedCancellations=new WeakSet();
-const slots=['Lunes 09:00','Lunes 11:30','Martes 16:00','Miércoles 10:00','Jueves 15:30','Viernes 12:00'];
-const normalize=q=>q.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+function updateSchedulePreview(){
+ const preview=el('schedulePreview');
+ const value=el('config').elements.hours.value.trim();
+ const hours=workshopHours(value);
+ const free=availableSlots(hours);
+ const outside=appointments.filter(a=>a?.status==='pendiente'&&!hours?.includes(a.slot)).length;
+ const heading=value===cfg.hours?'Agenda simulada':'Agenda simulada · Sin guardar';
+ const availability=!hours?'Sin disponibilidad. '+hoursHelp:
+  !hours.length?'Esta franja no incluye ningún hueco de ejemplo.':
+  !free.length?'Todos los huecos están ocupados.':'Huecos libres: '+free.join(', ')+'.';
+ const warning=outside?' Fuera del horario: '+outside+'. Las citas pendientes se conservan.':'';
+ const message=heading+'. '+availability+warning;
+ if(preview.textContent!==message)preview.textContent=message;
+}
 // La lista original sigue identificando citas guardadas tras cambiar el horario.
 // null indica un formato desconocido. Una lista vacía es una franja sin huecos.
-function workshopHours(){
+function workshopHours(hoursText=cfg.hours){
  const days=['lunes','martes','miercoles','jueves','viernes','sabado','domingo'];
- const value=normalize(String(cfg.hours)).trim().replace(/\s+/g,' ');
+ const value=normalize(String(hoursText)).trim().replace(/\s+/g,' ');
  const header=/^([a-z]+)(?: a ([a-z]+))?(?:, *| de )(.+)$/.exec(value);
  if(!header)return null;
  const first=days.indexOf(header[1]),last=days.indexOf(header[2]||header[1]);
@@ -484,8 +501,7 @@ function workshopHours(){
   return ranges.some(([start,stop])=>at>=start&&at<stop);
  });
 }
-const hoursHelp='Formato de horario no reconocido. En Cliente, prueba «Lunes a viernes, 9:00–13:00 y 15:00–18:00».';
-function availableSlots(){return (workshopHours()??[]).filter(s=>!appointments.some(a=>a.slot===s&&a.status==='pendiente'))}
+function availableSlots(hours=workshopHours()){return (hours??[]).filter(s=>!appointments.some(a=>a.slot===s&&a.status==='pendiente'))}
 function focusAgenda(panel){
  const title=el(panel+'AgendaTitle');
  title.focus?.({preventScroll:true});
@@ -505,7 +521,7 @@ function renderAgenda({returning=false}={}){
  const select=el('slot'),button=el('bookBtn'),status=el('agendaStatus');
  const hours=workshopHours();
  el('agendaHours').textContent=hours?'Franja simulada: '+cfg.hours:hoursHelp;
- const previous=select.value,available=availableSlots();
+ const previous=select.value,available=availableSlots(hours);
  const prompt=document.createElement('option');
  prompt.value='';
  prompt.textContent=available.length?'Elige una hora de ejemplo':'Sin horarios de ejemplo';
@@ -703,7 +719,8 @@ function renderBookings(target){
   warning.focus?.();
   return false;
  }
- const free=availableSlots(),hours=workshopHours();
+ if(target==='clientBookings')updateSchedulePreview();
+ const hours=workshopHours(),free=availableSlots(hours);
  const weekSlots=slots.filter(slot=>hours?.includes(slot)||appointments.some(a=>a.slot===slot&&a.status==='pendiente'));
  const pending=appointments.filter(a=>a.status==='pendiente').length;
  const cancelled=appointments.filter(a=>a.status==='cancelada').length;
