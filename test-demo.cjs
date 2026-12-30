@@ -1466,6 +1466,15 @@ test('Cliente conserva el último texto visible al pegar una selección invisibl
   }
  }
 });
+test('Cliente apila Guardar y Deshacer en móvil con espacio para etiquetas largas',()=>{
+ const form=html.match(/<form id="config">([\s\S]*?)<\/form>/)[1];
+ assert.match(form,/<div class="row"><button type="submit">[^<]+<\/button>\s*<button [^>]*id="undoConfig"/);
+ const css=html.slice(0,html.indexOf('</style>'));
+ const actions=css.match(/#config \.row > button\s*\{([^}]+)\}/)?.[1] ?? "";
+ assert.match(actions,/min-height:\s*44px/);
+ assert.match(actions,/overflow-wrap:\s*anywhere/);
+ assert.match(css,/@media\s*\(max-width:\s*540px\)\s*\{\s*#config \.row > button\s*\{[^}]*width:\s*100%/);
+});
 test('Cliente distingue el aviso del foco sin depender solo del color',()=>{
  const css=html.slice(0,html.indexOf('</style>')).replace(/\s+/g,' ').replace(/\{ /g,'{');
  const invalid='#config [aria-invalid="true"]';
