@@ -1176,6 +1176,8 @@ test('La agenda nunca sustituye un hueco ocupado por otro al actualizar',()=>{
   assert(run('appointments.length===2 && appointments[1].slot===slots[3]'));
   run("appointments=slots.map(slot=>({slot,status:'pendiente'}));renderAgenda()");
   assert(select.disabled&&button.disabled);assert.match(get('agendaStatus').textContent,/No quedan/);
+  assert.equal(get('reviewWorkshopHours').hidden,true);
+  assert.doesNotMatch(get('agendaStatus').textContent,/Si amplías/);
   run('appointments.pop();renderAgenda()');
   assert(!select.disabled&&button.disabled);
  }finally{
@@ -2077,6 +2079,34 @@ test('Restaurante móvil distingue comensales, horarios y contacto',()=>{
    app.window.location.hash='#/admin';execute('restoreSection()');
    assert.equal(field('adminBookings').childElementCount,1);
    assert.deepEqual(Array.from(data),before);
+  });
+  test('Repetir la demo con el martes ocupado permite revisar el horario sin cancelar la cita',()=>{
+   execute("show('home')");
+   opener.onclick();
+   execute('offerAgenda()');
+   const review=field('reviewWorkshopHours'),before=Array.from(data);
+   assert.equal(review.hidden,false);
+   assert.match(field('agendaStatus').textContent,/Lunes 09:00/);
+   assert.doesNotMatch(field('agendaStatus').textContent,/Cancela/);
+   assert.equal(field('slot').disabled,true);
+   const hours=form.elements.hours;
+   let focused=false;hours.focus=()=>{focused=true};
+   review.onclick();
+   assert.ok(focused);
+   assert.equal(widget.open,false);
+   assert.equal(execute('activeSection'),'client');
+   assert.match(field('schedulePreview').textContent,/Lunes a viernes de 9 a 18/);
+   assert.equal(hours.value,'Martes de 15 a 18');
+   assert.deepEqual(Array.from(data),before);
+   setHours('Lunes a viernes de 9 a 18');
+   execute("show('demo')");
+   assert.equal(review.hidden,true);
+   assert.equal(field('agendaBox').hidden,false);
+   assert.ok(field('slot').children.some(o=>o.value==='Lunes 09:00'));
+   assert.ok(!field('slot').children.some(o=>o.value==='Martes 16:00'));
+   assert.equal(data.get('iconia_appointments'),new Map(before).get('iconia_appointments'));
+   execute("show('client')");
+   setHours('Martes de 15 a 18');
   });
   test('Cliente anticipa el efecto del horario sin modificar la agenda ni la configuración',()=>{
    execute("show('client')");
