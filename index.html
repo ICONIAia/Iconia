@@ -362,7 +362,7 @@ function updateConfigCounts(missing=[],externalChange=false,editedField=null){
   }
   const invalid=!hasConfigContent(field.value);
   if(invalid)missing.push(configLabels[key]);
-  field.ariaInvalid=String(invalid);
+  field.setAttribute('aria-invalid',String(invalid));
   const spacesOnly=invalid&&field.value.length>0?'Escribe algo más que espacios o caracteres invisibles.':'';
   field.setCustomValidity?.(spacesOnly);
   const warning=invalid?' · '+(spacesOnly||'Campo obligatorio.'):'';

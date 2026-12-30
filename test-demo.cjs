@@ -2,7 +2,9 @@ const fs=require('fs'),vm=require('vm'),assert=require('assert/strict');
 class Element{
  get options(){return this.children}
  setAttribute(name,value){this[name]=String(value)}
- constructor(){this.children=[];this.style={};this.hidden=false;this.value='';this.textContent='';this.disabled=false;this.elements={name:{},hours:{},services:{},contact:{}}}
+ constructor(){this.children=[];this.style={};this.hidden=false;this.value='';this.textContent='';this.disabled=false;this.elements={name:{},hours:{},services:{},contact:{}}
+  for(const field of Object.values(this.elements))field.setAttribute=this.setAttribute;
+ }
  get childElementCount(){return this.children.length}
  append(...nodes){this.children.push(...nodes)}
  replaceChildren(...nodes){this.children=nodes;this.textContent=''}
@@ -1373,7 +1375,7 @@ test('Cliente conserva los avisos de pegado de otros campos durante la edición'
    assert.ok(blocked);
   }
   contact.value='';form.oninput({target:contact});
-  assert.equal(contact.ariaInvalid,'true');
+  assert.equal(contact['aria-invalid'],'true');
   assert.match(get('paste-name').textContent,/80 caracteres/);
   assert.match(get('paste-hours').textContent,/conservado/);
   const ask=context.confirm,focus=hours.focus;
@@ -1448,7 +1450,7 @@ test('Cliente conserva el último texto visible al pegar una selección invisibl
     assert.ok(paste(text));
     assert.match(notice.textContent,/conservado/);
     assert.equal(field.value,'  Demo  ');
-    assert.equal(field.ariaInvalid,'false');
+    assert.equal(field['aria-invalid'],'false');
    }
    assert.equal(paste('👩‍🔧'),false);
    assert.equal(notice.textContent,'');
@@ -1458,7 +1460,7 @@ test('Cliente conserva el último texto visible al pegar una selección invisibl
    assert.ok(paste('\u200b'));
    field.value='';form.oninput();
    assert.equal(notice.textContent,'');
-   assert.equal(field.ariaInvalid,'true');
+   assert.equal(field['aria-invalid'],'true');
    assert.deepEqual(Array.from(storage),saved);
   }finally{
    delete field.selectionStart;delete field.selectionEnd;
@@ -1490,17 +1492,17 @@ test('Cliente avisa por campo antes de guardar y limpia el aviso al corregir o r
   hours.value='';
   services.value=' \n ';
   form.oninput();
-  assert.equal(hours.ariaInvalid,'true');
+  assert.equal(hours['aria-invalid'],'true');
   assert.match(get('count-hours').textContent,/Campo obligatorio/);
-  assert.equal(services.ariaInvalid,'true');
+  assert.equal(services['aria-invalid'],'true');
   assert.match(get('count-services').textContent,/más que espacios/);
   hours.value='Lunes';
   form.oninput();
-  assert.equal(hours.ariaInvalid,'false');
+  assert.equal(hours['aria-invalid'],'false');
   assert.equal(get('count-hours').textContent,'5 de 160');
-  assert.equal(services.ariaInvalid,'true');
+  assert.equal(services['aria-invalid'],'true');
  }finally{run('fillConfigForm()');get('configStatus').textContent=''}
- assert.equal(services.ariaInvalid,'false');
+ assert.equal(services['aria-invalid'],'false');
  assert.doesNotMatch(get('count-services').textContent,/espacios/);
 });
 test('Probar asistente indica qué falta antes de guardar y se actualiza al deshacer',()=>{
@@ -1664,7 +1666,7 @@ test('Cliente rechaza valores invisibles sin alterar emojis ni texto con formato
    const field=form.elements[key];
    for(const value of ['\u200b','\u2060',' \u00a0\u200d\ufe0f ','\u200e','\u2800',' \u2800\u200b ']){
     field.value=value;form.oninput();
-    assert.equal(field.ariaInvalid,'true');
+    assert.equal(field['aria-invalid'],'true');
     form.onsubmit({target:form,preventDefault(){}});
     assert.match(status.textContent,/Completa/);
     assert.equal(storage.get('iconia_config'),previous);
@@ -1672,7 +1674,7 @@ test('Cliente rechaza valores invisibles sin alterar emojis ni texto con formato
    }
    for(const value of ['👩‍💻','Demo\u200bB','⠁\u2800⠃']){
     field.value=value;form.oninput();
-    assert.equal(field.ariaInvalid,'false');
+    assert.equal(field['aria-invalid'],'false');
     assert.equal(field.value,value);
    }
    run('fillConfigForm()');
