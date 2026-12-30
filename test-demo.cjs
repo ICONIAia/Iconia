@@ -2147,6 +2147,33 @@ test('Restaurante móvil distingue comensales, horarios y contacto',()=>{
    assert.equal(data.get('iconia_appointments'),before);
    data.set('iconia_config',config);
   });
+  test('Cambiar el nombre no crea otra empresa y cancelar conserva el borrador y la agenda',()=>{
+   const before=Array.from(data),name=form.elements.name;
+   let warning='';
+   name.value='Taller ficticio B';form.oninput();
+   app.confirm=message=>{warning=message;return false};
+   submit('config');
+   assert.match(warning,/mismo taller/i);
+   assert.match(warning,/citas simuladas/i);
+   assert.deepEqual(Array.from(data),before);
+   assert.equal(name.value,'Taller ficticio B');
+   app.confirm=()=>true;
+   submit('config');
+   assert.equal(field('botname').textContent,'Taller ficticio B');
+   assert.equal(data.get('iconia_appointments'),new Map(before).get('iconia_appointments'));
+  });
+  test('Con el nombre anterior y el mismo horario no se crean ni mueven citas',()=>{
+   const config=data.get('iconia_config'),before=data.get('iconia_appointments');
+   const controls=field('clientBookings').children[0].children;
+   const select=controls.at(-4);
+   select.value='Lunes 09:00';select.onchange();
+   data.set('iconia_config',JSON.stringify({...JSON.parse(config),name:'Taller ficticio C'}));
+   controls.at(-3).onclick();
+   assert.match(controls.at(-2).textContent,/nombre del taller ha cambiado/);
+   assert.match(execute("createAppointment('Lunes 09:00')"),/nombre del taller ha cambiado/);
+   assert.equal(data.get('iconia_appointments'),before);
+   data.set('iconia_config',config);
+  });
   test('Sin diálogo nativo se abre la demo completa',()=>{
    execute("show('home')");
    delete widget.showModal;
