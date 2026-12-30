@@ -855,7 +855,7 @@ function renderBookings(target){
  const periods=[['Morning','por la mañana'],['Afternoon','por la tarde']];
  for(const [suffix,phrase] of periods){
   el(target+suffix).onclick=()=>{
-   if(search.value||!rows.length)return;
+   if(search.value.trim()||!rows.length)return;
    search.value=phrase;
    applyFilter();
    results.focus();
@@ -871,7 +871,7 @@ function renderBookings(target){
     visit.previousFilters=null;
    }
   }
-  quickSearch.hidden=!rows.length||!!search.value;
+  quickSearch.hidden=!rows.length||!!search.value.trim();
   reset.disabled=!filter.value&&!search.value;
   // Unir las partes de la hora solo para buscar, sin cambiar el texto del filtro.
   const hours=['','una','dos','tres','cuatro','cinco','seis','siete','ocho','nueve','diez','once','doce'];
@@ -939,7 +939,7 @@ function renderBookings(target){
   }
   const inState=filter.value==='pendiente'?pending:cancelled;
   const partial=filter.value&&visible<inState;
-  const periodSelected=periods.some(([,phrase])=>search.value===phrase);
+  const periodSelected=terms.length===1&&!!terms[0].part;
   clearSearch.hidden=!terms.length||!rows.length||(visible>0&&!partial&&!periodSelected);
   setReviewPosition(0,visibleDrafts());
   const count=hiddenDrafts().length;

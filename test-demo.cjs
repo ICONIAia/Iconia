@@ -1683,6 +1683,9 @@ for(const panel of ['clientBookings','adminBookings']){
    run("appointments=slots.slice(0,3).map((slot,i)=>({slot,status:i===2?'cancelada':'pendiente',vehicle:'Demo',reason:'Revisión'}));render()");
    assert.equal(shortcuts.hidden,false);
    results.focus=()=>{focused=true};
+   search.value='   ';search.oninput();
+   assert.equal(shortcuts.hidden,false);
+   assert.equal(search.value,'   ');
    get(panel+'Afternoon').onclick();
    assert.equal(search.value,'por la tarde');
    assert.equal(shortcuts.hidden,true);
@@ -1721,6 +1724,16 @@ for(const panel of ['clientBookings','adminBookings']){
     clear.onclick();
     assert.deepEqual([filter.value,search.value,clear.hidden],[state,'',true]);
     assert.equal(get(panel+'QuickSearch').hidden,false);
+   }
+   for(const phrase of ['  POR   LA TARDE ', 'por la MANANA']){
+    filter.value=phrase.includes('TARDE')?'cancelada':'pendiente';
+    filter.onchange();
+    search.value=phrase;search.oninput();
+    assert.equal(search.value,phrase);
+    assert.equal(get(panel).children.filter(row=>!row.hidden).length,1);
+    assert.equal(clear.hidden,false);
+    clear.onclick();
+    assert.equal(search.value,'');
    }
    assert.deepEqual(storage,saved);
   }finally{
