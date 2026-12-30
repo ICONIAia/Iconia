@@ -2073,6 +2073,37 @@ test('Restaurante móvil distingue comensales, horarios y contacto',()=>{
    assert.match(field('agendaStatus').textContent,/ningún hueco/i);
    assert.equal(execute('appointments.length'),1);
   });
+  function setHours(value){
+   form.elements.hours.value=value;
+   form.oninput();submit('config');
+  }
+  test('El horario semanal filtra el widget, ambos paneles y la ocupación',()=>{
+   setHours('Lunes a miércoles, 10:00–12:00');
+   assert.deepEqual(field('slot').children.map(o=>o.value),['','Lunes 11:30','Miércoles 10:00']);
+   for(const id of ['clientBookings','adminBookings']){
+    const rows=field(id+'Week').children;
+    assert.deepEqual(rows.map(row=>row.children[0].textContent),['Lunes 11:30','Martes 16:00','Miércoles 10:00']);
+    assert.match(rows[1].children[1].textContent,/fuera del horario/);
+   }
+   assert.equal(field('adminDailyOccupancy').childElementCount,3);
+  });
+  test('Turnos partidos, solapados y semana cruzada no duplican ni reabren citas',()=>{
+   setHours('Lunes a viernes de 9 a 11 y 15:00-17:00');
+   assert.deepEqual(Array.from(execute('availableSlots()')),['Lunes 09:00','Miércoles 10:00','Jueves 15:30']);
+   setHours('VIERNES a lunes, 09:00–12:00 y 11:00–13:00');
+   assert.deepEqual(Array.from(execute('availableSlots()')),['Lunes 09:00','Lunes 11:30','Viernes 12:00']);
+  });
+  test('Un horario ambiguo no abre toda la agenda ni elimina citas',()=>{
+   for(const value of ['Cerrado','Lunes de 12 a 9','Lunes a viernes, 9:00–18:00 y 25:00-26:00']){
+    setHours(value);
+    assert.equal(execute('availableSlots().length'),0);
+    assert.equal(field('slot').disabled,true);
+    assert.match(field('agendaHours').textContent,/formato/i);
+    assert.equal(execute('appointments.length'),1);
+   }
+   setHours('Lunes a viernes, 9:00–18:00');
+   assert.equal(execute('availableSlots().length'),5);
+  });
   test('Sin diálogo nativo se abre la demo completa',()=>{
    execute("show('home')");
    delete widget.showModal;
