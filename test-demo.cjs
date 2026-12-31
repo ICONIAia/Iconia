@@ -2057,6 +2057,37 @@ test('Cliente detecta el horario externo antes del aviso y vuelve a comprobarlo 
   execute("storageSyncIconia({key:'iconia_appointments'})");
   assert.equal(field('lastDemoVisit').hidden,true);
  });
+ test('Cliente no restaura un horario retirado ni sobrescribe campos incompletos sin revisión',()=>{
+  const key='iconia_config';
+  const workshop={name:'Taller ficticio',hours:'Martes de 15 a 18',services:'Diagnóstico',contact:'Ejemplo'};
+  for(const replacement of [undefined,JSON.stringify({...workshop,hours:''}),'{' ]){
+   const nodes={},field=id=>nodes[id]??=new Element();
+   const data=new Map([[key,JSON.stringify(workshop)]]);
+   const app=vm.createContext({
+    document:{getElementById:field,createElement:()=>new Element(),querySelectorAll:()=>[]},
+    window:{location:{hash:'#/client'},addEventListener(){},removeEventListener(){}},
+    localStorage:{getItem:k=>data.get(k),setItem:(k,v)=>data.set(k,v)},
+    FormData:function(form){return Object.entries(form.elements).map(([k,f])=>[k,f.value])},
+    confirm:()=>false,navigator:{},console
+   });
+   vm.runInContext(html.match(/<script>([\s\S]*?)<\/script>/)[1],app);
+   const form=field('config'),submit=()=>form.onsubmit({target:form,preventDefault(){}});
+   form.elements.services.value='Revisión ficticia';form.oninput();
+   if(replacement===undefined)data.delete(key);else data.set(key,replacement);
+   submit();
+   assert.equal(data.get(key),replacement);
+   assert.match(field('configStatus').textContent,/otra pestaña/);
+   assert.equal(form.elements.services.value,'Revisión ficticia');
+   assert.notEqual(form.elements.hours.value,workshop.hours);
+   for(const k of ['name','contact'])if(!form.elements[k].value)form.elements[k].value=workshop[k];
+   form.elements.hours.value='Viernes de 10 a 14';form.oninput();
+   submit();
+   assert.equal(data.get(key),replacement);
+   app.confirm=()=>true;submit();
+   assert.equal(JSON.parse(data.get(key)).hours,'Viernes de 10 a 14');
+   assert.equal(JSON.parse(data.get(key)).services,'Revisión ficticia');
+  }
+ });
  test('Una configuración incompleta bloquea turnos hasta reparar el taller sin perder citas',()=>{
   const existing={slot:'Lunes 09:00',vehicle:'Demo',reason:'Ejemplo',status:'pendiente'};
   const valid={name:'Taller ficticio',hours:'Lunes de 9 a 14',services:'Revisión',contact:'Ejemplo'};

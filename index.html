@@ -519,8 +519,9 @@ el('config').oninput=()=>{
 let configBeforeTemporary;
 function reviewNewerConfig(){
  const base=configTemporary?configBeforeTemporary:cfg;
- const latest=get('iconia_config',null);
- if(!latest||!validConfig(latest)||configKeys.every(key=>latest[key]===base?.[key]))return false;
+ // Compara también el estado que vería Cliente al recargar si se retiró o dañó el ajuste.
+ const latest=readWorkshopConfig();
+ if(configKeys.every(key=>latest[key]===base?.[key]))return false;
  syncConfigForm({key:'iconia_config'});
  return true;
 }
