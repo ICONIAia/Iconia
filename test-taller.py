@@ -1,7 +1,7 @@
-"""python test-taller.py [--estructura]
+"""python test-taller.py [--estructura | --motor chromium|webkit]
 
 Sin servidor ni correo. La ejecución completa requiere Playwright para Python
-y Chromium de Playwright ya instalados. --estructura solo valida el HTML.
+y el motor elegido instalado. --estructura valida el recorrido estático sin navegador.
 """
 import argparse
 from collections import Counter
@@ -19,40 +19,78 @@ class Structure(HTMLParser):
     def __init__(self):
         super().__init__()
         self.ids = Counter()
-        self.controls = set()
+        self.form = None
+        self.controls = Counter()
+        self.buttons = {}
+        self.hrefs = []
         self.links = {}
 
     def handle_starttag(self, tag, attrs):
         attrs = dict(attrs)
         if "id" in attrs:
             self.ids[attrs["id"]] += 1
-        if tag in ("input", "textarea"):
-            self.controls.add(attrs.get("name"))
+        if tag == "form":
+            self.form = attrs.get("id")
+        if tag in ("input", "textarea", "select", "button") and "disabled" not in attrs:
+            form = attrs.get("form", self.form)
+            key = attrs.get("name") if form == "config" else attrs.get("id")
+            if tag == "button":
+                self.buttons[attrs.get("id")] = attrs.get("aria-controls")
+                if attrs.get("type", "submit") != "submit":
+                    return
+                if form == "config":
+                    key = "guardar"
+            self.controls[form, key] += 1
         if tag == "a":
+            self.hrefs.append(attrs.get("href"))
             self.links[attrs.get("id")] = attrs.get("href")
 
+    def handle_endtag(self, tag):
+        if tag == "form":
+            self.form = None
 
-def check_structure(html):
+
+def check_structure(html, mobile_html):
     dom = Structure()
     dom.feed(html)
     dom.close()
     required = """
         config configStatus previewWorkshop tryBeforeSignup workshopWidget botname question
-        messages sendChat agendaBox slot bookBtn viewDemoBookings
+        chat messages sendChat agendaForm agendaBox slot bookBtn viewDemoBookings closeWorkshop
         clientBookings adminBookings tarifas beforeSignup plans
         lastDemoVisit lastVisitTime clientLastVisit adminLastVisit
     """
     for key in required.split():
         if dom.ids[key] != 1:
             raise ValueError(f"Se esperaba un único elemento #{key}")
-    if not {"name", "hours", "services", "contact"} <= dom.controls:
-        raise ValueError("Configuración incompleta")
+    forms = {
+        "config": ("name", "hours", "services", "contact", "guardar"),
+        "chat": ("question", "sendChat"),
+        "agendaForm": ("slot", "bookBtn"),
+    }
+    for form, fields in forms.items():
+        for key in fields:
+            if dom.controls[form, key] != 1:
+                raise ValueError(f"Revisar {key} en #{form}")
+    for button, target in (
+        ("previewWorkshop", "workshopWidget"), ("tryBeforeSignup", "workshopWidget"),
+        ("clientLastVisit", "clientBookings"), ("adminLastVisit", "adminBookings"),
+    ):
+        if dom.buttons.get(button) != target:
+            raise ValueError(f"Destino incorrecto en #{button}")
+    mobile = Structure()
+    mobile.feed(mobile_html)
+    mobile.close()
+    if mobile.ids["sector"] != 1 or mobile.hrefs.count("../#tarifas") != 1:
+        raise ValueError("Revisar el selector móvil y el enlace directo a tarifas")
+    if dom.hrefs.count("./movil/#/restaurante") != 1:
+        raise ValueError("Falta el acceso a la demo de restaurante")
     for key in ("viewDemoBookingsPlans", "clientBookingsPlans", "adminBookingsPlans"):
         if dom.ids[key] != 1 or dom.links.get(key) != "#tarifas":
             raise ValueError(f"Enlace interno incorrecto en #{key}")
 
 
-def run(browser, width, height, html):
+def run(browser, width, height, html, mobile_html):
     from playwright.sync_api import expect
 
     mobile = width < 600
@@ -68,9 +106,10 @@ def run(browser, width, height, html):
             route.fulfill(content_type="text/html; charset=utf-8", body=html)
         elif request.method == "GET" and request.url.split("#")[0] == URL + "movil/":
             route.fulfill(content_type="text/html; charset=utf-8",
-                          body=(ROOT / "movil/index.html").read_text(encoding="utf-8"))
+                          body=mobile_html)
         elif request.method == "GET" and request.url in (
-            URL + "movil/icon-192.png", URL + "movil/icon-180.png", URL + "movil/app.webmanifest"
+            URL + "movil/icon-192.png", URL + "movil/icon-180.png",
+            URL + "movil/icon-512.png", URL + "movil/app.webmanifest"
         ):
             asset = ROOT / "movil" / request.url.split("/")[-1]
             mime = "image/png" if asset.suffix == ".png" else "application/manifest+json"
@@ -163,17 +202,20 @@ def run(browser, width, height, html):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--estructura", action="store_true")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--estructura", action="store_true")
+    mode.add_argument("--motor", choices=("chromium", "webkit"), default="chromium")
     args = parser.parse_args()
     source = (ROOT / "index.html").read_text(encoding="utf-8")
-    check_structure(source)
+    mobile_source = (ROOT / "movil/index.html").read_text(encoding="utf-8")
+    check_structure(source, mobile_source)
     print("Estructura HTML correcta. Navegador aún sin comprobar.")
     if not args.estructura:
         from playwright.sync_api import sync_playwright
         with sync_playwright() as pw:
-            chromium = pw.chromium.launch()
+            browser = getattr(pw, args.motor).launch()
             try:
                 for size in [(375, 812), (1366, 768)]:
-                    run(chromium, *size, source)
+                    run(browser, *size, source, mobile_source)
             finally:
-                chromium.close()
+                browser.close()
