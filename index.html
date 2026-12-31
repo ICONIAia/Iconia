@@ -163,7 +163,11 @@ nav .draftCount:not([hidden]){display:block;font-size:12px;line-height:1.3;margi
 <p>Al elegir un plan se prepara un borrador en tu aplicación de correo. Solo se envía si pulsas «Enviar» allí. Si la aplicación no se abre, puedes copiar el mensaje.</p>
 <p>Antes del alta, confirma la disponibilidad, las funciones incluidas y cómo se instalaría el asistente en tu web. No incluyas datos de clientes ni de pago. La consulta no inicia la prueba.</p>
 </div>
-<div class="grid" id="plans"></div><div class="card" id="contactPlan" hidden><h2 id="planTitle"></h2><p>Para solicitar el alta, envía este mensaje a <strong style="overflow-wrap:anywhere">mioaragheorghe9@gmail.com</strong>. Puedes añadir el nombre de tu negocio y tus dudas.</p><label>Mensaje para IconIA<textarea id="planText" rows="5" readonly></textarea></label><div class="row"><a id="openMail" class="mailButton">Abrir correo</a><button type="button" class="secondary" id="copyPlan">Copiar mensaje</button></div><p id="copyStatus" role="status"></p><small>Si tu aplicación de correo no se abre, copia el mensaje y envíalo a la dirección indicada. La solicitud no activa el servicio ni genera cargos.</small></div></section><section id="demo" hidden><div class="card" id="workshopPanel"><h2 id="botname"></h2><div class="notice">Taller ficticio. No introduzcas matrículas, teléfonos, nombres reales ni otros datos personales. La orientación no sustituye una inspección profesional.</div><p><small>La IA local es opcional, experimental y requiere descargar un modelo grande. Puede no funcionar en móviles. Las citas y consultas de seguridad se gestionan con reglas verificables.</small></p><div class="row"><button id="enableAI" type="button">Activar IA local</button><button id="resetChat" class="secondary" type="button">Nueva conversación</button></div><p id="aiStatus" role="status">Modo programado · sin IA generativa activa</p><div id="messages" aria-live="polite"></div><div id="examples" style="display:flex;flex-wrap:wrap;gap:6px;margin:12px 0"></div><form id="chat"><input id="question" aria-label="Tu mensaje" placeholder="Describe qué le ocurre al coche" maxlength="500" required><button id="sendChat">Enviar</button></form><div id="agendaBox" class="record" hidden><h3>Agenda de demostración</h3><p>Horarios ficticios. No se comunica ninguna reserva al taller.</p><p id="agendaHours"></p><form id="agendaForm"><label>Escoge un hueco de ejemplo<select id="slot" aria-describedby="agendaStatus" required></select></label><button id="bookBtn">Guardar solicitud simulada</button></form><p id="agendaStatus" role="status"></p>
+<div class="grid" id="plans"></div><div class="card" id="contactPlan" hidden><h2 id="planTitle"></h2><p>Para solicitar el alta, envía este mensaje a <strong style="overflow-wrap:anywhere">mioaragheorghe9@gmail.com</strong>. Puedes añadir el nombre de tu negocio y tus dudas.</p><label>Mensaje para IconIA<textarea id="planText" rows="5" readonly></textarea></label><div class="row"><a id="openMail" class="mailButton">Abrir correo</a><button type="button" class="secondary" id="copyPlan">Copiar mensaje</button></div><p id="copyStatus" role="status"></p><small>Si tu aplicación de correo no se abre, copia el mensaje y envíalo a la dirección indicada. La solicitud no activa el servicio ni genera cargos.</small></div></section><section id="demo" hidden><div class="card" id="workshopPanel"><h2 id="botname"></h2>
+<div role="status" aria-atomic="true" style="overflow-wrap:anywhere">
+<p id="workshopCurrentHours"></p>
+<p id="workshopChanged" hidden>Ha cambiado la configuración del taller. Las respuestas anteriores pueden estar desactualizadas. Para consultar los datos actuales desde el principio, pulsa «Nueva conversación».</p>
+</div><div class="notice">Taller ficticio. No introduzcas matrículas, teléfonos, nombres reales ni otros datos personales. La orientación no sustituye una inspección profesional.</div><p><small>La IA local es opcional, experimental y requiere descargar un modelo grande. Puede no funcionar en móviles. Las citas y consultas de seguridad se gestionan con reglas verificables.</small></p><div class="row"><button id="enableAI" type="button">Activar IA local</button><button id="resetChat" class="secondary" type="button">Nueva conversación</button></div><p id="aiStatus" role="status">Modo programado · sin IA generativa activa</p><div id="messages" aria-live="polite"></div><div id="examples" style="display:flex;flex-wrap:wrap;gap:6px;margin:12px 0"></div><form id="chat"><input id="question" aria-label="Tu mensaje" placeholder="Describe qué le ocurre al coche" maxlength="500" required><button id="sendChat">Enviar</button></form><div id="agendaBox" class="record" hidden><h3>Agenda de demostración</h3><p>Horarios ficticios. No se comunica ninguna reserva al taller.</p><p id="agendaHours"></p><form id="agendaForm"><label>Escoge un hueco de ejemplo<select id="slot" aria-describedby="agendaStatus" required></select></label><button id="bookBtn">Guardar solicitud simulada</button></form><p id="agendaStatus" role="status"></p>
 <button type="button" class="secondary" id="reviewWorkshopHours" aria-controls="config" hidden>Revisar el horario en Cliente</button></div>
 <button type="button" class="secondary" id="viewDemoBookings" aria-controls="clientBookings" hidden>Ver todas las citas simuladas en Cliente</button>
 <a class="comparePlans" id="viewDemoBookingsPlans" href="#tarifas" hidden>Comparar planes sin iniciar el alta</a></div></section><section id="client" hidden><div class="card"><h2>Panel de cliente · demo</h2><p class="notice">Configuración local y editable, sin cuenta de usuario ni sincronización. No introduzcas información real.</p>
@@ -299,6 +303,7 @@ el('previewWorkshop').onclick=()=>{
  workshopWidget.scrollTop=0;
 };
 function prepareWorkshop(){
+ updateWorkshopHeader();
  checkInitialAgenda();
  el('botname').textContent=cfg.name;
  if(!el('messages').childElementCount)resetConversation();
@@ -1213,11 +1218,24 @@ function renderBookings(target){
  return pendingRows;
 }
 let lastWeek=cfg.hours;
+let displayedWorkshop=cfg;
+function updateWorkshopHeader(){
+ if(el('messages').childElementCount>1&&configKeys.some(key=>displayedWorkshop[key]!==cfg[key])){
+  el('workshopChanged').hidden=false;
+ }
+ displayedWorkshop=cfg;
+ const label=configTemporary?'Horario temporal de la demo':'Horario actual de la demo';
+ el('workshopCurrentHours').textContent=workshopHours()===null?
+  'Horario sin reconocer. Revisa la configuración en Cliente.':label+' · '+cfg.hours;
+}
+el('resetChat').addEventListener?.('click',()=>{el('workshopChanged').hidden=true});
+
 function render({refreshBookings=true}={}){
  if(agendaBlocked){
   checkInitialAgenda();
   refreshBookings=true;
  }
+ updateWorkshopHeader();
  const week=cfg.hours;
  if(week!==lastWeek){
   lastWeek=week;

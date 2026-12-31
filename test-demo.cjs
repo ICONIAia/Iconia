@@ -2077,6 +2077,8 @@ test('Cliente detecta el horario externo antes del aviso y vuelve a comprobarlo 
    FormData:function(form){return Object.entries(form.elements).map(([k,f])=>[k,f.value])},
    navigator:{},console
   });
+  let resetNotice;
+  field('resetChat').addEventListener=(type,fn)=>{if(type==='click')resetNotice=fn};
   const execute=code=>vm.runInContext(code,app);
   execute(html.match(/<script>([\s\S]*?)<\/script>/)[1]);
   const submit=id=>field(id).onsubmit({target:field(id),preventDefault(){}});
@@ -2095,6 +2097,8 @@ test('Cliente detecta el horario externo antes del aviso y vuelve a comprobarlo 
   widget.showModal=()=>{widget.open=true};
   widget.close=()=>{widget.open=false};
   test('El widget reutiliza el taller sin salir de Inicio',()=>{
+   assert.match(html,/id="workshopChanged" hidden/);
+   assert.match(html,/id="workshopCurrentHours"/);
    assert.match(html,/<button [^>]*id="previewWorkshop"[^>]*aria-controls="workshopWidget"/);
    assert.match(html,/<dialog id="workshopWidget" aria-labelledby="widgetTitle">/);
    assert.equal(html.split('id="workshopPanel"').length,2);
@@ -2102,6 +2106,7 @@ test('Cliente detecta el horario externo antes del aviso y vuelve a comprobarlo 
    opener.onclick();
    assert.ok(field('messages').childElementCount);
    assert.equal(widget.open,true);
+   assert.match(field("workshopCurrentHours").textContent,/Martes de 15 a 18/);
    assert.equal(panel.parentNode,widget);
    assert.equal(app.window.location.hash,'#/home');
    assert.equal(field('botname').textContent,'Taller de ejemplo');
@@ -2394,6 +2399,30 @@ test('Cliente detecta el horario externo antes del aviso y vuelve a comprobarlo 
    assert.match(execute("createAppointment('Lunes 09:00')"),/nombre del taller ha cambiado/);
    assert.equal(data.get('iconia_appointments'),before);
    data.set('iconia_config',config);
+  });
+  test('El widget distingue el horario actual de las respuestas previas sin perder citas',()=>{
+   const before=data.get('iconia_appointments');
+   const oldCount=field('messages').childElementCount;
+   assert.ok(oldCount>1);
+   const hours=field('workshopCurrentHours'),notice=field('workshopChanged');
+   form.elements.hours.value='Viernes de 10 a 14';
+   form.oninput();submit('config');
+   opener.onclick();
+   assert.match(hours.textContent,/Viernes de 10 a 14/);
+   assert.equal(notice.hidden,false);
+   assert.equal(field('messages').childElementCount,oldCount);
+   field('resetChat').onclick();resetNotice();
+   assert.equal(notice.hidden,true);
+   const current=JSON.parse(data.get('iconia_config'));
+   execute("storageSyncIconia({key:'iconia_config'})");
+   assert.equal(notice.hidden,true);
+   execute("msg('Ejemplo local')");
+   data.set('iconia_config',JSON.stringify({...current,hours:'Martes de 15 a 18'}));
+   execute("storageSyncIconia({key:'iconia_config'})");
+   assert.match(hours.textContent,/Martes de 15 a 18/);
+   assert.equal(notice.hidden,false);
+   assert.equal(data.get('iconia_appointments'),before);
+   field('closeWorkshop').onclick();
   });
   test('Sin diálogo nativo se abre la demo completa',()=>{
    execute("show('home')");
