@@ -1165,7 +1165,7 @@ test('La agenda nunca sustituye un hueco ocupado por otro al actualizar',()=>{
   assert.equal(select.options[0].value,'');assert(button.disabled);
   submit();assert.equal(run('appointments.length'),0);
   select.value=run('slots[2]');select.onchange();assert(!button.disabled);
-  storage.set('iconia_appointments',JSON.stringify([{slot:select.value,status:'pendiente'}]));
+  storage.set('iconia_appointments',JSON.stringify([{slot:select.value,status:'pendiente',vehicle:'Demo',reason:'Ejemplo'}]));
   submit();
   assert.equal(run('appointments.length'),1);assert.equal(select.value,'');assert(button.disabled);
   assert.match(get('agendaStatus').textContent,/ya no está libre/);
@@ -2035,6 +2035,31 @@ test('Restaurante móvil distingue comensales, horarios y contacto',()=>{
    assert.equal(execute('appointments.length'),0);
   });
   field('slot').value='Martes 16:00';field('slot').onchange();
+  test('La demo no sobrescribe una agenda ilegible, incompleta o con turnos duplicados',()=>{
+   const key='iconia_appointments',read=app.localStorage.getItem;
+   const prior={slot:'Lunes 09:00',status:'pendiente',vehicle:'Demo',reason:'Ejemplo'};
+   const cases=['{','null','{}','[null]',JSON.stringify([{slot:prior.slot,status:prior.status}]),
+    JSON.stringify([prior,prior]),JSON.stringify([prior])];
+   for(const raw of cases){
+    data.set(key,raw);
+    try{
+     if(raw===cases.at(-1))app.localStorage.getItem=k=>{
+      if(k===key)throw Error('lectura no disponible');
+      return read(k);
+     };
+     submit('agendaForm');
+     assert.equal(data.get(key),raw);
+     assert.equal(execute('appointments.length'),0);
+     assert.match(field('agendaStatus').textContent,/No se pudo comprobar/);
+     assert.match(field('messages').children.at(-1).textContent,/No se pudo comprobar/);
+     assert.equal(field('slot').value,'Martes 16:00');
+     assert.equal(field('agendaBox').hidden,false);
+    }finally{
+     app.localStorage.getItem=read;
+     data.delete(key);
+    }
+   }
+  });
   test('Un fallo de guardado deja libre el turno y permite reintentar desde el widget',()=>{
    const before=Array.from(data),write=app.localStorage.setItem;
    try{

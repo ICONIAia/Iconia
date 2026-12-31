@@ -600,8 +600,18 @@ function createAppointment(slot){
   renderAgenda();
   return notice;
  }
- const latest=get('iconia_appointments',appointments);
- if(Array.isArray(latest))appointments=latest;
+ // Solo la ausencia de la clave representa una agenda nueva.
+ let latest;
+ try{
+  const raw=localStorage.getItem('iconia_appointments');
+  latest=raw==null?[]:JSON.parse(raw);
+ }catch{latest=null}
+ if(!validStoredAgenda(latest)){
+  const warning='No se pudo comprobar la agenda. No se guardó la cita simulada. Revisa la agenda en Cliente antes de reintentar.';
+  el('agendaStatus').textContent=warning;
+  return warning;
+ }
+ appointments=latest;
  if(!availableSlots().includes(slot)){
   renderAgenda();
   return 'Ese hueco de ejemplo no está disponible. Elige otro.';
