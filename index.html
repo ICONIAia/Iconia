@@ -481,6 +481,15 @@ el('config').oninput=()=>{
  const status=el('configStatus'),notice=updateConfigCounts()?(configConflict?conflictNotice:'Hay cambios sin guardar.'):configTemporary?'Configuración temporal; almacenamiento no disponible.':'';
  if(status.textContent!==notice)status.textContent=notice;
 };
+// El aviso de otra pestaña puede seguir en cola al enviar el formulario.
+let configBeforeTemporary;
+function reviewNewerConfig(){
+ const base=configTemporary?configBeforeTemporary:cfg;
+ const latest=get('iconia_config',null);
+ if(!latest||!validConfig(latest)||configKeys.every(key=>latest[key]===base?.[key]))return false;
+ syncConfigForm({key:'iconia_config'});
+ return true;
+}
 el('config').onsubmit=e=>{e.preventDefault();const candidate=Object.fromEntries([...new FormData(e.target)].map(([k,v])=>[k,String(v).trim()]));
  const empty=configKeys.find(key=>!candidate[key]);
  if(empty){
@@ -489,6 +498,7 @@ el('config').onsubmit=e=>{e.preventDefault();const candidate=Object.fromEntries(
   return;
  }
  if(!validConfig(candidate)){el('configStatus').textContent='Nombre: máximo 80 caracteres; horario y contacto: 160; servicios: 500.';return}
+ if(reviewNewerConfig())return;
  const warnings=[];
  if(configConflict)warnings.push('¿Reemplazar la configuración de la otra pestaña con los cuatro campos de este formulario?');
  if(candidate.name!==cfg.name){
@@ -497,8 +507,10 @@ el('config').onsubmit=e=>{e.preventDefault();const candidate=Object.fromEntries(
    warnings.push('Vas a cambiar el nombre del mismo taller. Se conservarán sus citas simuladas y solicitudes. No se crea otra empresa. ¿Guardar el cambio?');
   }
  }
- if(warnings.length&&!confirm(warnings.join('\n\n')))return;
- const ok=save('iconia_config',candidate);cfg=candidate;configTemporary=!ok;fillConfigForm();render({refreshBookings:false});el('botname').textContent=cfg.name;el('configStatus').textContent=ok?'Configuración guardada en este navegador.':'Configuración temporal; almacenamiento no disponible.'};let issue='',booking=0,car='',motor='',pending='';
+ if(warnings.length&&(!confirm(warnings.join('\n\n'))||reviewNewerConfig()))return;
+ const ok=save('iconia_config',candidate);
+ if(!ok&&!configTemporary)configBeforeTemporary=cfg;
+ cfg=candidate;configTemporary=!ok;fillConfigForm();render({refreshBookings:false});el('botname').textContent=cfg.name;el('configStatus').textContent=ok?'Configuración guardada en este navegador.':'Configuración temporal; almacenamiento no disponible.'};let issue='',booking=0,car='',motor='',pending='';
 const failedCancellations=new WeakSet();
 function updateSchedulePreview(){
  const preview=el('schedulePreview');
@@ -1312,7 +1324,8 @@ function storageSyncIconia(e){if(!['iconia_config','iconia_leads','iconia_appoin
  render({refreshBookings});
  if(refreshBookings)renderAgenda();
 }
-window.addEventListener('storage',event=>{
+window.addEventListener('storage',syncConfigForm);
+function syncConfigForm(event){
  if(event.key!=='iconia_config'&&event.key!==null)return storageSyncIconia(event);
  const fields=el('config').elements;
  // Si falló el guardado, todo el formulario puede contener datos solo locales.
@@ -1327,7 +1340,7 @@ window.addEventListener('storage',event=>{
   fillConfigForm();
   el('configStatus').textContent='Configuración actualizada desde otra pestaña.';
  }
-});
+}
 function clearData(){if(!confirm('¿Borrar las solicitudes de ejemplo de este navegador?'))return;leads=[];appointments=[];save('iconia_leads',leads);save('iconia_appointments',appointments);render();renderAgenda()}
 // El mismo fragmento no dispara hashchange al reabrir el widget desde Inicio.
 el('viewDemoBookingsPlans').onclick=event=>{

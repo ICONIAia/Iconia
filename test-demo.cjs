@@ -1481,6 +1481,7 @@ test('Cliente mantiene la configuración temporal al actualizar otras secciones'
  const submit=()=>form.onsubmit({target:form,preventDefault(){}});
  try{
   storage.set('iconia_config',JSON.stringify({...previous.cfg,name:'Demo anterior'}));
+  for(const handler of storageHandlers)handler({key:'iconia_config'});
   context.FormData=function(){return Object.entries(form.elements).map(([k,f])=>[k,f.value])};
   context.localStorage.setItem=()=>{throw Error('quota')};
   form.elements.name.value='Demo temporal';form.oninput();submit();
@@ -1975,6 +1976,50 @@ test('Restaurante móvil distingue comensales, horarios y contacto',()=>{
   assert.match(get('messages').children.at(-1).textContent,/horario/);
   assert(!get('agendaBox').hidden);
  });
+test('Cliente detecta el horario externo antes del aviso y vuelve a comprobarlo tras confirmar',()=>{
+ const form=get('config'),key='iconia_config',previous=storage.get(key),initial=run('cfg');
+ const ask=context.confirm,data=context.FormData;
+ const submit=()=>form.onsubmit({target:form,preventDefault(){}});
+ const external=hours=>storage.set(key,JSON.stringify({...initial,hours}));
+ try{
+  context.FormData=function(){return Object.entries(form.elements).map(([k,f])=>[k,f.value])};
+  context.confirm=()=>true;
+  form.elements.services.value='Diagnóstico ficticio';form.oninput();
+  external('Martes de 15 a 18');
+  submit();
+  assert.equal(JSON.parse(storage.get(key)).hours,'Martes de 15 a 18');
+  assert.equal(form.elements.hours.value,'Martes de 15 a 18');
+  assert.equal(form.elements.services.value,'Diagnóstico ficticio');
+  assert.match(get('configStatus').textContent,/otra pestaña/);
+  context.confirm=()=>{external('Viernes de 9 a 13');return true};
+  submit();
+  assert.equal(JSON.parse(storage.get(key)).hours,'Viernes de 9 a 13');
+  assert.equal(form.elements.hours.value,'Viernes de 9 a 13');
+  assert.equal(JSON.parse(storage.get(key)).services,initial.services);
+  context.confirm=()=>true;
+  submit();
+  const saved=JSON.parse(storage.get(key));
+  assert.equal(saved.services,'Diagnóstico ficticio');
+  assert.equal(saved.hours,'Viernes de 9 a 13');
+  assert.equal(run("workshopHours().join()"),'Viernes 12:00');
+  const write=context.localStorage.setItem;
+  try{
+   context.localStorage.setItem=()=>{throw Error('quota')};
+   form.elements.services.value='Servicio temporal';form.oninput();submit();
+   assert.equal(run('configTemporary'),true);
+  }finally{context.localStorage.setItem=write}
+  external('Martes de 15 a 18');
+  submit();
+  assert.equal(JSON.parse(storage.get(key)).hours,'Martes de 15 a 18');
+  assert.equal(form.elements.services.value,'Servicio temporal');
+  assert.match(get('configStatus').textContent,/otra pestaña/);
+ }finally{
+  context.confirm=ask;context.FormData=data;
+  if(previous===undefined)storage.delete(key);else storage.set(key,previous);
+  context.savedCfg=initial;run('cfg=savedCfg;fillConfigForm();renderAgenda()');delete context.savedCfg;
+  get('configStatus').textContent='';
+ }
+});
  test('Una agenda dañada al abrir la demo no ofrece citas ni bloquea los paneles',()=>{
   const existing={slot:'Lunes 09:00',vehicle:'Demo',reason:'Ejemplo',status:'pendiente'};
   for(const broken of ['[null]','{','null','{}',JSON.stringify([existing,existing]),'error']){
