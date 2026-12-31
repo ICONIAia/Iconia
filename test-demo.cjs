@@ -2187,6 +2187,33 @@ test('Cliente detecta el horario externo antes del aviso y vuelve a comprobarlo 
   assert.match(html,/id="localAgendaScope">[^<]*otro navegador/i);
   assert.match(html,/id="bookBtn" aria-describedby="localAgendaScope"/);
  });
+ test('Cliente verifica el horario al guardar antes de anunciarlo y conserva la edición si hay conflicto',()=>{
+  for(const mode of ['otra pestaña','ilegible','sin escritura']){
+   const {execute,field,data,storage}=workshopProfile();
+   execute("FormData=function(form){return Object.entries(form.elements).map(([k,f])=>[k,f.value])};confirm=()=>false");
+   const form=field('config'),submit=()=>form.onsubmit({target:form,preventDefault(){}});
+   const key='iconia_config',read=storage.getItem;
+   form.elements.hours.value='Viernes de 9 a 13';
+   form.oninput();
+   let writes=0;
+   storage.setItem=(k,v)=>{
+    writes++;
+    if(mode==='otra pestaña')data.set(k,JSON.stringify({...JSON.parse(v),hours:'Lunes de 9 a 12'}));
+    if(mode==='ilegible')storage.getItem=k=>{if(k===key)throw Error('lectura simulada');return read(k)};
+   };
+   submit();
+   assert.match(field('configStatus').textContent,/no se pudo confirmar/i);
+   assert.equal(form.elements.hours.value,'Viernes de 9 a 13');
+   assert.equal(form.elements.name.value,'Taller ficticio');
+   assert.equal(execute('configNeedsWarning'),true);
+   assert.deepEqual(Array.from(execute('availableSlots()')),mode==='ilegible'?[]:
+    mode==='otra pestaña'?['Lunes 09:00','Lunes 11:30']:['Martes 16:00']);
+   storage.getItem=read;
+   submit();
+   assert.equal(writes,1);
+   assert.equal(form.elements.hours.value,'Viernes de 9 a 13');
+  }
+ });
  test('Cliente no restaura un horario retirado ni sobrescribe campos incompletos sin revisión',()=>{
   const key='iconia_config';
   const workshop={name:'Taller ficticio',hours:'Martes de 15 a 18',services:'Diagnóstico',contact:'Ejemplo'};

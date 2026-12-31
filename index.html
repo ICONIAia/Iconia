@@ -544,6 +544,15 @@ el('config').onsubmit=e=>{e.preventDefault();const candidate=Object.fromEntries(
  }
  if(warnings.length&&(!confirm(warnings.join('\n\n'))||reviewNewerConfig()))return;
  const ok=save('iconia_config',candidate);
+ if(ok){
+  const stored=readWorkshopConfig(null);
+  if(!stored||configKeys.some(key=>stored[key]!==candidate[key])){
+   // Conservar los cuatro campos enviados aunque falte la configuración al releer.
+   syncConfigForm({key:'iconia_config'},true);
+   el('configStatus').textContent='No se pudo confirmar la configuración del taller. Revisa los campos y el horario antes de volver a guardar.';
+   return;
+  }
+ }
  if(!ok&&!configTemporary)configBeforeTemporary=cfg;
  cfg=candidate;configTemporary=!ok;fillConfigForm();render({refreshBookings:false});el('botname').textContent=cfg.name;el('configStatus').textContent=ok?'Configuración guardada en este navegador.':'Configuración temporal; almacenamiento no disponible.'};let issue='',booking=0,car='',motor='',pending='';
 const failedCancellations=new WeakSet();
@@ -1472,11 +1481,11 @@ function storageSyncIconia(e){if(!['iconia_config','iconia_leads','iconia_appoin
  if(refreshBookings)renderAgenda();
 }
 window.addEventListener('storage',syncConfigForm);
-function syncConfigForm(event){
+function syncConfigForm(event,preserveForm=false){
  if(event.key!=='iconia_config'&&event.key!==null)return storageSyncIconia(event);
  const fields=el('config').elements;
  // Si falló el guardado, todo el formulario puede contener datos solo locales.
- const untouched=configTemporary?[]:configKeys.filter(key=>fields[key].value===String(cfg[key]||''));
+ const untouched=configTemporary||preserveForm?[]:configKeys.filter(key=>fields[key].value===String(cfg[key]||''));
  configTemporary=false;
  storageSyncIconia(event);
  for(const key of untouched)fields[key].value=String(cfg[key]||'');
