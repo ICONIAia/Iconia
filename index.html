@@ -177,6 +177,7 @@ nav .draftCount:not([hidden]){display:block;font-size:12px;line-height:1.3;margi
 <p id="workshopCurrentHours"></p>
 <p id="workshopChanged" hidden>Ha cambiado la configuración del taller. Las respuestas anteriores pueden estar desactualizadas. Para consultar los datos actuales desde el principio, pulsa «Nueva conversación».</p>
 </div><div class="notice">Taller ficticio. No introduzcas matrículas, teléfonos, nombres reales ni otros datos personales. La orientación no sustituye una inspección profesional.</div><p><small>La IA local es opcional, experimental y requiere descargar un modelo grande. Puede no funcionar en móviles. Las citas y consultas de seguridad se gestionan con reglas verificables.</small></p><div class="row"><button id="enableAI" type="button">Activar IA local</button><button id="resetChat" class="secondary" type="button">Nueva conversación</button></div><p id="aiStatus" role="status">Modo programado · sin IA generativa activa</p><div id="messages" aria-live="polite"></div><div id="examples" style="display:flex;flex-wrap:wrap;gap:6px;margin:12px 0"></div><form id="chat"><input id="question" aria-label="Tu mensaje" placeholder="Describe qué le ocurre al coche" maxlength="500" required><button id="sendChat">Enviar</button></form><div id="agendaBox" class="record" hidden><h3>Agenda de demostración</h3><p id="localAgendaScope">Horarios ficticios. No se comunica ninguna reserva al taller. La cita solo se guarda en este perfil. En otro navegador el mismo turno puede seguir libre.</p><p id="agendaHours"></p><form id="agendaForm"><label>Escoge un hueco de ejemplo<select id="slot" aria-describedby="agendaStatus" required></select></label><button id="bookBtn" aria-describedby="localAgendaScope">Guardar solicitud simulada</button></form><p id="agendaStatus" role="status"></p>
+<button type="button" class="secondary" id="retryAgenda" aria-controls="slot" aria-describedby="agendaStatus" hidden>Volver a consultar huecos sin enviar</button>
 <button type="button" class="secondary" id="reviewWorkshopHours" aria-controls="config" hidden>Revisar el horario en Cliente</button></div>
 <div id="lastDemoVisit" hidden>
 <p id="lastVisitTime" role="status"></p>
@@ -696,6 +697,7 @@ function renderAgenda({returning=false}={}){
  el('agendaHours').textContent=hours?'Franja simulada: '+cfg.hours:hoursHelp;
  const previous=select.value,available=configTemporary?[]:availableSlots(hours);
  const suggestion=configTemporary||available.length?'':suggestWorkshopHours();
+ el('retryAgenda').hidden=!agendaBlocked&&!agendaStale;
  el('reviewWorkshopHours').hidden=!suggestion;
  const prompt=document.createElement('option');
  prompt.value='';
@@ -731,6 +733,27 @@ function renderAgenda({returning=false}={}){
   if(!button.disabled||keep)status.textContent='';
  };
 }
+el('retryAgenda').onclick=()=>{
+ const saved=readDemoAgenda();
+ const status=el('agendaStatus'),select=el('slot');
+ if(!validStoredAgenda(saved)){
+  status.textContent='La agenda simulada sigue sin estar disponible. No se ha reenviado ninguna solicitud.';
+  return;
+ }
+ carryBookingDrafts(appointments,saved);
+ appointments=saved;
+ agendaBlocked=false;
+ agendaStale=false;
+ render();
+ renderAgenda();
+ if(select.disabled){
+  status.tabIndex=-1;
+  status.focus?.();
+ }else{
+  status.textContent='Agenda simulada actualizada. Revisa las citas en Cliente antes de elegir otra hora. No se ha reenviado ninguna solicitud.';
+  select.focus?.();
+ }
+};
 function offerAgenda(){booking=2;el('agendaBox').hidden=false;renderAgenda();return agendaStale||agendaBlocked||configTemporary||!validConfig(cfg)?el('agendaStatus').textContent:'Selecciona un horario de ejemplo en la agenda que aparece debajo. No es disponibilidad real.'}
 // El evento storage de otra pestaña puede seguir en cola al confirmar.
 function workshopChangeNotice(){
@@ -751,6 +774,8 @@ function createAppointment(slot){
  // Solo la ausencia de la clave representa una agenda nueva.
  const latest=readDemoAgenda();
  if(!validStoredAgenda(latest)){
+  agendaStale=true;
+  renderAgenda();
   const warning='No se pudo comprobar la agenda. No se guardó la cita simulada. Revisa la agenda en Cliente antes de reintentar.';
   el('agendaStatus').textContent=warning;
   return warning;

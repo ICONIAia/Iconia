@@ -2292,6 +2292,30 @@ test('Cliente detecta el horario externo antes del aviso y vuelve a comprobarlo 
    assert.equal(data.get('iconia_appointments'),JSON.stringify([existing]));
   }
  });
+ test('Recomprobar la agenda del widget excluye el turno ocupado sin repetir el envío',()=>{
+  const {execute,field,data,storage}=workshopProfile();
+  const key='iconia_appointments';
+  let writes=0;
+  storage.setItem=()=>{writes++};
+  field('slot').value='Martes 16:00';
+  field('slot').onchange();
+  data.set(key,'{');
+  field('agendaForm').onsubmit({preventDefault(){}});
+  const retry=field('retryAgenda');
+  assert.equal(retry.hidden,false);
+  retry.onclick();
+  assert.equal(retry.hidden,false);
+  assert.equal(field('slot').disabled,true);
+  data.set(key,JSON.stringify([{slot:'Martes 16:00',vehicle:'Demo',reason:'Ejemplo',status:'pendiente'}]));
+  retry.onclick();
+  assert.equal(retry.hidden,true);
+  assert.equal(field('bookBtn').disabled,true);
+  assert.equal(field('slot').value,'');
+  assert.ok(!field('slot').children.some(o=>o.value==='Martes 16:00'));
+  assert.equal(execute('appointments.length'),1);
+  assert.match(field('trialAgenda').textContent,/Sin huecos/);
+  assert.equal(writes,0);
+ });
  test('Una agenda dañada al abrir la demo no ofrece citas ni bloquea los paneles',()=>{
   const existing={slot:'Lunes 09:00',vehicle:'Demo',reason:'Ejemplo',status:'pendiente'};
   for(const broken of ['[null]','{','null','{}',JSON.stringify([existing,existing]),'error']){
@@ -2467,11 +2491,19 @@ test('Cliente detecta el horario externo antes del aviso y vuelve a comprobarlo 
      assert.equal(execute('appointments.length'),0);
      assert.match(field('agendaStatus').textContent,/No se pudo comprobar/);
      assert.match(field('messages').children.at(-1).textContent,/No se pudo comprobar/);
-     assert.equal(field('slot').value,'Martes 16:00');
+     assert.equal(field('slot').disabled,true);
+     assert.equal(field('bookBtn').disabled,true);
+     assert.equal(field('retryAgenda').hidden,false);
      assert.equal(field('agendaBox').hidden,false);
     }finally{
      app.localStorage.getItem=read;
      data.delete(key);
+     field('retryAgenda').onclick();
+     assert.equal(field('retryAgenda').hidden,true);
+     assert.equal(field('slot').value,'');
+     assert.equal(field('bookBtn').disabled,true);
+     field('slot').value='Martes 16:00';
+     field('slot').onchange();
     }
    }
   });
