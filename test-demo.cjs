@@ -1975,6 +1975,38 @@ test('Restaurante móvil distingue comensales, horarios y contacto',()=>{
   assert.match(get('messages').children.at(-1).textContent,/horario/);
   assert(!get('agendaBox').hidden);
  });
+ test('Una agenda dañada al abrir la demo no ofrece citas ni bloquea los paneles',()=>{
+  const existing={slot:'Lunes 09:00',vehicle:'Demo',reason:'Ejemplo',status:'pendiente'};
+  for(const broken of ['[null]','{','null','{}',JSON.stringify([existing,existing]),'error']){
+   let raw=broken,writes=0;
+   const nodes={},field=id=>nodes[id]??=new Element();
+   const app=vm.createContext({
+    document:{getElementById:field,createElement:()=>new Element(),querySelectorAll:()=>[]},
+    window:{location:{hash:'#/client'},addEventListener(){},removeEventListener(){}},
+    localStorage:{getItem(key){
+     if(key!=='iconia_appointments')return null;
+     if(raw==='error')throw Error('lectura fallida');
+     return raw;
+    },setItem(){writes++}},navigator:{},console
+   });
+   const execute=code=>vm.runInContext(code,app);
+   execute(html.match(/<script>([\s\S]*?)<\/script>/)[1]);
+   execute("show('admin');show('demo');offerAgenda()");
+   for(const id of ['clientBookingsSummary','adminBookingsSummary','schedulePreview','agendaStatus']){
+    assert.match(field(id).textContent,/Agenda simulada no disponible/);
+   }
+   assert.equal(field('slot').disabled,true);
+   assert.equal(field('bookBtn').disabled,true);
+   assert.equal(execute('availableSlots().length'),0);
+   raw=JSON.stringify([existing]);
+   execute("show('client');show('demo')");
+   assert.equal(field('slot').disabled,false);
+   assert.ok(!field('slot').children.some(o=>o.value===existing.slot));
+   assert.equal(field('clientBookings').childElementCount,1);
+   assert.equal(field('adminBookings').childElementCount,1);
+   assert.equal(writes,0);
+  }
+ });
  // Recorrido de empresa en un navegador simulado aislado, sin abrir correo real.
  {
   const nodes={},field=id=>nodes[id]??=new Element(),data=new Map();

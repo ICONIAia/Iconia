@@ -262,7 +262,7 @@ nav .draftCount:not([hidden]){display:block;font-size:12px;line-height:1.3;margi
  <div class="backupDelete"><button type="button" class="secondary" onclick="clearData()">Borrar datos de ejemplo</button></div>
 </div></div><div class="card"><h2>Pagos</h2><p>Bizum preferente; transferencia y Stripe como alternativas previstas. Cobros desactivados hasta que el servicio esté operativo y los requisitos fiscales y legales estén confirmados. <strong>Estado: bloqueado.</strong> Prueba prevista de siete días, sin tarjeta ni renovación automática.</p><h3>Lista de preparación de cobros</h3><p>Simulación de requisitos, no permite activar pagos ni accesos reales.</p><form id="paymentChecklist"><label><input type="checkbox" name="service" style="width:auto"> Servicio operativo comprobado (simulado)</label><label><input type="checkbox" name="legal" style="width:auto"> Requisitos legales y fiscales confirmados (simulado)</label><label><input type="checkbox" name="verified" style="width:auto"> Ingreso verificado (simulado)</label></form><p id="paymentChecklistStatus" role="status">Requisitos pendientes. Cobros reales bloqueados.</p></div></section>
 <button id="backToMenu" type="button" class="secondary">Volver al menú principal</button>
-</main><footer>IconIA · Prototipo local sin autenticación real ni servidor</footer><script>const get=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}},save=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v));return true}catch{return false}};let cfg=get('iconia_config',{name:'Taller Demo',hours:'Lunes a viernes, 9:00–18:00',services:'Mantenimiento, diagnosis y reparación',contact:'Solicita una cita al negocio'});let leads=get('iconia_leads',[]);if(!Array.isArray(leads))leads=[];let appointments=get('iconia_appointments',[]);if(!Array.isArray(appointments))appointments=[];let session=0;const el=id=>document.getElementById(id);
+</main><footer>IconIA · Prototipo local sin autenticación real ni servidor</footer><script>const get=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}},save=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v));return true}catch{return false}};let cfg=get('iconia_config',{name:'Taller Demo',hours:'Lunes a viernes, 9:00–18:00',services:'Mantenimiento, diagnosis y reparación',contact:'Solicita una cita al negocio'});let leads=get('iconia_leads',[]);if(!Array.isArray(leads))leads=[];let appointments=[];let session=0;const el=id=>document.getElementById(id);
 const sectionTitles={home:'Asistentes para negocios',demo:'Demo del taller',client:'Cliente · demo',admin:'Administración · demo'};
 let activeSection;
 el('backToMenu').onclick=()=>{
@@ -299,6 +299,7 @@ el('previewWorkshop').onclick=()=>{
  workshopWidget.scrollTop=0;
 };
 function prepareWorkshop(){
+ checkInitialAgenda();
  el('botname').textContent=cfg.name;
  if(!el('messages').childElementCount)resetConversation();
  renderAgenda({returning:true});
@@ -375,6 +376,24 @@ for(const [name,price] of [['Básico',15],['Profesional',25],['Premium',50]]){
 }
 
 const slots=['Lunes 09:00','Lunes 11:30','Martes 16:00','Miércoles 10:00','Jueves 15:30','Viernes 12:00'];
+const agendaUnavailable='Agenda simulada no disponible. No se pudo comprobar el contenido. Vuelve a abrir Cliente para reintentar.';
+function readDemoAgenda(){
+ let latest;
+ try{
+  const raw=localStorage.getItem('iconia_appointments');
+  latest=raw==null?[]:JSON.parse(raw);
+ }catch{latest=null}
+ return latest;
+}
+let agendaBlocked=true;
+function checkInitialAgenda(){
+ if(!agendaBlocked)return;
+ const saved=readDemoAgenda();
+ agendaBlocked=!validStoredAgenda(saved);
+ appointments=agendaBlocked?[]:saved;
+}
+checkInitialAgenda();
+
 const normalize=q=>q.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
 const hoursHelp='Formato de horario no reconocido. En Cliente, prueba «Lunes a viernes, 9:00–13:00 y 15:00–18:00».';
 const configLabels={name:'Nombre del negocio',hours:'Horario',services:'Servicios',contact:'Contacto'};
@@ -482,6 +501,7 @@ el('config').onsubmit=e=>{e.preventDefault();const candidate=Object.fromEntries(
 const failedCancellations=new WeakSet();
 function updateSchedulePreview(){
  const preview=el('schedulePreview');
+ if(agendaBlocked){preview.textContent=agendaUnavailable;return}
  const value=el('config').elements.hours.value.trim();
  const hours=workshopHours(value);
  const free=availableSlots(hours);
@@ -521,7 +541,7 @@ function workshopHours(hoursText=cfg.hours){
   return ranges.some(([start,stop])=>at>=start&&at<stop);
  });
 }
-function availableSlots(hours=workshopHours()){return (hours??[]).filter(s=>!appointments.some(a=>a.slot===s&&a.status==='pendiente'))}
+function availableSlots(hours=workshopHours()){return agendaBlocked?[]:(hours??[]).filter(s=>!appointments.some(a=>a.slot===s&&a.status==='pendiente'))}
 function focusAgenda(panel){
  const title=el(panel+'AgendaTitle');
  title.focus?.({preventScroll:true});
@@ -579,13 +599,14 @@ function renderAgenda({returning=false}={}){
   !previous||booking!==2?priorNotice:available.includes(previous)?
   'Se ha actualizado la agenda simulada. Vuelve a elegir una hora.':
   'La hora elegida ya no está libre en la demo. Elige otra.';
- if(suggestion)status.textContent+=suggestion;
+ if(agendaBlocked)status.textContent=agendaUnavailable;
+ else if(suggestion)status.textContent+=suggestion;
  select.onchange=()=>{
   updateBookingButton();
   if(!button.disabled||keep)status.textContent='';
  };
 }
-function offerAgenda(){booking=2;el('agendaBox').hidden=false;renderAgenda();return 'Selecciona un horario de ejemplo en la agenda que aparece debajo. No es disponibilidad real.'}
+function offerAgenda(){booking=2;el('agendaBox').hidden=false;renderAgenda();return agendaBlocked?agendaUnavailable:'Selecciona un horario de ejemplo en la agenda que aparece debajo. No es disponibilidad real.'}
 // El evento storage de otra pestaña puede seguir en cola al confirmar.
 function workshopChangeNotice(){
  if(configTemporary)return '';
@@ -601,16 +622,13 @@ function createAppointment(slot){
   return notice;
  }
  // Solo la ausencia de la clave representa una agenda nueva.
- let latest;
- try{
-  const raw=localStorage.getItem('iconia_appointments');
-  latest=raw==null?[]:JSON.parse(raw);
- }catch{latest=null}
+ const latest=readDemoAgenda();
  if(!validStoredAgenda(latest)){
   const warning='No se pudo comprobar la agenda. No se guardó la cita simulada. Revisa la agenda en Cliente antes de reintentar.';
   el('agendaStatus').textContent=warning;
   return warning;
  }
+ agendaBlocked=false;
  appointments=latest;
  if(!availableSlots().includes(slot)){
   renderAgenda();
@@ -806,6 +824,11 @@ function renderBookings(target){
   return false;
  }
  if(target==='clientBookings')updateSchedulePreview();
+ if(agendaBlocked){
+  el(target+'Summary').textContent=agendaUnavailable;
+  start.hidden=true;
+  return new Map();
+ }
  const hours=workshopHours(),free=availableSlots(hours);
  const weekSlots=slots.filter(slot=>hours?.includes(slot)||appointments.some(a=>a.slot===slot&&a.status==='pendiente'));
  const pending=appointments.filter(a=>a.status==='pendiente').length;
@@ -1175,6 +1198,10 @@ function renderBookings(target){
 }
 let lastWeek=cfg.hours;
 function render({refreshBookings=true}={}){
+ if(agendaBlocked){
+  checkInitialAgenda();
+  refreshBookings=true;
+ }
  const week=cfg.hours;
  if(week!==lastWeek){
   lastWeek=week;
@@ -1182,6 +1209,7 @@ function render({refreshBookings=true}={}){
   renderAgenda({returning:true});
  }
  const summary=commercialSummary();el('commercialSummary').textContent=summary.total+' oportunidades ficticias · '+summary.interested+' interesadas · '+summary.potential+' €/mes de valor hipotético (no ingresos ni cobros).';el('count').textContent=leads.length+' solicitudes de interés ficticias · '+appointments.filter(a=>a.status==='pendiente').length+' citas simuladas pendientes · 0 cobros en esta demo';el('leads').replaceChildren();if(!leads.length)el('leads').textContent='No hay solicitudes de interés de ejemplo.';for(const l of leads){let d=document.createElement('p');d.textContent=l.business+' · '+(l.plan||'Sin plan')+' · SIMULADA ';const select=document.createElement('select');select.setAttribute('aria-label','Estado de oportunidad ficticia');for(const status of ['nuevo','contactado','interesado','descartado']){const o=document.createElement('option');o.value=status;o.textContent=status;select.append(o)}select.value=l.status||'nuevo';select.onchange=()=>{l.status=select.value;el('leadStatus').textContent=save('iconia_leads',leads)?'Estado guardado localmente.':'Estado temporal.'};d.append(select);const remove=document.createElement('button');remove.type='button';remove.className='secondary';remove.textContent='Eliminar oportunidad ficticia';remove.onclick=()=>{if(!confirm('¿Eliminar esta oportunidad de ejemplo?'))return;const next=leads.filter(item=>item!==l);if(!save('iconia_leads',next)){el('leadStatus').textContent='No se pudo guardar la eliminación.';return}leads=next;render();el('leadStatus').textContent='Oportunidad ficticia eliminada.'};d.append(remove);el('leads').append(d)}
+ if(agendaBlocked)el('count').textContent=agendaUnavailable;
  if(!refreshBookings)return;
  return {
  clientBookings:renderBookings('clientBookings'),
