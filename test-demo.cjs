@@ -2031,6 +2031,7 @@ test('Cliente detecta el horario externo antes del aviso y vuelve a comprobarlo 
   const execute=code=>vm.runInContext(code,app);
   execute(html.match(/<script>([\s\S]*?)<\/script>/)[1]);
   assert.equal(field('lastDemoVisit').hidden,true);
+  assert.equal(field('trialVisit').hidden,true);
   execute("createAppointment('Lunes 09:00');createAppointment('Martes 16:00')");
   const key='iconia_appointments',saved=JSON.parse(data.get(key));
   assert.equal(saved.length,2);
@@ -2045,6 +2046,15 @@ test('Cliente detecta el horario externo antes del aviso y vuelve a comprobarlo 
    assert.equal(focused.textContent,saved[1].slot+' · SIMULADA');
    assert.ok(field(target).children.some(row=>!row.hidden&&row.children[0]===focused));
    assert.equal(data.get(key),before);
+   execute("window.location.hash='#tarifas';restoreSection()");
+   assert.equal(field('trialVisit').hidden,false);
+   assert.doesNotMatch(field('trialAgenda').textContent,/Martes|Viernes/);
+   focused=null;
+   field(panel+'TrialVisit').onclick();
+   assert.equal(app.window.location.hash,'#/'+panel);
+   assert.equal(focused.textContent,saved[1].slot+' · SIMULADA');
+   assert.equal(data.get(key),before);
+   assert.equal(app.window.location.href,undefined);
    execute("show('demo')");
    saved[1].slot='Viernes 12:00';
    data.set(key,JSON.stringify(saved));
@@ -2056,6 +2066,7 @@ test('Cliente detecta el horario externo antes del aviso y vuelve a comprobarlo 
   data.set(key,JSON.stringify(saved));
   execute("storageSyncIconia({key:'iconia_appointments'})");
   assert.equal(field('lastDemoVisit').hidden,true);
+  assert.equal(field('trialVisit').hidden,true);
  });
   function workshopProfile(hours='Martes de 15 a 18'){
    const config=JSON.stringify({name:'Taller ficticio',hours,services:'Revisión',contact:'Ejemplo'});
@@ -2538,7 +2549,7 @@ test('Cliente detecta el horario externo antes del aviso y vuelve a comprobarlo 
    assert.match(notice,/sin alta ni cobros/i);
    assert.match(notice,/solo se envía si/i);
    assert.match(notice,/datos de clientes/i);
-   assert.doesNotMatch(notice,/<details| hidden|mailto:/);
+   assert.doesNotMatch(notice.replace('<div id="trialVisit" hidden>',''),/<details| hidden|mailto:/);
   });
   test('Los tres planes preparan solo el borrador esperado en el navegador simulado',()=>{
    const before=Array.from(data);

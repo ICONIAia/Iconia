@@ -162,6 +162,11 @@ nav .draftCount:not([hidden]){display:block;font-size:12px;line-height:1.3;margi
 <strong>Demo con citas simuladas, sin alta ni cobros.</strong>
 <p>Prueba el taller de ejemplo antes de elegir un plan. Es una demo independiente. La conversación de la demo móvil no se transfiere. Usa solo datos ficticios.</p>
 <p id="trialAgenda" role="status" aria-atomic="true"></p>
+<div id="trialVisit" hidden>
+<p>Tu última solicitud simulada sigue pendiente en este navegador. Comprueba cómo la ve el negocio antes de elegir un plan. No se ha enviado al taller.</p>
+<button type="button" class="secondary" id="clientTrialVisit" aria-controls="clientBookings">Ver la cita simulada en Cliente</button>
+<button type="button" class="secondary" id="adminTrialVisit" aria-controls="adminBookings">Ver la cita simulada en Administración</button>
+</div>
 <button type="button" class="secondary" id="reviewTrial" aria-controls="client">Revisar el taller en Cliente</button>
 <button type="button" class="secondary" id="tryBeforeSignup" aria-describedby="trialAgenda" aria-haspopup="dialog" aria-controls="workshopWidget">Probar el widget del taller sin alta</button>
 <p>Al elegir un plan se prepara un borrador en tu aplicación de correo. Solo se envía si pulsas «Enviar» allí. Si la aplicación no se abre, puedes copiar el mensaje.</p>
@@ -641,7 +646,7 @@ function lastDemoVisit(){
  if(matches.length===1&&matches[0].status==='pendiente')return matches[0];
 }
 for(const panel of ['client','admin']){
- el(panel+'LastVisit').onclick=()=>{
+ const openVisit=()=>{
   const visit=lastDemoVisit();
   if(!visit)return;
   const target=panel+'Bookings';
@@ -655,6 +660,8 @@ for(const panel of ['client','admin']){
   match.title.focus({preventScroll:true});
   match.title.scrollIntoView({block:'center'});
  };
+ el(panel+'LastVisit').onclick=openVisit;
+ el(panel+'TrialVisit').onclick=openVisit;
 }
 el('viewDemoBookings').onclick=()=>{
  el('clientBookingsFilter').value='';
@@ -680,6 +687,7 @@ function renderAgenda({returning=false}={}){
  agendaWorkshopName=cfg.name;
  const visit=lastDemoVisit();
  el('lastDemoVisit').hidden=!visit;
+ el('trialVisit').hidden=!visit;
  el('lastVisitTime').textContent=visit?'Última solicitud simulada de esta sesión · '+visit.slot:'';
  el('viewDemoBookings').hidden=appointments.length===0;
  el('viewDemoBookingsPlans').hidden=appointments.length===0;

@@ -58,7 +58,7 @@ def check_structure(html, mobile_html):
         config configStatus trialAgenda reviewTrial previewWorkshop tryBeforeSignup workshopWidget botname question
         chat messages sendChat agendaForm agendaBox localAgendaScope slot bookBtn viewDemoBookings closeWorkshop
         clientBookings adminBookings tarifas beforeSignup plans
-        lastDemoVisit lastVisitTime clientLastVisit adminLastVisit
+        lastDemoVisit lastVisitTime clientLastVisit adminLastVisit trialVisit clientTrialVisit adminTrialVisit
     """
     for key in required.split():
         if dom.ids[key] != 1:
@@ -74,6 +74,7 @@ def check_structure(html, mobile_html):
                 raise ValueError(f"Revisar {key} en #{form}")
     for button, target in (
         ("reviewTrial", "client"), ("previewWorkshop", "workshopWidget"), ("tryBeforeSignup", "workshopWidget"),
+        ("clientTrialVisit", "clientBookings"), ("adminTrialVisit", "adminBookings"),
         ("clientLastVisit", "clientBookings"), ("adminLastVisit", "adminBookings"),
     ):
         if dom.buttons.get(button) != target:
@@ -139,6 +140,7 @@ def run(browser, width, height, html, mobile_html):
         expect(page).to_have_url(URL + "#tarifas")
         check_width("#beforeSignup")
         expect(find("#contactPlan")).to_be_hidden()
+        expect(find("#trialVisit")).to_be_hidden()
         find("#tryBeforeSignup").click()
         check_width("#workshopWidget")
         expect(find("#workshopWidget #botname")).to_have_text("Taller Demo")
@@ -204,8 +206,6 @@ def run(browser, width, height, html, mobile_html):
             find("#" + panel + "LastVisit").click()
             expect(find("#workshopWidget")).to_be_hidden()
             expect(find("#" + panel + "Bookings .record strong")).to_be_focused()
-            if panel == "admin":
-                page.reload()
             check_width("#" + panel + "Bookings")
             expect(find("#" + panel + "Bookings .record")).to_have_count(1)
             expect(find("#" + panel + "Bookings .record")).to_contain_text(SLOT + " · SIMULADA")
@@ -231,6 +231,21 @@ def run(browser, width, height, html, mobile_html):
         expect(find("#trialAgenda")).to_contain_text("Sin huecos de ejemplo")
         expect(find("#beforeSignup")).to_contain_text("sin alta ni cobros")
         expect(find("#beforeSignup")).to_contain_text("La consulta no inicia la prueba")
+        # Verificar la cita antes de elegir un plan, sin lanzar el correo.
+        check_width("#trialVisit")
+        for panel in ("client", "admin"):
+            find("#" + panel + "TrialVisit").click()
+            expect(find("#" + panel + "Bookings .record strong")).to_be_focused()
+            if panel == "admin":
+                page.reload()
+                expect(find("#adminBookings .record")).to_have_count(1)
+                expect(find("#adminBookings .record")).to_contain_text(SLOT + " · SIMULADA")
+            find("#" + panel + "BookingsPlans").click()
+            expect(page).to_have_url(URL + "#tarifas")
+            expect(find("#contactPlan")).to_be_hidden()
+        page.reload()
+        expect(find("#trialAgenda")).to_contain_text("Sin huecos de ejemplo")
+        expect(find("#trialVisit")).to_be_hidden()
         check_width("#plans")
         expect(find("#plans .card")).to_have_count(3)
         for price in (15, 25, 50):
