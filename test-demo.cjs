@@ -2343,6 +2343,24 @@ test('Cliente detecta el horario externo antes del aviso y vuelve a comprobarlo 
     assert.deepEqual(Array.from(data),before);
    }
   });
+  test('Tarifas orienta al taller sin revelar datos ni enviar la solicitud',()=>{
+   const before=Array.from(data),url=app.window.location.href;
+   const status=field('trialAgenda'),hours=form.elements.hours;
+   app.window.location.hash='#tarifas';execute('restoreSection()');
+   assert.match(status.textContent,/sin huecos/i);
+   assert.doesNotMatch(status.textContent,/Taller de ejemplo|Martes|16:00/i);
+   let focused=false;hours.focus=()=>{focused=true};
+   field('reviewTrial').onclick();
+   assert.ok(focused);
+   assert.equal(execute('activeSection'),'client');
+   const original=hours.value;
+   hours.value='Lunes de 9 a 14';form.oninput();
+   assert.match(status.textContent,/sin guardar/i);
+   assert.equal(app.window.location.href,url);
+   assert.deepEqual(Array.from(data),before);
+   hours.value=original;form.oninput();
+   assert.match(status.textContent,/sin huecos/i);
+  });
   test('Desde tarifas se prueba el taller sin abrir el correo ni trasladar la consulta móvil',()=>{
    const before=Array.from(data),url=app.window.location.href;
    const notice=html.split('id="beforeSignup"')[1].split('id="plans"')[0];
@@ -2402,6 +2420,7 @@ test('Cliente detecta el horario externo antes del aviso y vuelve a comprobarlo 
    assert.deepEqual(Array.from(data),before);
    setHours('Lunes a viernes de 9 a 18');
    execute("show('demo')");
+   assert.match(field('trialAgenda').textContent,/Hay huecos para simular/);
    assert.equal(review.hidden,true);
    assert.equal(field('agendaBox').hidden,false);
    assert.ok(field('slot').children.some(o=>o.value==='Lunes 09:00'));
@@ -2499,6 +2518,7 @@ test('Cliente detecta el horario externo antes del aviso y vuelve a comprobarlo 
     assert.match(field('configStatus').textContent,/temporal/);
     assert.match(execute("createAppointment('Lunes 09:00')"),/temporal/i);
     assert.match(execute('offerAgenda()'),/temporal/i);
+    assert.match(field('trialAgenda').textContent,/temporal/i);
     assert.equal(field('slot').disabled,true);
     assert.equal(field('bookBtn').disabled,true);
     for(const panel of ['clientBookings','adminBookings']){

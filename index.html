@@ -161,7 +161,9 @@ nav .draftCount:not([hidden]){display:block;font-size:12px;line-height:1.3;margi
 <div class="notice" id="beforeSignup">
 <strong>Demo con citas simuladas, sin alta ni cobros.</strong>
 <p>Prueba el taller de ejemplo antes de elegir un plan. Es una demo independiente. La conversación de la demo móvil no se transfiere. Usa solo datos ficticios.</p>
-<button type="button" class="secondary" id="tryBeforeSignup" aria-haspopup="dialog" aria-controls="workshopWidget">Probar el widget del taller sin alta</button>
+<p id="trialAgenda" role="status" aria-atomic="true"></p>
+<button type="button" class="secondary" id="reviewTrial" aria-controls="client">Revisar el taller en Cliente</button>
+<button type="button" class="secondary" id="tryBeforeSignup" aria-describedby="trialAgenda" aria-haspopup="dialog" aria-controls="workshopWidget">Probar el widget del taller sin alta</button>
 <p>Al elegir un plan se prepara un borrador en tu aplicación de correo. Solo se envía si pulsas «Enviar» allí. Si la aplicación no se abre, puedes copiar el mensaje.</p>
 <p>Antes del alta, confirma la disponibilidad, las funciones incluidas y cómo se instalaría el asistente en tu web. No incluyas datos de clientes ni de pago. La consulta no inicia la prueba.</p>
 </div>
@@ -543,7 +545,32 @@ el('config').onsubmit=e=>{e.preventDefault();const candidate=Object.fromEntries(
  if(!ok&&!configTemporary)configBeforeTemporary=cfg;
  cfg=candidate;configTemporary=!ok;fillConfigForm();render({refreshBookings:false});el('botname').textContent=cfg.name;el('configStatus').textContent=ok?'Configuración guardada en este navegador.':'Configuración temporal; almacenamiento no disponible.'};let issue='',booking=0,car='',motor='',pending='';
 const failedCancellations=new WeakSet();
+// La entrada desde tarifas no debe exponer el nombre, las horas ni las citas.
+function updateTrialAgenda(){
+ const status=el('trialAgenda'),review=el('reviewTrial');
+ const blocked=agendaBlocked||agendaStale;
+ const hours=workshopHours();
+ const message=blocked?'No se puede comprobar la agenda simulada. Revísala en Cliente.':
+  configTemporary?'Configuración temporal. Guarda el taller en Cliente antes de simular una cita.':
+  !validConfig(cfg)?'Faltan datos del taller ficticio. Completa la configuración en Cliente.':
+  configNeedsWarning?'Hay cambios sin guardar. El widget usa la configuración anterior.':
+  !hours?'Horario sin reconocer. Corrígelo en Cliente para simular una cita.':
+  !availableSlots(hours).length?'Sin huecos de ejemplo. Revisa el horario o las citas simuladas en Cliente.':
+  'Hay huecos para simular una cita. En el widget escribe «Quiero cita». No se reserva una hora real.';
+ if(status.textContent!==message)status.textContent=message;
+ review.textContent=blocked?'Revisar la agenda en Cliente':'Revisar el taller en Cliente';
+}
+el('reviewTrial').onclick=()=>{
+ show('client',false,false);
+ if(agendaBlocked||agendaStale)return focusAgenda('client');
+ const fields=el('config').elements;
+ const key=configKeys.find(k=>!fields[k].value.trim())||
+  configKeys.find(k=>fields[k].value!==cfg[k])||'hours';
+ fields[key].focus?.();
+ fields[key].scrollIntoView?.({block:'center'});
+};
 function updateSchedulePreview(){
+ updateTrialAgenda();
  const preview=el('schedulePreview');
  if(agendaBlocked||agendaStale){preview.textContent=agendaUnavailable;return}
  if(!validConfig(cfg)){preview.textContent=configUnavailable;return}
@@ -637,6 +664,7 @@ el('reviewWorkshopHours').onclick=()=>{
 };
 let agendaWorkshopName=cfg.name;
 function renderAgenda({returning=false}={}){
+ updateTrialAgenda();
  const renamed=agendaWorkshopName!==cfg.name;
  agendaWorkshopName=cfg.name;
  const visit=lastDemoVisit();
@@ -1435,6 +1463,7 @@ function restoreSection(){
  const hash=window.location.hash||'';
  if(hash==='#tarifas'){
   show('home',true,false);
+  updateTrialAgenda();
   const plans=el('tarifas');
   plans.setAttribute('aria-describedby','beforeSignup');
   plans.tabIndex=-1;

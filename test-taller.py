@@ -55,7 +55,7 @@ def check_structure(html, mobile_html):
     dom.feed(html)
     dom.close()
     required = """
-        config configStatus previewWorkshop tryBeforeSignup workshopWidget botname question
+        config configStatus trialAgenda reviewTrial previewWorkshop tryBeforeSignup workshopWidget botname question
         chat messages sendChat agendaForm agendaBox slot bookBtn viewDemoBookings closeWorkshop
         clientBookings adminBookings tarifas beforeSignup plans
         lastDemoVisit lastVisitTime clientLastVisit adminLastVisit
@@ -73,7 +73,7 @@ def check_structure(html, mobile_html):
             if dom.controls[form, key] != 1:
                 raise ValueError(f"Revisar {key} en #{form}")
     for button, target in (
-        ("previewWorkshop", "workshopWidget"), ("tryBeforeSignup", "workshopWidget"),
+        ("reviewTrial", "client"), ("previewWorkshop", "workshopWidget"), ("tryBeforeSignup", "workshopWidget"),
         ("clientLastVisit", "clientBookings"), ("adminLastVisit", "adminBookings"),
     ):
         if dom.buttons.get(button) != target:
@@ -146,7 +146,9 @@ def run(browser, width, height, html, mobile_html):
         expect(find("#tryBeforeSignup")).to_be_focused()
         expect(find("#contactPlan")).to_be_hidden()
         expect(page).to_have_url(URL + "#tarifas")
-        find('nav [aria-controls="client"]').click()
+        expect(find("#trialAgenda")).to_contain_text("Hay huecos para simular")
+        find("#reviewTrial").click()
+        expect(find('#config [name="hours"]')).to_be_focused()
         check_width("#config")
         for key, value in {"name": NAME, "hours": HOURS, "services": "Revisión",
                            "contact": "Solo demostración"}.items():
@@ -205,6 +207,7 @@ def run(browser, width, height, html, mobile_html):
         expect(page).to_have_url(URL + "#tarifas")
         expect(find("#tarifas")).to_be_focused()
         check_width("#beforeSignup")
+        expect(find("#trialAgenda")).to_contain_text("Sin huecos de ejemplo")
         expect(find("#beforeSignup")).to_contain_text("sin alta ni cobros")
         expect(find("#beforeSignup")).to_contain_text("La consulta no inicia la prueba")
         check_width("#plans")
