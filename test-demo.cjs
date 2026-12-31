@@ -2057,9 +2057,8 @@ test('Cliente detecta el horario externo antes del aviso y vuelve a comprobarlo 
   execute("storageSyncIconia({key:'iconia_appointments'})");
   assert.equal(field('lastDemoVisit').hidden,true);
  });
- test('Límite de la demo local: dos perfiles independientes pueden simular el mismo turno',()=>{
-  const config=JSON.stringify({name:'Taller ficticio',hours:'Martes de 15 a 18',services:'Revisión',contact:'Ejemplo'});
-  function profile(){
+  function workshopProfile(){
+   const config=JSON.stringify({name:'Taller ficticio',hours:'Martes de 15 a 18',services:'Revisión',contact:'Ejemplo'});
    const data=new Map([['iconia_config',config]]);
    const nodes={},field=id=>nodes[id]??=new Element();
    const app=vm.createContext({
@@ -2070,9 +2069,44 @@ test('Cliente detecta el horario externo antes del aviso y vuelve a comprobarlo 
    const execute=code=>vm.runInContext(code,app);
    execute(html.match(/<script>([\s\S]*?)<\/script>/)[1]);
    execute('offerAgenda()');
-   return {data,field,execute};
+   return {data,field,execute,storage:app.localStorage};
   }
-  const first=profile();
+ test('El widget comprueba la identidad de la cita después de guardar y no repite la escritura',()=>{
+  for(const mode of ['sustituida','ilegible','otra hora']){
+   const {field,execute,data,storage}=workshopProfile();
+   let writes=0;
+   const read=storage.getItem;
+   storage.setItem=(key,value)=>{
+    writes++;
+    const rows=JSON.parse(value);
+    if(mode==='sustituida')rows[0].id='otra-solicitud';
+    if(mode==='ilegible')storage.getItem=()=>{throw Error('lectura simulada')};
+    if(mode==='otra hora')rows.push({...rows[0],slot:'Lunes 09:00',id:'otra-solicitud'});
+    data.set(key,JSON.stringify(rows));
+   };
+   field('slot').value='Martes 16:00';field('slot').onchange();
+   field('agendaForm').onsubmit({preventDefault(){}});
+   const result=field('messages').children.at(-1).textContent;
+   if(mode==='otra hora'){
+    assert.match(result,/SIMULADA guardada/);
+    assert.equal(execute('appointments.length'),2);
+   }else{
+    assert.match(result,/no se pudo confirmar/i);
+    assert.equal(field('agendaStatus').textContent,result);
+    assert.equal(field('agendaBox').hidden,false);
+    assert.equal(field('bookBtn').disabled,true);
+    assert.equal(field('lastDemoVisit').hidden,true);
+   }
+   storage.getItem=read;
+   execute("show('client')");
+   assert.equal(execute('availableSlots().length'),0);
+   assert.equal(field('clientBookings').childElementCount,mode==='otra hora'?2:1);
+   assert.equal(writes,1);
+   assert.equal(JSON.parse(data.get('iconia_appointments'))[0].id==='otra-solicitud',mode==='sustituida');
+  }
+ });
+ test('Límite de la demo local: dos perfiles independientes pueden simular el mismo turno',()=>{
+  const first=workshopProfile();
   function simulate({field,execute,data}){
    assert.equal(execute('appointments.length'),0);
    assert.deepEqual(Array.from(execute('availableSlots()')),['Martes 16:00']);
@@ -2087,7 +2121,7 @@ test('Cliente detecta el horario externo antes del aviso y vuelve a comprobarlo 
    }
   }
   simulate(first);
-  const second=profile();
+  const second=workshopProfile();
   assert.equal(second.data.has('iconia_appointments'),false);
   simulate(second);
   assert.equal(first.execute('appointments.length'),1);

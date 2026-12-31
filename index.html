@@ -756,7 +756,17 @@ function createAppointment(slot){
   el('agendaStatus').textContent=warning;
   return warning;
  }
- appointments=next;
+ // Otra pestaña puede haber cambiado la agenda. Una segunda lectura no es un bloqueo.
+ const stored=readDemoAgenda();
+ agendaBlocked=!validStoredAgenda(stored);
+ if(!agendaBlocked)appointments=stored;
+ const matches=agendaBlocked?[]:stored.filter(item=>item.id===record.id);
+ if(matches.length!==1||matches[0].slot!==slot||matches[0].status!=='pendiente'){
+  const warning='No se pudo confirmar la cita simulada. Revisa la agenda en Cliente antes de volver a intentarlo.';
+  renderAgenda();
+  el('agendaStatus').textContent=warning;
+  return warning;
+ }
  lastVisitId=record.id;
  booking=0;
  renderAgenda();
