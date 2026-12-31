@@ -2468,6 +2468,37 @@ test('Cliente detecta el horario externo antes del aviso y vuelve a comprobarlo 
    setHours('Lunes a viernes, 9:00–18:00');
    assert.equal(execute('availableSlots().length'),5);
   });
+  test('Una configuración temporal no deja citas en el horario equivocado al recargar',()=>{
+   const before=Array.from(data),write=app.localStorage.setItem;
+   app.localStorage.setItem=(key,value)=>{
+    if(key==='iconia_config')throw Error('Fallo simulado de configuración');
+    write(key,value);
+   };
+   try{
+    setHours('Lunes de 9 a 14');
+    assert.match(field('configStatus').textContent,/temporal/);
+    assert.match(execute("createAppointment('Lunes 09:00')"),/temporal/i);
+    assert.match(execute('offerAgenda()'),/temporal/i);
+    assert.equal(field('slot').disabled,true);
+    assert.equal(field('bookBtn').disabled,true);
+    for(const panel of ['clientBookings','adminBookings']){
+     const controls=field(panel).children[0].children;
+     const select=controls.at(-4);
+     select.value='Lunes 09:00';select.onchange();
+     assert.equal(controls.at(-3).disabled,true);
+     controls.at(-3).onclick();
+     assert.match(controls.at(-2).textContent,/temporal/i);
+    }
+    assert.deepEqual(Array.from(data),before);
+   }finally{
+    app.localStorage.setItem=write;
+   }
+   submit('config');
+   assert.equal(field('slot').disabled,false);
+   assert.equal(field('clientBookings').children[0].children.at(-3).disabled,false);
+   assert.equal(data.get('iconia_appointments'),new Map(before).get('iconia_appointments'));
+   setHours(JSON.parse(new Map(before).get('iconia_config')).hours);
+  });
   test('Una pestaña con horario desactualizado no añade ni mueve citas simuladas',()=>{
    const before=data.get('iconia_appointments'),config=data.get('iconia_config');
    const controls=field('clientBookings').children[0].children;
