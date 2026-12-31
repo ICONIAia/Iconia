@@ -2020,6 +2020,42 @@ test('Cliente detecta el horario externo antes del aviso y vuelve a comprobarlo 
   get('configStatus').textContent='';
  }
 });
+ test('Una configuración incompleta bloquea turnos hasta reparar el taller sin perder citas',()=>{
+  const existing={slot:'Lunes 09:00',vehicle:'Demo',reason:'Ejemplo',status:'pendiente'};
+  const valid={name:'Taller ficticio',hours:'Lunes de 9 a 14',services:'Revisión',contact:'Ejemplo'};
+  for(const broken of [JSON.stringify({...valid,contact:'  '}),JSON.stringify({...valid,name:''}),
+                       JSON.stringify({...valid,services:null}),JSON.stringify({...valid,hours:[valid.hours]}),'null','{']){
+   const nodes={},field=id=>nodes[id]??=new Element();
+   const data=new Map([['iconia_config',broken],['iconia_appointments',JSON.stringify([existing])]]);
+   const app=vm.createContext({
+    document:{getElementById:field,createElement:()=>new Element(),querySelectorAll:()=>[]},
+    window:{location:{hash:'#/client'},addEventListener(){},removeEventListener(){}},
+    localStorage:{getItem:k=>data.get(k),setItem:(k,v)=>data.set(k,v)},
+    FormData:function(form){return Object.entries(form.elements).map(([k,f])=>[k,f.value])},
+    confirm:()=>true,navigator:{},console
+   });
+   const execute=code=>vm.runInContext(code,app);
+   execute(html.match(/<script>([\s\S]*?)<\/script>/)[1]);
+   assert.match(execute("show('demo');offerAgenda()"),/configuración.*Cliente/i);
+   assert.equal(field('slot').disabled,true);
+   assert.equal(execute('availableSlots().length'),0);
+   assert.match(execute("createAppointment('Lunes 11:30')"),/configuración.*Cliente/i);
+   assert.equal(data.get('iconia_config'),broken);
+   execute("show('client')");
+   const form=field('config');
+   for(const [k,v] of Object.entries(valid))form.elements[k].value=v;
+   form.oninput();form.onsubmit({target:form,preventDefault(){}});
+   assert.deepEqual(field('slot').children.map(o=>o.value),['','Lunes 11:30']);
+   for(const panel of ['clientBookings','adminBookings']){
+    assert.match(field(panel+'Summary').textContent,/Horarios libres: 1/);
+   }
+   data.set('iconia_config',broken);
+   assert.match(execute("createAppointment('Lunes 11:30')"),/configuración.*Cliente/i);
+   execute("storageSyncIconia({key:'iconia_config'})");
+   assert.equal(field('slot').disabled,true);
+   assert.equal(data.get('iconia_appointments'),JSON.stringify([existing]));
+  }
+ });
  test('Una agenda dañada al abrir la demo no ofrece citas ni bloquea los paneles',()=>{
   const existing={slot:'Lunes 09:00',vehicle:'Demo',reason:'Ejemplo',status:'pendiente'};
   for(const broken of ['[null]','{','null','{}',JSON.stringify([existing,existing]),'error']){
