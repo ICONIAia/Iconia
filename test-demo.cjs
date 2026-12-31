@@ -2057,8 +2057,8 @@ test('Cliente detecta el horario externo antes del aviso y vuelve a comprobarlo 
   execute("storageSyncIconia({key:'iconia_appointments'})");
   assert.equal(field('lastDemoVisit').hidden,true);
  });
-  function workshopProfile(){
-   const config=JSON.stringify({name:'Taller ficticio',hours:'Martes de 15 a 18',services:'Revisión',contact:'Ejemplo'});
+  function workshopProfile(hours='Martes de 15 a 18'){
+   const config=JSON.stringify({name:'Taller ficticio',hours,services:'Revisión',contact:'Ejemplo'});
    const data=new Map([['iconia_config',config]]);
    const nodes={},field=id=>nodes[id]??=new Element();
    const app=vm.createContext({
@@ -2071,6 +2071,29 @@ test('Cliente detecta el horario externo antes del aviso y vuelve a comprobarlo 
    execute('offerAgenda()');
    return {data,field,execute,storage:app.localStorage};
   }
+ test('Una segunda cita del widget conserva solo las propuestas de hora aún libres en ambos paneles',()=>{
+  const {execute,field,data}=workshopProfile('Lunes a viernes, 9:00–18:00');
+  const key='iconia_appointments';
+  data.set(key,JSON.stringify([{id:'demo',created:'2026-01-01T10:00:00Z',slot:'Lunes 09:00',vehicle:'Demo',reason:'Ejemplo',status:'pendiente'}]));
+  execute("storageSyncIconia({key:'iconia_appointments'})");
+  const row=panel=>field(panel+'Bookings').children.find(r=>r.children[0]?.textContent.startsWith('Lunes 09:00'));
+  const propose=(panel,time)=>{
+   const select=row(panel).children.at(-4);
+   select.value=time;
+   select.onchange();
+  };
+  propose('client','Viernes 12:00');
+  propose('admin','Martes 16:00');
+  execute('offerAgenda()');
+  field('slot').value='Martes 16:00';
+  field('slot').onchange();
+  field('agendaForm').onsubmit({preventDefault(){}});
+  assert.deepEqual(JSON.parse(data.get(key)).map(a=>a.slot),['Lunes 09:00','Martes 16:00']);
+  execute("show('admin')");
+  assert.equal(row('client').children.at(-4).value,'Viernes 12:00');
+  assert.match(row('admin').children.at(-2).textContent,/ya no está libre/);
+  assert.equal(row('admin').children.at(-3).disabled,true);
+ });
  test('El widget comprueba la identidad de la cita después de guardar y no repite la escritura',()=>{
   for(const mode of ['sustituida','ilegible','otra hora']){
    const {field,execute,data,storage}=workshopProfile();
