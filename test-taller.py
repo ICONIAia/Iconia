@@ -37,7 +37,7 @@ def check_structure(html):
     dom.feed(html)
     dom.close()
     required = """
-        config configStatus previewWorkshop workshopWidget botname question
+        config configStatus previewWorkshop tryBeforeSignup workshopWidget botname question
         messages sendChat agendaBox slot bookBtn viewDemoBookings
         clientBookings adminBookings tarifas beforeSignup plans
         lastDemoVisit lastVisitTime clientLastVisit adminLastVisit
@@ -66,8 +66,15 @@ def run(browser, width, height, html):
         request = route.request
         if request.method == "GET" and request.url.split("#")[0] == URL:
             route.fulfill(content_type="text/html; charset=utf-8", body=html)
-        elif request.url == URL + "movil/icon-192.png" and request.method == "GET":
-            route.fulfill(content_type="image/png", body=(ROOT / "movil/icon-192.png").read_bytes())
+        elif request.method == "GET" and request.url.split("#")[0] == URL + "movil/":
+            route.fulfill(content_type="text/html; charset=utf-8",
+                          body=(ROOT / "movil/index.html").read_text(encoding="utf-8"))
+        elif request.method == "GET" and request.url in (
+            URL + "movil/icon-192.png", URL + "movil/icon-180.png", URL + "movil/app.webmanifest"
+        ):
+            asset = ROOT / "movil" / request.url.split("/")[-1]
+            mime = "image/png" if asset.suffix == ".png" else "application/manifest+json"
+            route.fulfill(content_type=mime, body=asset.read_bytes())
         else:
             errors.append("Petición no prevista")
             route.abort()
@@ -87,7 +94,19 @@ def run(browser, width, height, html):
             if page.evaluate("document.documentElement.scrollWidth > innerWidth + 1"):
                 raise AssertionError(f"Página demasiado ancha a {width}px")
 
-        page.goto(URL)
+        page.goto(URL + "movil/#/restaurante")
+        expect(find("#sector")).to_have_value("2")
+        find('a[href="../#tarifas"]').click()
+        expect(page).to_have_url(URL + "#tarifas")
+        check_width("#beforeSignup")
+        expect(find("#contactPlan")).to_be_hidden()
+        find("#tryBeforeSignup").click()
+        check_width("#workshopWidget")
+        expect(find("#workshopWidget #botname")).to_have_text("Taller Demo")
+        find("#closeWorkshop").click()
+        expect(find("#tryBeforeSignup")).to_be_focused()
+        expect(find("#contactPlan")).to_be_hidden()
+        expect(page).to_have_url(URL + "#tarifas")
         find('nav [aria-controls="client"]').click()
         check_width("#config")
         for key, value in {"name": NAME, "hours": HOURS, "services": "Revisión",

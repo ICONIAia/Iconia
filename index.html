@@ -160,6 +160,8 @@ nav .draftCount:not([hidden]){display:block;font-size:12px;line-height:1.3;margi
 <div class="pricing" id="tarifas"><h2>Planes mensuales</h2><p>7 días de prueba cuando el servicio esté operativo.<br>Sin tarjeta ni renovación automática.</p></div>
 <div class="notice" id="beforeSignup">
 <strong>Demo con citas simuladas, sin alta ni cobros.</strong>
+<p>Prueba el taller de ejemplo antes de elegir un plan. Es una demo independiente. La conversación de la demo móvil no se transfiere. Usa solo datos ficticios.</p>
+<button type="button" class="secondary" id="tryBeforeSignup" aria-haspopup="dialog" aria-controls="workshopWidget">Probar el widget del taller sin alta</button>
 <p>Al elegir un plan se prepara un borrador en tu aplicación de correo. Solo se envía si pulsas «Enviar» allí. Si la aplicación no se abre, puedes copiar el mensaje.</p>
 <p>Antes del alta, confirma la disponibilidad, las funciones incluidas y cómo se instalaría el asistente en tu web. No incluyas datos de clientes ni de pago. La consulta no inicia la prueba.</p>
 </div>
@@ -312,13 +314,16 @@ function closeWorkshopPreview(){
 }
 workshopWidget.onclose=restoreWorkshop;
 el('closeWorkshop').onclick=closeWorkshopPreview;
-el('previewWorkshop').onclick=()=>{
+function openWorkshopPreview(event){
  if(typeof workshopWidget.showModal!=='function')return show('demo');
+ event?.currentTarget?.focus({preventScroll:true});
  workshopWidget.showModal();
  workshopWidget.append(el('workshopPanel'));
  prepareWorkshop();
  workshopWidget.scrollTop=0;
-};
+}
+el('previewWorkshop').onclick=openWorkshopPreview;
+el('tryBeforeSignup').onclick=openWorkshopPreview;
 function prepareWorkshop(){
  updateWorkshopHeader();
  checkInitialAgenda();

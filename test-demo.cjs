@@ -2303,6 +2303,22 @@ test('Cliente detecta el horario externo antes del aviso y vuelve a comprobarlo 
     assert.deepEqual(Array.from(data),before);
    }
   });
+  test('Desde tarifas se prueba el taller sin abrir el correo ni trasladar la consulta móvil',()=>{
+   const before=Array.from(data),url=app.window.location.href;
+   const notice=html.split('id="beforeSignup"')[1].split('id="plans"')[0];
+   assert.match(notice,/id="tryBeforeSignup"[^>]+aria-controls="workshopWidget"/);
+   assert.match(notice,/no se transfiere/i);
+   app.window.location.hash='#tarifas';execute('restoreSection()');
+   field('tryBeforeSignup').onclick();
+   assert.equal(widget.open,true);
+   assert.equal(panel.parentNode,widget);
+   assert.equal(field('botname').textContent,'Taller de ejemplo');
+   field('closeWorkshop').onclick();
+   assert.equal(widget.open,false);
+   assert.equal(app.window.location.hash,'#tarifas');
+   assert.equal(app.window.location.href,url);
+   assert.deepEqual(Array.from(data),before);
+  });
   test('Widget y paneles llevan a tarifas sin enviar datos y permiten volver a la agenda',()=>{
    const before=Array.from(data),url=app.window.location.href;
    for(const id of ['viewDemoBookingsPlans','clientBookingsPlans','adminBookingsPlans']){
