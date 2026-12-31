@@ -2057,6 +2057,43 @@ test('Cliente detecta el horario externo antes del aviso y vuelve a comprobarlo 
   execute("storageSyncIconia({key:'iconia_appointments'})");
   assert.equal(field('lastDemoVisit').hidden,true);
  });
+ test('Límite de la demo local: dos perfiles independientes pueden simular el mismo turno',()=>{
+  const config=JSON.stringify({name:'Taller ficticio',hours:'Martes de 15 a 18',services:'Revisión',contact:'Ejemplo'});
+  function profile(){
+   const data=new Map([['iconia_config',config]]);
+   const nodes={},field=id=>nodes[id]??=new Element();
+   const app=vm.createContext({
+    document:{getElementById:field,createElement:()=>new Element(),querySelectorAll:()=>[]},
+    window:{location:{hash:'#/demo'},addEventListener(){},removeEventListener(){}},
+    localStorage:{getItem:k=>data.get(k),setItem:(k,v)=>data.set(k,v)},navigator:{},console
+   });
+   const execute=code=>vm.runInContext(code,app);
+   execute(html.match(/<script>([\s\S]*?)<\/script>/)[1]);
+   execute('offerAgenda()');
+   return {data,field,execute};
+  }
+  const first=profile();
+  function simulate({field,execute,data}){
+   assert.equal(execute('appointments.length'),0);
+   assert.deepEqual(Array.from(execute('availableSlots()')),['Martes 16:00']);
+   field('slot').value='Martes 16:00';field('slot').onchange();
+   field('agendaForm').onsubmit({preventDefault(){}});
+   assert.match(field('messages').children.at(-1).textContent,/SIMULADA guardada/);
+   assert.equal(JSON.parse(data.get('iconia_appointments')).length,1);
+   assert.equal(execute('availableSlots().length'),0);
+   for(const panel of ['client','admin']){
+    execute("show('"+panel+"')");
+    assert.equal(field(panel+'Bookings').childElementCount,1);
+   }
+  }
+  simulate(first);
+  const second=profile();
+  assert.equal(second.data.has('iconia_appointments'),false);
+  simulate(second);
+  assert.equal(first.execute('appointments.length'),1);
+  assert.match(html,/id="localAgendaScope">[^<]*otro navegador/i);
+  assert.match(html,/id="bookBtn" aria-describedby="localAgendaScope"/);
+ });
  test('Cliente no restaura un horario retirado ni sobrescribe campos incompletos sin revisión',()=>{
   const key='iconia_config';
   const workshop={name:'Taller ficticio',hours:'Martes de 15 a 18',services:'Diagnóstico',contact:'Ejemplo'};

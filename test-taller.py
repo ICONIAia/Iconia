@@ -56,7 +56,7 @@ def check_structure(html, mobile_html):
     dom.close()
     required = """
         config configStatus trialAgenda reviewTrial previewWorkshop tryBeforeSignup workshopWidget botname question
-        chat messages sendChat agendaForm agendaBox slot bookBtn viewDemoBookings closeWorkshop
+        chat messages sendChat agendaForm agendaBox localAgendaScope slot bookBtn viewDemoBookings closeWorkshop
         clientBookings adminBookings tarifas beforeSignup plans
         lastDemoVisit lastVisitTime clientLastVisit adminLastVisit
     """
@@ -190,6 +190,9 @@ def run(browser, width, height, html, mobile_html):
         finally:
             other.close()
         find("#slot").select_option(value=SLOT)
+        expect(find("#localAgendaScope")).to_be_visible()
+        expect(find("#localAgendaScope")).to_contain_text("otro navegador")
+        expect(find("#bookBtn")).to_have_attribute("aria-describedby", "localAgendaScope")
         find("#bookBtn").click()
         expect(find("#messages")).to_contain_text("Solicitud SIMULADA guardada para " + SLOT)
         for panel in ("client", "admin"):
@@ -206,6 +209,21 @@ def run(browser, width, height, html, mobile_html):
             check_width("#" + panel + "Bookings")
             expect(find("#" + panel + "Bookings .record")).to_have_count(1)
             expect(find("#" + panel + "Bookings .record")).to_contain_text(SLOT + " · SIMULADA")
+        # Otro perfil empieza sin la configuración ni la cita de este navegador.
+        separate = browser.new_context(offline=True, service_workers="block",
+                                       viewport={"width": width, "height": height},
+                                       is_mobile=mobile, has_touch=mobile)
+        try:
+            separate.route("**/*", serve)
+            fresh = separate.new_page()
+            fresh.on("pageerror", lambda _: errors.append("Error de JavaScript en otro perfil"))
+            fresh.goto(URL + "#/client")
+            expect(fresh.locator('#config [name="name"]')).to_have_value("Taller Demo")
+            expect(fresh.locator("#clientBookings .record")).to_have_count(0)
+            fresh.goto(URL + "#tarifas")
+            expect(fresh.locator("#trialAgenda")).to_contain_text("Hay huecos para simular")
+        finally:
+            separate.close()
         find("#adminBookingsPlans").click()
         expect(page).to_have_url(URL + "#tarifas")
         expect(find("#tarifas")).to_be_focused()
