@@ -2004,6 +2004,21 @@ test('Restaurante móvil distingue comensales, horarios y contacto',()=>{
    assert.ok(!field('slot').children.some(o=>o.value===existing.slot));
    assert.equal(field('clientBookings').childElementCount,1);
    assert.equal(field('adminBookings').childElementCount,1);
+   // La misma avería puede llegar mientras ya se está eligiendo una hora.
+   raw=broken;
+   execute("storageSyncIconia({key:'iconia_appointments',newValue:'dato'})");
+   assert.equal(field('slot').disabled,true);
+   assert.equal(field('bookBtn').disabled,true);
+   assert.match(field('agendaStatus').textContent,/Agenda simulada no disponible/);
+   assert.equal(execute('appointments.length'),1);
+   assert.equal(execute('availableSlots().length'),0);
+   assert.match(execute('offerAgenda()'),/Agenda simulada no disponible/);
+   raw=JSON.stringify([existing]);
+   execute("storageSyncIconia({key:'iconia_appointments',newValue:'dato'})");
+   assert.equal(field('slot').disabled,false);
+   assert.ok(!field('slot').children.some(o=>o.value===existing.slot));
+   assert.equal(field('clientBookings').childElementCount,1);
+   assert.equal(field('adminBookings').childElementCount,1);
    assert.equal(writes,0);
   }
  });

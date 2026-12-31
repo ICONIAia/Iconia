@@ -385,11 +385,12 @@ function readDemoAgenda(){
  }catch{latest=null}
  return latest;
 }
-let agendaBlocked=true;
+let agendaBlocked=true,agendaStale=false;
 function checkInitialAgenda(){
  if(!agendaBlocked)return;
  const saved=readDemoAgenda();
  agendaBlocked=!validStoredAgenda(saved);
+ if(!agendaBlocked)agendaStale=false;
  appointments=agendaBlocked?[]:saved;
 }
 checkInitialAgenda();
@@ -501,7 +502,7 @@ el('config').onsubmit=e=>{e.preventDefault();const candidate=Object.fromEntries(
 const failedCancellations=new WeakSet();
 function updateSchedulePreview(){
  const preview=el('schedulePreview');
- if(agendaBlocked){preview.textContent=agendaUnavailable;return}
+ if(agendaBlocked||agendaStale){preview.textContent=agendaUnavailable;return}
  const value=el('config').elements.hours.value.trim();
  const hours=workshopHours(value);
  const free=availableSlots(hours);
@@ -541,7 +542,7 @@ function workshopHours(hoursText=cfg.hours){
   return ranges.some(([start,stop])=>at>=start&&at<stop);
  });
 }
-function availableSlots(hours=workshopHours()){return agendaBlocked?[]:(hours??[]).filter(s=>!appointments.some(a=>a.slot===s&&a.status==='pendiente'))}
+function availableSlots(hours=workshopHours(),preserveDrafts=false){return agendaBlocked||(agendaStale&&!preserveDrafts)?[]:(hours??[]).filter(s=>!appointments.some(a=>a.slot===s&&a.status==='pendiente'))}
 function focusAgenda(panel){
  const title=el(panel+'AgendaTitle');
  title.focus?.({preventScroll:true});
@@ -599,14 +600,15 @@ function renderAgenda({returning=false}={}){
   !previous||booking!==2?priorNotice:available.includes(previous)?
   'Se ha actualizado la agenda simulada. Vuelve a elegir una hora.':
   'La hora elegida ya no está libre en la demo. Elige otra.';
- if(agendaBlocked)status.textContent=agendaUnavailable;
+ if(agendaStale)status.textContent='Agenda simulada no disponible. Actualiza la agenda en Cliente antes de elegir hora.';
+ else if(agendaBlocked)status.textContent=agendaUnavailable;
  else if(suggestion)status.textContent+=suggestion;
  select.onchange=()=>{
   updateBookingButton();
   if(!button.disabled||keep)status.textContent='';
  };
 }
-function offerAgenda(){booking=2;el('agendaBox').hidden=false;renderAgenda();return agendaBlocked?agendaUnavailable:'Selecciona un horario de ejemplo en la agenda que aparece debajo. No es disponibilidad real.'}
+function offerAgenda(){booking=2;el('agendaBox').hidden=false;renderAgenda();return agendaStale?el('agendaStatus').textContent:agendaBlocked?agendaUnavailable:'Selecciona un horario de ejemplo en la agenda que aparece debajo. No es disponibilidad real.'}
 // El evento storage de otra pestaña puede seguir en cola al confirmar.
 function workshopChangeNotice(){
  if(configTemporary)return '';
@@ -629,6 +631,7 @@ function createAppointment(slot){
   return warning;
  }
  agendaBlocked=false;
+ agendaStale=false;
  appointments=latest;
  if(!availableSlots().includes(slot)){
   renderAgenda();
@@ -797,7 +800,8 @@ function renderBookings(target){
    warning.focus?.();
    return;
   }
-  if(JSON.stringify(saved)!==JSON.stringify(appointments)){
+  if(agendaStale||JSON.stringify(saved)!==JSON.stringify(appointments)){
+   agendaStale=false;
    carryBookingDrafts(appointments,saved);
    appointments=saved;
    render();
@@ -829,7 +833,7 @@ function renderBookings(target){
   start.hidden=true;
   return new Map();
  }
- const hours=workshopHours(),free=availableSlots(hours);
+ const hours=workshopHours(),free=availableSlots(hours,true);
  const weekSlots=slots.filter(slot=>hours?.includes(slot)||appointments.some(a=>a.slot===slot&&a.status==='pendiente'));
  const pending=appointments.filter(a=>a.status==='pendiente').length;
  const cancelled=appointments.filter(a=>a.status==='cancelada').length;
@@ -1290,12 +1294,9 @@ function storageSyncIconia(e){if(!['iconia_config','iconia_leads','iconia_appoin
  // Los borradores de horario se asocian a cada objeto de cita en ambos paneles.
  const refreshBookings=e.key==='iconia_appointments'||e.key===null;
  if(refreshBookings){
-  let saved;
-  try{
-   const raw=localStorage.getItem('iconia_appointments');
-   saved=raw==null?[]:JSON.parse(raw);
-  }catch{saved=null}
-  if(validStoredAgenda(saved)){
+  const saved=readDemoAgenda();
+  agendaStale=!validStoredAgenda(saved);
+  if(!agendaStale){
    const previous=appointments;
    appointments=saved;
    if(e.key==='iconia_appointments'&&e.newValue!==null)carryBookingDrafts(previous,appointments);
