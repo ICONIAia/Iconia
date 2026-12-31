@@ -85,7 +85,7 @@ def check_structure(html, mobile_html):
         raise ValueError("Revisar el selector móvil y el enlace directo a tarifas")
     if dom.hrefs.count("./movil/#/restaurante") != 1:
         raise ValueError("Falta el acceso a la demo de restaurante")
-    for key in ("viewDemoBookingsPlans", "clientBookingsPlans", "adminBookingsPlans"):
+    for key in ("returnToTrial", "viewDemoBookingsPlans", "clientBookingsPlans", "adminBookingsPlans"):
         if dom.ids[key] != 1 or dom.links.get(key) != "#tarifas":
             raise ValueError(f"Enlace interno incorrecto en #{key}")
 
@@ -155,8 +155,11 @@ def run(browser, width, height, html, mobile_html):
             find(f'#config [name="{key}"]').fill(value)
         find('#config button[type="submit"]').click()
         expect(find("#configStatus")).to_contain_text("Configuración guardada")
-        find('nav [aria-controls="home"]').click()
-        find("#previewWorkshop").click()
+        find("#returnToTrial").click()
+        expect(page).to_have_url(URL + "#tarifas")
+        expect(find("#tarifas")).to_be_focused()
+        expect(find("#contactPlan")).to_be_hidden()
+        find("#tryBeforeSignup").click()
         check_width("#workshopWidget")
         expect(find("#workshopWidget #botname")).to_have_text(NAME)
         for message in ("Horario", "Quiero cita", "No sé"):
