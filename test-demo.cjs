@@ -2020,6 +2020,43 @@ test('Cliente detecta el horario externo antes del aviso y vuelve a comprobarlo 
   get('configStatus').textContent='';
  }
 });
+ test('La última cita simulada se localiza por identidad en los dos paneles',()=>{
+  let focused;
+  const nodes={},field=id=>nodes[id]??=new Element(),data=new Map();
+  const app=vm.createContext({
+   document:{getElementById:field,createElement:()=>Object.assign(new Element(),{focus(){focused=this}}),querySelectorAll:()=>[]},
+   window:{location:{hash:'#/demo'},addEventListener(){},removeEventListener(){}},
+   localStorage:{getItem:k=>data.get(k),setItem:(k,v)=>data.set(k,v)},navigator:{},console
+  });
+  const execute=code=>vm.runInContext(code,app);
+  execute(html.match(/<script>([\s\S]*?)<\/script>/)[1]);
+  assert.equal(field('lastDemoVisit').hidden,true);
+  execute("createAppointment('Lunes 09:00');createAppointment('Martes 16:00')");
+  const key='iconia_appointments',saved=JSON.parse(data.get(key));
+  assert.equal(saved.length,2);
+  assert.equal(field('lastDemoVisit').hidden,false);
+  for(const panel of ['client','admin']){
+   const target=panel+'Bookings';
+   field(target+'Filter').value='cancelada';
+   field(target+'Search').value='sin coincidencia';
+   const before=data.get(key);
+   field(panel+'LastVisit').onclick();
+   assert.equal(app.window.location.hash,'#/'+panel);
+   assert.equal(focused.textContent,saved[1].slot+' · SIMULADA');
+   assert.ok(field(target).children.some(row=>!row.hidden&&row.children[0]===focused));
+   assert.equal(data.get(key),before);
+   execute("show('demo')");
+   saved[1].slot='Viernes 12:00';
+   data.set(key,JSON.stringify(saved));
+   execute("storageSyncIconia({key:'iconia_appointments'})");
+   assert.match(field('lastVisitTime').textContent,/Viernes 12:00/);
+  }
+  saved[1].status='cancelada';
+  saved.push({...saved[1],id:'otra',status:'pendiente'});
+  data.set(key,JSON.stringify(saved));
+  execute("storageSyncIconia({key:'iconia_appointments'})");
+  assert.equal(field('lastDemoVisit').hidden,true);
+ });
  test('Una configuración incompleta bloquea turnos hasta reparar el taller sin perder citas',()=>{
   const existing={slot:'Lunes 09:00',vehicle:'Demo',reason:'Ejemplo',status:'pendiente'};
   const valid={name:'Taller ficticio',hours:'Lunes de 9 a 14',services:'Revisión',contact:'Ejemplo'};

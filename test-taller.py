@@ -40,6 +40,7 @@ def check_structure(html):
         config configStatus previewWorkshop workshopWidget botname question
         messages sendChat agendaBox slot bookBtn viewDemoBookings
         clientBookings adminBookings tarifas beforeSignup plans
+        lastDemoVisit lastVisitTime clientLastVisit adminLastVisit
     """
     for key in required.split():
         if dom.ids[key] != 1:
@@ -110,11 +111,16 @@ def run(browser, width, height, html):
         check_width("#workshopWidget")
         find("#bookBtn").click()
         expect(find("#messages")).to_contain_text("Solicitud SIMULADA guardada para " + SLOT)
-        find("#viewDemoBookings").click()
-        expect(find("#workshopWidget")).to_be_hidden()
         for panel in ("client", "admin"):
             if panel == "admin":
-                find('nav [aria-controls="admin"]').click()
+                find('nav [aria-controls="home"]').click()
+                find("#previewWorkshop").click()
+            check_width("#lastDemoVisit")
+            expect(find("#lastVisitTime")).to_contain_text(SLOT)
+            find("#" + panel + "LastVisit").click()
+            expect(find("#workshopWidget")).to_be_hidden()
+            expect(find("#" + panel + "Bookings .record strong")).to_be_focused()
+            if panel == "admin":
                 page.reload()
             check_width("#" + panel + "Bookings")
             expect(find("#" + panel + "Bookings .record")).to_have_count(1)

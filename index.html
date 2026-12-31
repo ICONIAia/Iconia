@@ -169,6 +169,12 @@ nav .draftCount:not([hidden]){display:block;font-size:12px;line-height:1.3;margi
 <p id="workshopChanged" hidden>Ha cambiado la configuración del taller. Las respuestas anteriores pueden estar desactualizadas. Para consultar los datos actuales desde el principio, pulsa «Nueva conversación».</p>
 </div><div class="notice">Taller ficticio. No introduzcas matrículas, teléfonos, nombres reales ni otros datos personales. La orientación no sustituye una inspección profesional.</div><p><small>La IA local es opcional, experimental y requiere descargar un modelo grande. Puede no funcionar en móviles. Las citas y consultas de seguridad se gestionan con reglas verificables.</small></p><div class="row"><button id="enableAI" type="button">Activar IA local</button><button id="resetChat" class="secondary" type="button">Nueva conversación</button></div><p id="aiStatus" role="status">Modo programado · sin IA generativa activa</p><div id="messages" aria-live="polite"></div><div id="examples" style="display:flex;flex-wrap:wrap;gap:6px;margin:12px 0"></div><form id="chat"><input id="question" aria-label="Tu mensaje" placeholder="Describe qué le ocurre al coche" maxlength="500" required><button id="sendChat">Enviar</button></form><div id="agendaBox" class="record" hidden><h3>Agenda de demostración</h3><p>Horarios ficticios. No se comunica ninguna reserva al taller.</p><p id="agendaHours"></p><form id="agendaForm"><label>Escoge un hueco de ejemplo<select id="slot" aria-describedby="agendaStatus" required></select></label><button id="bookBtn">Guardar solicitud simulada</button></form><p id="agendaStatus" role="status"></p>
 <button type="button" class="secondary" id="reviewWorkshopHours" aria-controls="config" hidden>Revisar el horario en Cliente</button></div>
+<div id="lastDemoVisit" hidden>
+<p id="lastVisitTime" role="status"></p>
+<div class="row">
+<button type="button" id="clientLastVisit" aria-describedby="lastVisitTime" aria-controls="clientBookings">Ver esta cita en Cliente</button>
+<button type="button" id="adminLastVisit" aria-describedby="lastVisitTime" aria-controls="adminBookings">Ver esta cita en Administración</button>
+</div></div>
 <button type="button" class="secondary" id="viewDemoBookings" aria-controls="clientBookings" hidden>Ver todas las citas simuladas en Cliente</button>
 <a class="comparePlans" id="viewDemoBookingsPlans" href="#tarifas" hidden>Comparar planes sin iniciar el alta</a></div></section><section id="client" hidden><div class="card"><h2>Panel de cliente · demo</h2><p class="notice">Configuración local y editable, sin cuenta de usuario ni sincronización. No introduzcas información real.</p>
 <p>Esta demo usa un único taller en este navegador. Cambiar su nombre conserva la agenda y las solicitudes. No crea una cuenta para otra empresa.</p>
@@ -338,11 +344,13 @@ function show(id,fromHistory=false,focusHeading=true){
  });
  document.title='IconIA · '+sectionTitles[id];
  window.scrollTo?.(0,0);
- if(id==='admin'||id==='client')render();if(id==='demo')prepareWorkshop();
+ const panels=id==='admin'||id==='client'?render():undefined;
+ if(id==='demo')prepareWorkshop();
  if(heading){
   heading.tabIndex=-1;
   heading.focus({preventScroll:true});
  }
+ return panels;
 }
 function msg(t,me=false){let d=document.createElement('div');d.className='msg'+(me?' me':'');d.textContent=t;el('messages').append(d);d.scrollIntoView({block:'nearest'})}const contactEmail='mioaragheorghe9@gmail.com';
 function wantsContact(raw){
@@ -581,6 +589,29 @@ function focusAgenda(panel){
 for(const panel of ['client','admin']){
  el(panel+'AgendaShortcut').onclick=()=>focusAgenda(panel);
 }
+// Referencia de esta sesión. El turno puede cambiar o asignarse a otra cita.
+let lastVisitId;
+function lastDemoVisit(){
+ if(!lastVisitId||agendaBlocked||agendaStale)return;
+ const matches=appointments.filter(a=>a.id===lastVisitId);
+ if(matches.length===1&&matches[0].status==='pendiente')return matches[0];
+}
+for(const panel of ['client','admin']){
+ el(panel+'LastVisit').onclick=()=>{
+  const visit=lastDemoVisit();
+  if(!visit)return;
+  const target=panel+'Bookings';
+  const match=show(panel,false,false)?.[target]?.get(visit.slot);
+  if(!match||match.record.id!==lastVisitId)return focusAgenda(panel);
+  if(match.row.hidden){
+   const filter=el(target+'Filter'),search=el(target+'Search');
+   if(filter.value==='cancelada'){filter.value='';filter.onchange()}
+   if(match.row.hidden){search.value='';search.oninput()}
+  }
+  match.title.focus({preventScroll:true});
+  match.title.scrollIntoView({block:'center'});
+ };
+}
 el('viewDemoBookings').onclick=()=>{
  el('clientBookingsFilter').value='';
  el('clientBookingsSearch').value='';
@@ -599,6 +630,9 @@ el('reviewWorkshopHours').onclick=()=>{
  hours.scrollIntoView?.({block:'center'});
 };
 function renderAgenda({returning=false}={}){
+ const visit=lastDemoVisit();
+ el('lastDemoVisit').hidden=!visit;
+ el('lastVisitTime').textContent=visit?'Última solicitud simulada de esta sesión · '+visit.slot:'';
  el('viewDemoBookings').hidden=appointments.length===0;
  el('viewDemoBookingsPlans').hidden=appointments.length===0;
  const select=el('slot'),button=el('bookBtn'),status=el('agendaStatus');
@@ -682,6 +716,7 @@ function createAppointment(slot){
   return warning;
  }
  appointments=next;
+ lastVisitId=record.id;
  booking=0;
  renderAgenda();
  el('agendaBox').hidden=true;
