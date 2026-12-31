@@ -1,0 +1,151 @@
+"""python test-taller.py [--estructura]
+
+Sin servidor ni correo. La ejecución completa requiere Playwright para Python
+y Chromium de Playwright ya instalados. --estructura solo valida el HTML.
+"""
+import argparse
+from collections import Counter
+from html.parser import HTMLParser
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent
+URL = "https://taller.invalid/Iconia/"
+NAME = "Taller ficticio 171"
+HOURS = "Martes de 15 a 18"
+SLOT = "Martes 16:00"
+
+
+class Structure(HTMLParser):
+    def __init__(self):
+        super().__init__()
+        self.ids = Counter()
+        self.controls = set()
+        self.links = {}
+
+    def handle_starttag(self, tag, attrs):
+        attrs = dict(attrs)
+        if "id" in attrs:
+            self.ids[attrs["id"]] += 1
+        if tag in ("input", "textarea"):
+            self.controls.add(attrs.get("name"))
+        if tag == "a":
+            self.links[attrs.get("id")] = attrs.get("href")
+
+
+def check_structure(html):
+    dom = Structure()
+    dom.feed(html)
+    dom.close()
+    required = """
+        config configStatus previewWorkshop workshopWidget botname question
+        messages sendChat agendaBox slot bookBtn viewDemoBookings
+        clientBookings adminBookings tarifas plans
+    """
+    for key in required.split():
+        if dom.ids[key] != 1:
+            raise ValueError(f"Se esperaba un único elemento #{key}")
+    if not {"name", "hours", "services", "contact"} <= dom.controls:
+        raise ValueError("Configuración incompleta")
+    for key in ("viewDemoBookingsPlans", "clientBookingsPlans", "adminBookingsPlans"):
+        if dom.ids[key] != 1 or dom.links.get(key) != "#tarifas":
+            raise ValueError(f"Enlace interno incorrecto en #{key}")
+
+
+def run(browser, width, height, html):
+    from playwright.sync_api import expect
+
+    mobile = width < 600
+    context = browser.new_context(
+        viewport={"width": width, "height": height}, is_mobile=mobile,
+        has_touch=mobile, service_workers="block", offline=True,
+    )
+    errors = []
+
+    def serve(route):
+        request = route.request
+        if request.method == "GET" and request.url.split("#")[0] == URL:
+            route.fulfill(content_type="text/html; charset=utf-8", body=html)
+        elif request.url == URL + "movil/icon-192.png" and request.method == "GET":
+            route.fulfill(content_type="image/png", body=(ROOT / "movil/icon-192.png").read_bytes())
+        else:
+            errors.append("Petición no prevista")
+            route.abort()
+
+    try:
+        context.route("**/*", serve)
+        page = context.new_page()
+        page.on("pageerror", lambda _: errors.append("Error de JavaScript"))
+        page.set_default_timeout(5000)
+        find = page.locator
+
+        def check_width(selector):
+            box = find(selector)
+            expect(box).to_be_visible()
+            if box.evaluate("e => e.scrollWidth > e.clientWidth + 1"):
+                raise AssertionError(f"Desbordamiento en {selector} a {width}px")
+            if page.evaluate("document.documentElement.scrollWidth > innerWidth + 1"):
+                raise AssertionError(f"Página demasiado ancha a {width}px")
+
+        page.goto(URL)
+        find('nav [aria-controls="client"]').click()
+        check_width("#config")
+        for key, value in {"name": NAME, "hours": HOURS, "services": "Revisión",
+                           "contact": "Solo demostración"}.items():
+            find(f'#config [name="{key}"]').fill(value)
+        find('#config button[type="submit"]').click()
+        expect(find("#configStatus")).to_contain_text("Configuración guardada")
+        find('nav [aria-controls="home"]').click()
+        find("#previewWorkshop").click()
+        check_width("#workshopWidget")
+        expect(find("#workshopWidget #botname")).to_have_text(NAME)
+        for message in ("Horario", "Quiero cita", "No sé"):
+            find("#question").fill(message)
+            find("#sendChat").click()
+            expect(find("#sendChat")).to_be_enabled()
+            if message == "Horario":
+                expect(find("#messages")).to_contain_text(HOURS)
+        expect(find("#agendaBox")).to_be_visible()
+        expect(find("#slot option")).to_have_count(2)
+        find("#slot").select_option(value=SLOT)
+        check_width("#workshopWidget")
+        find("#bookBtn").click()
+        expect(find("#messages")).to_contain_text("Solicitud SIMULADA guardada para " + SLOT)
+        find("#viewDemoBookings").click()
+        expect(find("#workshopWidget")).to_be_hidden()
+        for panel in ("client", "admin"):
+            if panel == "admin":
+                find('nav [aria-controls="admin"]').click()
+                page.reload()
+            check_width("#" + panel + "Bookings")
+            expect(find("#" + panel + "Bookings .record")).to_have_count(1)
+            expect(find("#" + panel + "Bookings .record")).to_contain_text(SLOT + " · SIMULADA")
+        find("#adminBookingsPlans").click()
+        expect(page).to_have_url(URL + "#tarifas")
+        expect(find("#tarifas")).to_be_focused()
+        check_width("#plans")
+        expect(find("#plans .card")).to_have_count(3)
+        for price in (15, 25, 50):
+            expect(find("#plans")).to_contain_text(f"{price} €/mes")
+        if errors or len(context.pages) != 1:
+            raise AssertionError(errors or "Ventana inesperada")
+        print(f"Recorrido simulado correcto a {width} × {height}")
+    finally:
+        context.close()
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--estructura", action="store_true")
+    args = parser.parse_args()
+    source = (ROOT / "index.html").read_text(encoding="utf-8")
+    check_structure(source)
+    print("Estructura HTML correcta. Navegador aún sin comprobar.")
+    if not args.estructura:
+        from playwright.sync_api import sync_playwright
+        with sync_playwright() as pw:
+            chromium = pw.chromium.launch()
+            try:
+                for size in [(375, 812), (1366, 768)]:
+                    run(chromium, *size, source)
+            finally:
+                chromium.close()
