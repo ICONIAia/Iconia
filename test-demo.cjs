@@ -2255,6 +2255,26 @@ test('Cliente detecta el horario externo antes del aviso y vuelve a comprobarlo 
    assert.equal(saved.length,1);
    assert.equal(saved[0].slot,'Martes 16:00');
   });
+  test('Al recargar se conserva la cita del widget en los dos paneles y el turno sigue ocupado',()=>{
+   const before=Array.from(data);
+   for(const panel of ['client','admin']){
+    const nodes={},node=id=>nodes[id]??=new Element();
+    const fresh=vm.createContext({
+     document:{getElementById:node,createElement:()=>new Element(),querySelectorAll:()=>[]},
+     window:{location:{hash:'#/'+panel},addEventListener(){},removeEventListener(){}},
+     localStorage:app.localStorage,navigator:{},console
+    });
+    vm.runInContext(html.match(/<script>([\s\S]*?)<\/script>/)[1],fresh);
+    const list=node(panel+'Bookings');
+    assert.equal(list.childElementCount,1);
+    assert.equal(list.children[0].children[0].textContent,'Martes 16:00 · SIMULADA');
+    vm.runInContext("show('demo');offerAgenda()",fresh);
+    assert.equal(node('botname').textContent,'Taller de ejemplo');
+    assert.equal(node('slot').disabled,true);
+    assert.equal(vm.runInContext('availableSlots().length',fresh),0);
+    assert.deepEqual(Array.from(data),before);
+   }
+  });
   test('Taller ficticio: configuración, consulta, cita en ambos paneles y solicitud sin alta',()=>{
    assert.equal(field('botname').textContent,'Taller de ejemplo');
    assert.match(field('messages').children.at(-1).textContent,/SIMULADA/);
@@ -2461,6 +2481,22 @@ test('Cliente detecta el horario externo antes del aviso y vuelve a comprobarlo 
    assert.equal(execute('appointments.length'),1);
    assert.equal(data.get('iconia_appointments'),before);
    data.set('iconia_config',config);
+  });
+  test('Si desaparece la configuración en otra pestaña se detienen los cambios de turno',()=>{
+   const before=data.get('iconia_appointments'),config=data.get('iconia_config');
+   const controls=field('clientBookings').children[0].children;
+   const select=controls.at(-4);
+   select.value='Lunes 09:00';select.onchange();
+   data.delete('iconia_config');
+   try{
+    controls.at(-3).onclick();
+    assert.match(controls.at(-2).textContent,/nombre del taller ha cambiado/);
+    assert.match(execute("createAppointment('Lunes 09:00')"),/nombre del taller ha cambiado/);
+    assert.equal(data.get('iconia_appointments'),before);
+    assert.equal(data.has('iconia_config'),false);
+   }finally{
+    data.set('iconia_config',config);
+   }
   });
   test('Cambiar el nombre no crea otra empresa y cancelar conserva el borrador y la agenda',()=>{
    const before=Array.from(data),name=form.elements.name;

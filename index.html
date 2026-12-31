@@ -683,9 +683,9 @@ function offerAgenda(){booking=2;el('agendaBox').hidden=false;renderAgenda();ret
 function workshopChangeNotice(){
  if(!validConfig(cfg))return configUnavailable;
  if(configTemporary)return '';
- const saved=readWorkshopConfig(null);
- if(saved&&!validConfig(saved))return configUnavailable;
- if(!saved)return '';
+ // Si otra pestaña retiró el ajuste, compara con el taller que verá al recargar.
+ const saved=readWorkshopConfig();
+ if(!validConfig(saved))return configUnavailable;
  if(saved.name!==cfg.name)return 'El nombre del taller ha cambiado. Revisa el negocio de ejemplo antes de continuar.';
  return saved.hours!==cfg.hours?'El horario ha cambiado. Revisa los huecos de ejemplo antes de continuar.':'';
 }
