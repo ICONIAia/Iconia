@@ -939,6 +939,25 @@ function renderBookings(target){
   summary.tabIndex=-1;
   summary.focus?.();
  };
+ // Una escritura correcta no garantiza que siga visible al volver a leer.
+ function verifyAgendaChange(record,field,previous,action){
+  const saved=readDemoAgenda();
+  if(JSON.stringify(saved)===JSON.stringify(appointments))return true;
+  record[field]=previous;
+  agendaStale=!validStoredAgenda(saved);
+  if(!agendaStale){
+   carryBookingDrafts(appointments,saved);
+   appointments=saved;
+  }
+  render();
+  renderAgenda();
+  warning.textContent='No se pudo confirmar '+action+' de la cita simulada. '+
+   (agendaStale?'Conservamos la vista anterior. Actualiza la agenda antes de continuar.':
+    'La agenda cambió al guardar. Revisa los horarios actuales antes de repetir la acción.');
+  conflict.hidden=false;
+  warning.focus?.();
+  return false;
+ }
  function canApplyChange(record,action){
   const current=JSON.stringify(get('iconia_appointments',null));
   if(version===current&&appointments.includes(record)&&record.status==='pendiente'){
@@ -1210,6 +1229,7 @@ function renderBookings(target){
    notices[notices.length-1].focus?.();
    return;
   }
+  if(!verifyAgendaChange(a,'status','pendiente','la cancelación'))return;
   failedCancellations.delete(a);
   render();renderAgenda();
   summary.textContent+=' Cita simulada cancelada · '+a.slot+'.'+
@@ -1296,6 +1316,7 @@ function renderBookings(target){
    feedback.textContent='No se pudo guardar el cambio. Se conserva el horario anterior. Vuelve a intentarlo.';
    return;
   }
+  if(!verifyAgendaChange(a,'slot',previous,'el cambio de hora'))return;
   failedCancellations.delete(a);
   const moved=render()[target].get(next);
   renderAgenda();

@@ -2071,6 +2071,42 @@ test('Cliente detecta el horario externo antes del aviso y vuelve a comprobarlo 
    execute('offerAgenda()');
    return {data,field,execute,storage:app.localStorage};
   }
+ for(const panel of ['clientBookings','adminBookings']){
+  for(const action of ['cancelar','mover'])test(panel+' comprueba la agenda tras '+action+' sin repetir la escritura',()=>{
+   for(const failure of ['sustitución','lectura']){
+    const {execute,field,data,storage}=workshopProfile('Lunes a viernes, 9:00–18:00');
+    const key='iconia_appointments';
+    const original={id:'demo',created:'2026-01-01T10:00:00Z',slot:'Lunes 09:00',vehicle:'Demo',reason:'Ejemplo',status:'pendiente'};
+    data.set(key,JSON.stringify([original]));
+    execute("confirm=()=>true;storageSyncIconia({key:'iconia_appointments'})");
+    let writes=0;
+    const read=storage.getItem;
+    storage.setItem=(k,v)=>{
+     writes++;
+     if(failure==='lectura')storage.getItem=k=>{if(k===key)throw Error('lectura simulada');return read(k)};
+     data.set(k,failure==='lectura'?v:JSON.stringify([{...original,slot:'Jueves 15:30'}]));
+    };
+    const row=field(panel).children[0];
+    if(action==='cancelar')row.children.find(b=>b.textContent==='Cancelar solicitud de ejemplo').onclick();
+    else{
+     const select=row.children.at(-4);
+     select.value='Martes 16:00';
+     select.onchange();
+     row.children.at(-3).onclick();
+    }
+    assert.equal(field(panel+'Conflict').hidden,false);
+    assert.match(field(panel+'ConflictText').textContent,/no se pudo confirmar/i);
+    assert.doesNotMatch(field(panel+'Summary').textContent,/Cambio simulado de|Cita simulada cancelada/i);
+    if(failure==='lectura')assert.equal(execute('availableSlots().length'),0);
+    else assert.equal(execute('appointments[0].slot'),'Jueves 15:30');
+    storage.getItem=read;
+    field(panel+'Refresh').onclick();
+    assert.equal(field(panel+'Conflict').hidden,true);
+    assert.equal(execute('JSON.stringify(appointments)'),data.get(key));
+    assert.equal(writes,1);
+   }
+  });
+ }
  test('Una segunda cita del widget conserva solo las propuestas de hora aún libres en ambos paneles',()=>{
   const {execute,field,data}=workshopProfile('Lunes a viernes, 9:00–18:00');
   const key='iconia_appointments';
