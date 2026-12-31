@@ -2205,6 +2205,26 @@ test('Cliente detecta el horario externo antes del aviso y vuelve a comprobarlo 
    assert.equal(execute('appointments.length'),0);
   });
   field('slot').value='Martes 16:00';field('slot').onchange();
+  test('El widget exige volver a elegir hora si otra pestaña renombra el taller',()=>{
+   const saved=data.get('iconia_config'),slot=field('slot');
+   const change=patch=>{
+    data.set('iconia_config',JSON.stringify({...JSON.parse(saved),...patch}));
+    execute("syncConfigForm({key:'iconia_config'})");
+   };
+   change({services:'Revisión de ejemplo'});
+   assert.equal(slot.value,'Martes 16:00');
+   change({name:'Otro nombre ficticio'});
+   assert.equal(field('botname').textContent,'Otro nombre ficticio');
+   assert.equal(slot.value,'');
+   assert.equal(field('bookBtn').disabled,true);
+   assert.match(field('agendaStatus').textContent,/nombre del taller/i);
+   submit('agendaForm');
+   assert.equal(data.has('iconia_appointments'),false);
+   change({});
+   slot.value='Martes 16:00';slot.onchange();
+   assert.equal(field('bookBtn').disabled,false);
+   assert.equal(field('agendaStatus').textContent,'');
+  });
   test('La demo no sobrescribe una agenda ilegible, incompleta o con turnos duplicados',()=>{
    const key='iconia_appointments',read=app.localStorage.getItem;
    const prior={slot:'Lunes 09:00',status:'pendiente',vehicle:'Demo',reason:'Ejemplo'};

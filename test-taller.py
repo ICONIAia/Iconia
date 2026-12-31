@@ -167,6 +167,24 @@ def run(browser, width, height, html, mobile_html):
         expect(find("#slot option")).to_have_count(2)
         find("#slot").select_option(value=SLOT)
         check_width("#workshopWidget")
+        # Una segunda pestaña cambia solo el nombre antes de confirmar la hora.
+        other = context.new_page()
+        try:
+            other.set_default_timeout(5000)
+            other.on("pageerror", lambda _: errors.append("Error de JavaScript en Cliente"))
+            other.goto(URL + "#/client")
+            name = other.locator('#config [name="name"]')
+            expect(name).to_have_value(NAME)
+            name.fill("Taller ficticio renombrado")
+            other.locator('#config button[type="submit"]').click()
+            expect(find("#botname")).to_have_text("Taller ficticio renombrado")
+            expect(find("#slot")).to_have_value("")
+            expect(find("#bookBtn")).to_be_disabled()
+            expect(find("#agendaStatus")).to_contain_text("nombre del taller")
+            check_width("#workshopWidget")
+        finally:
+            other.close()
+        find("#slot").select_option(value=SLOT)
         find("#bookBtn").click()
         expect(find("#messages")).to_contain_text("Solicitud SIMULADA guardada para " + SLOT)
         for panel in ("client", "admin"):

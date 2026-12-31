@@ -635,7 +635,10 @@ el('reviewWorkshopHours').onclick=()=>{
  hours.focus();
  hours.scrollIntoView?.({block:'center'});
 };
+let agendaWorkshopName=cfg.name;
 function renderAgenda({returning=false}={}){
+ const renamed=agendaWorkshopName!==cfg.name;
+ agendaWorkshopName=cfg.name;
  const visit=lastDemoVisit();
  el('lastDemoVisit').hidden=!visit;
  el('lastVisitTime').textContent=visit?'Última solicitud simulada de esta sesión · '+visit.slot:'';
@@ -656,7 +659,7 @@ function renderAgenda({returning=false}={}){
   option.value=slot;option.textContent=slot;select.append(option);
  }
  const resume=returning&&booking===2&&!el('agendaBox').hidden;
- const keep=resume&&!button.disabled&&available.includes(previous);
+ const keep=resume&&!renamed&&!button.disabled&&available.includes(previous);
  // Una actualización en segundo plano ya pudo vaciar la selección y explicar el motivo.
  const priorNotice=resume&&!previous&&!select.disabled?status.textContent:'';
  select.value=keep?previous:'';
@@ -674,6 +677,7 @@ function renderAgenda({returning=false}={}){
  else if(agendaBlocked)status.textContent=agendaUnavailable;
  else if(!validConfig(cfg))status.textContent=configUnavailable;
  else if(configTemporary)status.textContent=temporaryAgendaNotice;
+ else if(renamed&&previous&&booking===2&&available.length)status.textContent='Ha cambiado el nombre del taller. Revisa el nombre y vuelve a elegir una hora de ejemplo.';
  else if(suggestion)status.textContent+=suggestion;
  select.onchange=()=>{
   updateBookingButton();
@@ -1301,7 +1305,7 @@ function render({refreshBookings=true}={}){
   lastWeek=week;
   refreshBookings=true;
   renderAgenda({returning:true});
- }
+ }else if(agendaWorkshopName!==cfg.name)renderAgenda({returning:true});
  const summary=commercialSummary();el('commercialSummary').textContent=summary.total+' oportunidades ficticias · '+summary.interested+' interesadas · '+summary.potential+' €/mes de valor hipotético (no ingresos ni cobros).';el('count').textContent=leads.length+' solicitudes de interés ficticias · '+appointments.filter(a=>a.status==='pendiente').length+' citas simuladas pendientes · 0 cobros en esta demo';el('leads').replaceChildren();if(!leads.length)el('leads').textContent='No hay solicitudes de interés de ejemplo.';for(const l of leads){let d=document.createElement('p');d.textContent=l.business+' · '+(l.plan||'Sin plan')+' · SIMULADA ';const select=document.createElement('select');select.setAttribute('aria-label','Estado de oportunidad ficticia');for(const status of ['nuevo','contactado','interesado','descartado']){const o=document.createElement('option');o.value=status;o.textContent=status;select.append(o)}select.value=l.status||'nuevo';select.onchange=()=>{l.status=select.value;el('leadStatus').textContent=save('iconia_leads',leads)?'Estado guardado localmente.':'Estado temporal.'};d.append(select);const remove=document.createElement('button');remove.type='button';remove.className='secondary';remove.textContent='Eliminar oportunidad ficticia';remove.onclick=()=>{if(!confirm('¿Eliminar esta oportunidad de ejemplo?'))return;const next=leads.filter(item=>item!==l);if(!save('iconia_leads',next)){el('leadStatus').textContent='No se pudo guardar la eliminación.';return}leads=next;render();el('leadStatus').textContent='Oportunidad ficticia eliminada.'};d.append(remove);el('leads').append(d)}
  if(agendaBlocked)el('count').textContent=agendaUnavailable;
  if(!refreshBookings)return;
