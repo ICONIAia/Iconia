@@ -2057,6 +2057,33 @@ test('Restaurante móvil distingue comensales, horarios y contacto',()=>{
    for(const page of ['client','demo','admin'])assert.ok(guide.includes("show('"+page+"')"));
    assert.match(guide,/sin alta ni cobros/i);
   });
+  test('El acceso directo a tarifas explica el alta antes de elegir un plan',()=>{
+   const start=html.indexOf('id="tarifas"'),end=html.indexOf('id="plans"');
+   assert.ok(start>=0&&end>start);
+   const notice=html.slice(start,end);
+   assert.match(notice,/id="beforeSignup"/);
+   assert.match(notice,/sin alta ni cobros/i);
+   assert.match(notice,/solo se envía si/i);
+   assert.match(notice,/datos de clientes/i);
+   assert.doesNotMatch(notice,/<details| hidden|mailto:/);
+  });
+  test('Los tres planes preparan solo el borrador esperado en el navegador simulado',()=>{
+   const before=Array.from(data);
+   for(const [name,price] of [['Básico',15],['Profesional',25],['Premium',50]]){
+    execute('requestPlan('+JSON.stringify(name)+','+price+')');
+    const link=new URL(app.window.location.href);
+    assert.equal(link.protocol,'mailto:');
+    assert.deepEqual([...link.searchParams.keys()].sort(),['body','subject']);
+    assert.ok(link.searchParams.get('subject').includes(name));
+    const message=link.searchParams.get('body');
+    assert.ok(message.includes(name+' · '+price+' €/mes'));
+    assert.equal(message,field('planText').value);
+    assert.equal(field('openMail').href,link.href);
+    assert.doesNotMatch(decodeURIComponent(link.search),/Taller de ejemplo|Martes de 15 a 18|Martes 16:00|Quiero cita/i);
+    assert.equal(execute('leads.length'),0);
+    assert.deepEqual(Array.from(data),before);
+   }
+  });
   test('Widget y paneles llevan a tarifas sin enviar datos y permiten volver a la agenda',()=>{
    const before=Array.from(data),url=app.window.location.href;
    for(const id of ['viewDemoBookingsPlans','clientBookingsPlans','adminBookingsPlans']){

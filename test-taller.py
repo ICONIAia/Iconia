@@ -39,7 +39,7 @@ def check_structure(html):
     required = """
         config configStatus previewWorkshop workshopWidget botname question
         messages sendChat agendaBox slot bookBtn viewDemoBookings
-        clientBookings adminBookings tarifas plans
+        clientBookings adminBookings tarifas beforeSignup plans
     """
     for key in required.split():
         if dom.ids[key] != 1:
@@ -122,6 +122,9 @@ def run(browser, width, height, html):
         find("#adminBookingsPlans").click()
         expect(page).to_have_url(URL + "#tarifas")
         expect(find("#tarifas")).to_be_focused()
+        check_width("#beforeSignup")
+        expect(find("#beforeSignup")).to_contain_text("sin alta ni cobros")
+        expect(find("#beforeSignup")).to_contain_text("La consulta no inicia la prueba")
         check_width("#plans")
         expect(find("#plans .card")).to_have_count(3)
         for price in (15, 25, 50):
