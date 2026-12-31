@@ -596,9 +596,38 @@ function workshopChangeNotice(){
 }
 function createAppointment(slot){
  const notice=workshopChangeNotice();
- if(notice)return notice;
- const latest=get('iconia_appointments',appointments);if(Array.isArray(latest))appointments=latest;if(!availableSlots().includes(slot))return 'Ese hueco de ejemplo no está disponible. Elige otro.';const record={id:Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,7),slot,vehicle:(car+' '+motor).trim()||'Vehículo de ejemplo',reason:visitReason||issue||'Consulta general',status:'pendiente',created:new Date().toISOString()};appointments.push(record);const ok=save('iconia_appointments',appointments);booking=0;renderAgenda();el('agendaBox').hidden=true;return 'Solicitud SIMULADA guardada para '+slot+'. No es una reserva real'+(ok?'; queda registrada solo en este navegador.':'; solo queda en la memoria de esta sesión.')}
-el('agendaForm').onsubmit=e=>{e.preventDefault();if(busy||booking!==2||!el('slot').value)return;msg(createAppointment(el('slot').value));if(booking===2)renderAgenda()};
+ if(notice){
+  renderAgenda();
+  return notice;
+ }
+ const latest=get('iconia_appointments',appointments);
+ if(Array.isArray(latest))appointments=latest;
+ if(!availableSlots().includes(slot)){
+  renderAgenda();
+  return 'Ese hueco de ejemplo no está disponible. Elige otro.';
+ }
+ const record={id:Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,7),slot,vehicle:(car+' '+motor).trim()||'Vehículo de ejemplo',reason:visitReason||issue||'Consulta general',status:'pendiente',created:new Date().toISOString()};
+ const next=[...appointments,record];
+ if(!save('iconia_appointments',next)){
+  const warning='No se pudo guardar la cita simulada. Revisa el almacenamiento del navegador y vuelve a intentarlo.';
+  renderAgenda();
+  const select=el('slot');
+  select.value=slot;
+  select.onchange();
+  el('agendaStatus').textContent=warning;
+  return warning;
+ }
+ appointments=next;
+ booking=0;
+ renderAgenda();
+ el('agendaBox').hidden=true;
+ return 'Solicitud SIMULADA guardada para '+slot+'. No es una reserva real; queda registrada solo en este navegador.';
+}
+el('agendaForm').onsubmit=e=>{
+ e.preventDefault();
+ if(busy||booking!==2||!el('slot').value)return;
+ msg(createAppointment(el('slot').value));
+};
 function resetConversation(){session++;awaitingVisit=false;visitReason='';el('messages').replaceChildren();issue='';booking=0;car='';motor='';pending='';history=[];el('agendaBox').hidden=true;el('question').value='';examples();msg('¡Buenas! Soy el asistente del taller ficticio. ¿Qué coche tienes y qué síntomas notas? También puedes consultar servicios o solicitar una cita de ejemplo.')}
 el('resetChat').onclick=resetConversation;
 function safety(t){if(/sin frenos|no frena|frena mal|pedal (?:de freno )?(?:se hunde|al fondo|blando)|frenada deficiente|sobrecalent|temperatura (?:muy alta|en rojo)|(?:testigo|luz|aviso).{0,30}(?:rojo|roja).{0,25}aceite|aceite.{0,25}(?:rojo|roja)|presion de aceite|humo (?:del motor|del capo)|olor a quemado fuerte|fuga de combustible/.test(t))return 'Por seguridad, detén el vehículo cuando puedas hacerlo sin riesgo y apaga el motor. No sigas conduciendo; solicita asistencia profesional. No abras el circuito de refrigeración en caliente.';return ''}

@@ -2035,7 +2035,31 @@ test('Restaurante móvil distingue comensales, horarios y contacto',()=>{
    assert.equal(execute('appointments.length'),0);
   });
   field('slot').value='Martes 16:00';field('slot').onchange();
+  test('Un fallo de guardado deja libre el turno y permite reintentar desde el widget',()=>{
+   const before=Array.from(data),write=app.localStorage.setItem;
+   try{
+    app.localStorage.setItem=()=>{throw Error('quota')};
+    submit('agendaForm');
+    assert.match(field('messages').children.at(-1).textContent,/No se pudo guardar/);
+    assert.match(field('agendaStatus').textContent,/No se pudo guardar/);
+    assert.equal(field('agendaBox').hidden,false);
+    assert.equal(field('slot').value,'Martes 16:00');
+    assert.equal(field('bookBtn').disabled,false);
+    assert.equal(execute('appointments.length'),0);
+    assert.deepEqual(Array.from(execute('availableSlots()')),['Martes 16:00']);
+    assert.deepEqual(Array.from(data),before);
+   }finally{
+    app.localStorage.setItem=write;
+   }
+  });
   submit('agendaForm');
+  test('El reintento guarda una sola cita aunque se repita el envío',()=>{
+   submit('agendaForm');
+   assert.equal(field('agendaBox').hidden,true);
+   const saved=JSON.parse(data.get('iconia_appointments'));
+   assert.equal(saved.length,1);
+   assert.equal(saved[0].slot,'Martes 16:00');
+  });
   test('Taller ficticio: configuración, consulta, cita en ambos paneles y solicitud sin alta',()=>{
    assert.equal(field('botname').textContent,'Taller de ejemplo');
    assert.match(field('messages').children.at(-1).textContent,/SIMULADA/);
