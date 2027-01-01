@@ -2141,6 +2141,43 @@ test('Cliente detecta el horario externo antes del aviso y vuelve a comprobarlo 
   assert.match(row('admin').children.at(-2).textContent,/ya no está libre/);
   assert.equal(row('admin').children.at(-3).disabled,true);
  });
+ test('Una lectura tardía identifica la solicitud simulada sin reenviarla ni atribuirse otra cita',()=>{
+  for(const mode of ['propia','otra','cancelada','duplicada','otra fecha','otra pestaña']){
+   const {field,execute,data,storage}=workshopProfile('Lunes a viernes, 9:00–18:00');
+   const read=storage.getItem;
+   let writes=0;
+   storage.setItem=(key,value)=>{
+    writes++;
+    const rows=JSON.parse(value);
+    if(mode==='otra')rows[0].id='distinta';
+    if(mode==='cancelada')rows[0].status='cancelada';
+    if(mode==='duplicada')rows.push({...rows[0],slot:'Lunes 09:00'});
+    if(mode==='otra fecha')rows[0].created='2020-01-01T10:00:00Z';
+    data.set(key,JSON.stringify(rows));
+    storage.getItem=k=>{if(k===key)throw Error('lectura interrumpida');return read(k)};
+   };
+   const submit=()=>field('agendaForm').onsubmit({preventDefault(){}});
+   field('slot').value='Martes 16:00';
+   field('slot').onchange();
+   submit();
+   assert.equal(field('lastDemoVisit').hidden,true);
+   field('retryAgenda').onclick();
+   assert.equal(field('retryAgenda').hidden,false);
+   storage.getItem=read;
+   if(mode==='otra pestaña')execute("storageSyncIconia({key:'iconia_appointments'})");
+   else field('retryAgenda').onclick();
+   const found=mode==='propia'||mode==='otra pestaña';
+   assert.equal(field('lastDemoVisit').hidden,!found);
+   assert.equal(field('trialVisit').hidden,!found);
+   if(found){
+    assert.match(field('lastVisitTime').textContent,/simulada.*Martes 16:00.*no.*reenviar/i);
+    assert.equal(field('agendaBox').hidden,true);
+    assert.equal(execute('booking'),0);
+   }
+   submit();
+   assert.equal(writes,1);
+  }
+ });
  test('El widget comprueba la identidad de la cita después de guardar y no repite la escritura',()=>{
   for(const mode of ['sustituida','ilegible','otra hora']){
    const {field,execute,data,storage}=workshopProfile();

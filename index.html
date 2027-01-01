@@ -640,7 +640,22 @@ for(const panel of ['client','admin']){
  el(panel+'AgendaShortcut').onclick=()=>focusAgenda(panel);
 }
 // Referencia de esta sesión. El turno puede cambiar o asignarse a otra cita.
-let lastVisitId;
+let lastVisitId,unverifiedVisit;
+function recoverDemoVisit(){
+ if(!unverifiedVisit||agendaBlocked||agendaStale)return false;
+ const expected=unverifiedVisit;
+ unverifiedVisit=undefined;
+ const matches=appointments.filter(item=>item.id===expected.id);
+ if(matches.length!==1)return false;
+ const [visit]=matches;
+ if(visit.status!=='pendiente'||visit.created!==expected.created||visit.slot!==expected.slot)return false;
+ lastVisitId=visit.id;
+ if(booking===2){
+  booking=0;
+  el('agendaBox').hidden=true;
+ }
+ return true;
+}
 function lastDemoVisit(){
  if(!lastVisitId||agendaBlocked||agendaStale)return;
  const matches=appointments.filter(a=>a.id===lastVisitId);
@@ -686,10 +701,11 @@ function renderAgenda({returning=false}={}){
  updateTrialAgenda();
  const renamed=agendaWorkshopName!==cfg.name;
  agendaWorkshopName=cfg.name;
+ const recovered=recoverDemoVisit();
  const visit=lastDemoVisit();
  el('lastDemoVisit').hidden=!visit;
  el('trialVisit').hidden=!visit;
- el('lastVisitTime').textContent=visit?'Última solicitud simulada de esta sesión · '+visit.slot:'';
+ el('lastVisitTime').textContent=visit?'Última solicitud simulada de esta sesión · '+visit.slot+(recovered?' · Ya está guardada en este navegador. No hace falta reenviar.':''):'';
  el('viewDemoBookings').hidden=appointments.length===0;
  el('viewDemoBookingsPlans').hidden=appointments.length===0;
  const select=el('slot'),button=el('bookBtn'),status=el('agendaStatus');
@@ -732,6 +748,7 @@ function renderAgenda({returning=false}={}){
   updateBookingButton();
   if(!button.disabled||keep)status.textContent='';
  };
+ return recovered;
 }
 el('retryAgenda').onclick=()=>{
  const saved=readDemoAgenda();
@@ -745,7 +762,10 @@ el('retryAgenda').onclick=()=>{
  agendaBlocked=false;
  agendaStale=false;
  render();
- renderAgenda();
+ if(renderAgenda()){
+  el('clientLastVisit').focus?.();
+  return;
+ }
  if(select.disabled){
   status.tabIndex=-1;
   status.focus?.();
@@ -806,6 +826,9 @@ function createAppointment(slot){
   carryBookingDrafts(appointments,stored);
   appointments=stored;
  }
+ // Solo en esta sesión y sin copiar el vehículo ni el motivo.
+ unverifiedVisit=agendaBlocked?{id:record.id,created:record.created,slot}:undefined;
+ if(agendaBlocked)lastVisitId=undefined;
  const matches=agendaBlocked?[]:stored.filter(item=>item.id===record.id);
  if(matches.length!==1||matches[0].slot!==slot||matches[0].status!=='pendiente'){
   const warning='No se pudo confirmar la cita simulada. Revisa la agenda en Cliente antes de volver a intentarlo.';
