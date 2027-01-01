@@ -1,6 +1,7 @@
 """python test-taller.py [--pages | --estructura | --motor chromium|webkit]
 
 --resumen-en-vivo comprueba además el resumen comercial antes de recargar (#173).
+--sin-red usa Chromium y un servidor temporal en 127.0.0.1 solo para instalar la demo móvil.
 --pages compara la copia local con GitHub Pages mediante GET, sin formularios
 ni redirecciones. Los demás modos no consultan Pages. Sin correo. La ejecución completa requiere Playwright para Python
 y el motor elegido instalado. Para usar Chromium local, añade --chromium-local RUTA. --estructura valida el recorrido estático sin navegador.
@@ -128,6 +129,69 @@ def check_pages(root):
         print(f"/Iconia/{path}  {result}")
     if any(result != "OK" for result in results):
         raise SystemExit("Pages no coincide con la copia local o faltan recursos por verificar.")
+
+
+def check_offline(browser):
+    """Probar la instalación real sin servir la raíz del repositorio."""
+    from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+    from threading import Thread
+    from playwright.sync_api import expect
+
+    base = "/Iconia/movil/"
+    assets = {"index.html": "text/html; charset=utf-8", "sw.js": "text/javascript",
+              "app.webmanifest": "application/manifest+json",
+              **{f"icon-{size}.png": "image/png" for size in (180, 192, 512)}}
+    files = {base + name: (mime, (ROOT / "movil" / name).read_bytes())
+             for name, mime in assets.items()}
+    files[base] = files[base + "index.html"]
+
+    class Mobile(BaseHTTPRequestHandler):
+        def do_GET(self):
+            if self.path not in files:
+                self.send_error(404)
+                return
+            mime, data = files[self.path]
+            self.send_response(200)
+            self.send_header("Content-Type", mime)
+            self.send_header("Content-Length", str(len(data)))
+            self.end_headers()
+            self.wfile.write(data)
+
+        def log_message(self, *args):
+            pass
+
+    context = browser.new_context(viewport={"width": 375, "height": 812},
+                                  is_mobile=True, has_touch=True)
+    try:
+        page = context.new_page()
+        page.set_default_timeout(10000)
+        with ThreadingHTTPServer(("127.0.0.1", 0), Mobile) as server:
+            url = f"http://127.0.0.1:{server.server_port}{base}"
+            thread = Thread(target=server.serve_forever, daemon=True)
+            thread.start()
+            try:
+                page.goto(url + "#/restaurante")
+                page.wait_for_function("() => !!navigator.serviceWorker.controller")
+                page.locator("#install").click()
+                expect(page.locator("#offline")).to_contain_text("disponible sin conexión")
+            finally:
+                server.shutdown()
+                thread.join()
+        page.close()
+        context.set_offline(True)
+        for path in ("", "index.html"):
+            page = context.new_page()
+            response = page.goto(url + path + "#/restaurante", timeout=10000)
+            if not response or not response.ok or not response.from_service_worker:
+                raise AssertionError("El service worker no recuperó la demo móvil")
+            expect(page.locator("#sector")).to_have_value("2")
+            expect(page.locator("#chat")).to_contain_text("Negocio ficticio")
+            page.locator("#install").click()
+            expect(page.locator("#offline")).to_contain_text("disponible sin conexión")
+            page.close()
+        print("Demo móvil recuperada sin servidor por directorio e index.html")
+    finally:
+        context.close()
 
 
 def run(browser, width, height, html, mobile_html, live_summary=False):
@@ -377,8 +441,9 @@ if __name__ == "__main__":
     parser.add_argument("--chromium-local", type=Path, help="Ruta a Chromium instalado")
     parser.add_argument("--resumen-en-vivo", action="store_true",
                         help="Exige actualizar el resumen sin recargar (#173)")
+    mode.add_argument("--sin-red", action="store_true", help="Prueba de caché móvil en Chromium")
     args = parser.parse_args()
-    if args.resumen_en_vivo and (args.pages or args.estructura):
+    if args.resumen_en_vivo and (args.pages or args.estructura or args.sin_red):
         parser.error("--resumen-en-vivo requiere navegador")
     if args.chromium_local and (args.pages or args.estructura or args.motor != "chromium"):
         parser.error("--chromium-local solo se admite para la prueba de Chromium")
@@ -395,6 +460,9 @@ if __name__ == "__main__":
             executable = str(args.chromium_local.resolve()) if args.chromium_local else None
             browser = getattr(pw, args.motor).launch(executable_path=executable)
             try:
+                if args.sin_red:
+                    check_offline(browser)
+                    raise SystemExit(0)
                 for size in [(375, 812), (1366, 768)]:
                     run(browser, *size, source, mobile_source, args.resumen_en_vivo)
             finally:
