@@ -2205,6 +2205,44 @@ test('Cliente detecta el horario externo antes del aviso y vuelve a comprobarlo 
    assert.equal(writes,1);
   }
  });
+ test('Una segunda solicitud sin confirmar no enlaza a la cita anterior desde el widget ni tarifas',()=>{
+  for(const mode of ['sustituida','cancelada','ausente','confirmada']){
+   const {field,execute,data,storage}=workshopProfile('Lunes a viernes, 9:00–18:00');
+   const key='iconia_appointments';
+   const submit=slot=>{
+    field('slot').value=slot;
+    field('slot').onchange();
+    field('agendaForm').onsubmit({preventDefault(){}});
+   };
+   submit('Martes 16:00');
+   assert.match(field('lastVisitTime').textContent,/Martes 16:00/);
+   const first=JSON.parse(data.get(key))[0];
+   execute('offerAgenda()');
+   let writes=0;
+   storage.setItem=(k,v)=>{
+    assert.equal(k,key);
+    writes++;
+    const rows=JSON.parse(v);
+    if(mode==='sustituida')rows[1].id='otra';
+    if(mode==='cancelada')rows[1].status='cancelada';
+    if(mode==='ausente')rows.pop();
+    data.set(k,JSON.stringify(rows));
+   };
+   submit('Viernes 12:00');
+   const failed=mode!=='confirmada';
+   if(failed)assert.match(field('agendaStatus').textContent,/No se pudo confirmar/);
+   for(const refresh of [false,true]){
+    if(refresh)execute("storageSyncIconia({key:'iconia_appointments'})");
+    assert.equal(field('lastDemoVisit').hidden,failed);
+    assert.equal(field('trialVisit').hidden,failed);
+    if(failed)assert.equal(field('lastVisitTime').textContent,'');
+    else assert.match(field('lastVisitTime').textContent,/Viernes 12:00/);
+    assert.equal(field('viewDemoBookings').hidden,false);
+   }
+   assert.deepEqual(JSON.parse(data.get(key))[0],first);
+   assert.equal(writes,1);
+  }
+ });
  test('El widget comprueba la identidad de la cita después de guardar y no repite la escritura',()=>{
   for(const mode of ['sustituida','ilegible','otra hora','otra fecha']){
    const {field,execute,data,storage}=workshopProfile();

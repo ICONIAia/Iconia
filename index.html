@@ -866,8 +866,9 @@ function createAppointment(slot){
  }
  // Solo en esta sesión y sin copiar el vehículo ni el motivo.
  unverifiedVisit=agendaBlocked?{id:record.id,created:record.created,slot}:undefined;
- if(agendaBlocked)lastVisit=undefined;
  if(agendaBlocked||pendingVisit(stored,record)?.slot!==slot){
+  // Los accesos de la sesión no deben apuntar a una solicitud anterior.
+  lastVisit=undefined;
   const warning='No se pudo confirmar la cita simulada. Revisa la agenda en Cliente antes de volver a intentarlo.';
   renderAgenda();
   el('agendaStatus').textContent=warning;
