@@ -1,6 +1,7 @@
-"""python test-taller.py [--estructura | --motor chromium|webkit]
+"""python test-taller.py [--pages | --estructura | --motor chromium|webkit]
 
-Sin servidor ni correo. La ejecución completa requiere Playwright para Python
+--pages compara la copia local con GitHub Pages mediante GET, sin formularios
+ni redirecciones. Los demás modos no consultan Pages. Sin correo. La ejecución completa requiere Playwright para Python
 y el motor elegido instalado. --estructura valida el recorrido estático sin navegador.
 """
 import argparse
@@ -89,6 +90,43 @@ def check_structure(html, mobile_html):
     for key in ("returnToTrial", "viewDemoBookingsPlans", "clientBookingsPlans", "adminBookingsPlans"):
         if dom.ids[key] != 1 or dom.links.get(key) != "#tarifas":
             raise ValueError(f"Enlace interno incorrecto en #{key}")
+
+
+def check_pages(root):
+    """Verificar también los accesos por directorio usados desde el móvil."""
+    from concurrent.futures import ThreadPoolExecutor
+    from urllib.request import HTTPRedirectHandler, build_opener
+
+    class NoRedirect(HTTPRedirectHandler):
+        def redirect_request(self, *args):
+            return None
+
+    paths = ("", "index.html", "movil/", "movil/index.html", "movil/sw.js",
+             "movil/app.webmanifest", "movil/icon-180.png", "movil/icon-192.png",
+             "movil/icon-512.png")
+
+    def compare(path):
+        local = root / path
+        if not path or path.endswith("/"):
+            local = local / "index.html"
+        try:
+            expected = local.read_bytes()
+            url = "https://iconiaia.github.io/Iconia/" + path
+            with build_opener(NoRedirect()).open(url, timeout=15) as result:
+                if result.status != 200:
+                    return f"HTTP {result.status}"
+                if not expected or result.read(len(expected) + 1) != expected:
+                    return "contenido distinto o vacío"
+        except OSError as error:
+            return f"sin verificar ({getattr(error, 'code', type(error).__name__)})"
+        return "OK"
+
+    with ThreadPoolExecutor(max_workers=3) as pool:
+        results = list(pool.map(compare, paths))
+    for path, result in zip(paths, results):
+        print(f"/Iconia/{path}  {result}")
+    if any(result != "OK" for result in results):
+        raise SystemExit("Pages no coincide con la copia local o faltan recursos por verificar.")
 
 
 def run(browser, width, height, html, mobile_html):
@@ -260,9 +298,13 @@ def run(browser, width, height, html, mobile_html):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--pages", action="store_true")
     mode.add_argument("--estructura", action="store_true")
     mode.add_argument("--motor", choices=("chromium", "webkit"), default="chromium")
     args = parser.parse_args()
+    if args.pages:
+        check_pages(ROOT)
+        raise SystemExit(0)
     source = (ROOT / "index.html").read_text(encoding="utf-8")
     mobile_source = (ROOT / "movil/index.html").read_text(encoding="utf-8")
     check_structure(source, mobile_source)
