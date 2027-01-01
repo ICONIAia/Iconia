@@ -2,7 +2,7 @@
 
 --pages compara la copia local con GitHub Pages mediante GET, sin formularios
 ni redirecciones. Los demás modos no consultan Pages. Sin correo. La ejecución completa requiere Playwright para Python
-y el motor elegido instalado. --estructura valida el recorrido estático sin navegador.
+y el motor elegido instalado. Para usar Chromium local, añade --chromium-local RUTA. --estructura valida el recorrido estático sin navegador.
 """
 import argparse
 from collections import Counter
@@ -288,8 +288,14 @@ def run(browser, width, height, html, mobile_html):
         expect(find("#trialVisit")).to_be_hidden()
         check_width("#plans")
         expect(find("#plans .card")).to_have_count(3)
-        for price in (15, 25, 50):
-            expect(find("#plans")).to_contain_text(f"{price} €/mes")
+        for name, price in (("Básico", 15), ("Profesional", 25), ("Premium", 50)):
+            card = find("#plans .card").filter(has_text=name)
+            expect(card).to_contain_text(f"{price} €/mes")
+            button = card.get_by_role("button", name=f"Contratar por correo el plan {name}", exact=True)
+            # Comprueba que se puede pulsar sin ejecutar el manejador de correo.
+            button.click(trial=True)
+            expect(button).to_be_in_viewport()
+        expect(find("#contactPlan")).to_be_hidden()
         if errors or len(context.pages) != 1:
             raise AssertionError(errors or "Ventana inesperada")
         print(f"Recorrido simulado correcto a {width} × {height}")
@@ -303,7 +309,10 @@ if __name__ == "__main__":
     mode.add_argument("--pages", action="store_true")
     mode.add_argument("--estructura", action="store_true")
     mode.add_argument("--motor", choices=("chromium", "webkit"), default="chromium")
+    parser.add_argument("--chromium-local", type=Path, help="Ruta a Chromium instalado")
     args = parser.parse_args()
+    if args.chromium_local and (args.pages or args.estructura or args.motor != "chromium"):
+        parser.error("--chromium-local solo se admite para la prueba de Chromium")
     if args.pages:
         check_pages(ROOT)
         raise SystemExit(0)
@@ -314,7 +323,8 @@ if __name__ == "__main__":
     if not args.estructura:
         from playwright.sync_api import sync_playwright
         with sync_playwright() as pw:
-            browser = getattr(pw, args.motor).launch()
+            executable = str(args.chromium_local.resolve()) if args.chromium_local else None
+            browser = getattr(pw, args.motor).launch(executable_path=executable)
             try:
                 for size in [(375, 812), (1366, 768)]:
                     run(browser, *size, source, mobile_source)
