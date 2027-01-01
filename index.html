@@ -640,16 +640,21 @@ for(const panel of ['client','admin']){
  el(panel+'AgendaShortcut').onclick=()=>focusAgenda(panel);
 }
 // Referencia de esta sesión. El turno puede cambiar o asignarse a otra cita.
-let lastVisitId,unverifiedVisit;
+let lastVisit,unverifiedVisit;
+function pendingVisit(records,expected){
+ if(!expected)return;
+ const matches=records.filter(item=>item.id===expected.id);
+ if(matches.length!==1)return;
+ const [visit]=matches;
+ if(visit.status==='pendiente'&&visit.created===expected.created)return visit;
+}
 function recoverDemoVisit(){
  if(!unverifiedVisit||agendaBlocked||agendaStale)return false;
  const expected=unverifiedVisit;
  unverifiedVisit=undefined;
- const matches=appointments.filter(item=>item.id===expected.id);
- if(matches.length!==1)return false;
- const [visit]=matches;
- if(visit.status!=='pendiente'||visit.created!==expected.created||visit.slot!==expected.slot)return false;
- lastVisitId=visit.id;
+ const visit=pendingVisit(appointments,expected);
+ if(!visit||visit.slot!==expected.slot)return false;
+ lastVisit=expected;
  if(booking===2){
   booking=0;
   el('agendaBox').hidden=true;
@@ -657,17 +662,30 @@ function recoverDemoVisit(){
  return true;
 }
 function lastDemoVisit(){
- if(!lastVisitId||agendaBlocked||agendaStale)return;
- const matches=appointments.filter(a=>a.id===lastVisitId);
- if(matches.length===1&&matches[0].status==='pendiente')return matches[0];
+ if(!agendaBlocked&&!agendaStale)return pendingVisit(appointments,lastVisit);
 }
 for(const panel of ['client','admin']){
  const openVisit=()=>{
+  // El cambio de otra pestaña puede seguir en cola al pulsar el acceso.
+  const saved=readDemoAgenda();
+  agendaStale=!validStoredAgenda(saved);
+  if(!agendaStale&&JSON.stringify(saved)!==JSON.stringify(appointments)){
+   carryBookingDrafts(appointments,saved);
+   appointments=saved;
+  }
+  renderAgenda();
   const visit=lastDemoVisit();
-  if(!visit)return;
   const target=panel+'Bookings';
-  const match=show(panel,false,false)?.[target]?.get(visit.slot);
-  if(!match||match.record.id!==lastVisitId)return focusAgenda(panel);
+  const rows=show(panel,false,false)?.[target];
+  if(!visit){
+   const warning=el(target+'ConflictText');
+   warning.textContent='No se pudo localizar la solicitud simulada pendiente. Revisa la agenda antes de hacer cambios.';
+   el(target+'Conflict').hidden=false;
+   warning.focus?.();
+   return;
+  }
+  const match=rows?.get(visit.slot);
+  if(!match||match.record!==visit)return focusAgenda(panel);
   if(match.row.hidden){
    const filter=el(target+'Filter'),search=el(target+'Search');
    if(filter.value==='cancelada'){filter.value='';filter.onchange()}
@@ -828,15 +846,14 @@ function createAppointment(slot){
  }
  // Solo en esta sesión y sin copiar el vehículo ni el motivo.
  unverifiedVisit=agendaBlocked?{id:record.id,created:record.created,slot}:undefined;
- if(agendaBlocked)lastVisitId=undefined;
- const matches=agendaBlocked?[]:stored.filter(item=>item.id===record.id);
- if(matches.length!==1||matches[0].slot!==slot||matches[0].status!=='pendiente'){
+ if(agendaBlocked)lastVisit=undefined;
+ if(agendaBlocked||pendingVisit(stored,record)?.slot!==slot){
   const warning='No se pudo confirmar la cita simulada. Revisa la agenda en Cliente antes de volver a intentarlo.';
   renderAgenda();
   el('agendaStatus').textContent=warning;
   return warning;
  }
- lastVisitId=record.id;
+ lastVisit={id:record.id,created:record.created};
  booking=0;
  renderAgenda();
  el('agendaBox').hidden=true;

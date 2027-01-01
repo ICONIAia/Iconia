@@ -2141,6 +2141,32 @@ test('Cliente detecta el horario externo antes del aviso y vuelve a comprobarlo 
   assert.match(row('admin').children.at(-2).textContent,/ya no está libre/);
   assert.equal(row('admin').children.at(-3).disabled,true);
  });
+ test('Los accesos a la cita revisan cambios de otra pestaña antes de recibir el aviso',()=>{
+  for(const panel of ['client','admin'])for(const action of ['LastVisit','TrialVisit']){
+   for(const mode of ['movida','sustituida','cancelada']){
+    const {execute,field,data}=workshopProfile('Lunes a viernes, 9:00–18:00');
+    execute("createAppointment('Martes 16:00')");
+    if(action==='TrialVisit')execute("window.location.hash='#tarifas';restoreSection()");
+    const key='iconia_appointments',rows=JSON.parse(data.get(key));
+    if(mode==='movida')rows[0].slot='Viernes 12:00';
+    if(mode==='sustituida')rows[0].created='2020-01-01T10:00:00Z';
+    if(mode==='cancelada')rows[0].status='cancelada';
+    data.set(key,JSON.stringify(rows));
+    execute("const makeNode=document.createElement;document.createElement=()=>Object.assign(makeNode(),{focus(){}})");;
+    field(panel+action).onclick();
+    assert.equal(execute('activeSection'),panel);
+    assert.equal(data.get(key),JSON.stringify(rows));
+    if(mode==='movida'){
+     assert.match(field('lastVisitTime').textContent,/Viernes 12:00/);
+     assert.equal(field('trialVisit').hidden,false);
+    }else{
+     assert.equal(field('trialVisit').hidden,true);
+     assert.equal(field('lastDemoVisit').hidden,true);
+     assert.match(field(panel+'BookingsConflictText').textContent,/no se pudo localizar/i);
+    }
+   }
+  }
+ });
  test('Una lectura tardía identifica la solicitud simulada sin reenviarla ni atribuirse otra cita',()=>{
   for(const mode of ['propia','otra','cancelada','duplicada','otra fecha','otra pestaña']){
    const {field,execute,data,storage}=workshopProfile('Lunes a viernes, 9:00–18:00');
@@ -2179,13 +2205,14 @@ test('Cliente detecta el horario externo antes del aviso y vuelve a comprobarlo 
   }
  });
  test('El widget comprueba la identidad de la cita después de guardar y no repite la escritura',()=>{
-  for(const mode of ['sustituida','ilegible','otra hora']){
+  for(const mode of ['sustituida','ilegible','otra hora','otra fecha']){
    const {field,execute,data,storage}=workshopProfile();
    let writes=0;
    const read=storage.getItem;
    storage.setItem=(key,value)=>{
     writes++;
     const rows=JSON.parse(value);
+    if(mode==='otra fecha')rows[0].created='2020-01-01T10:00:00Z';
     if(mode==='sustituida')rows[0].id='otra-solicitud';
     if(mode==='ilegible')storage.getItem=()=>{throw Error('lectura simulada')};
     if(mode==='otra hora')rows.push({...rows[0],slot:'Lunes 09:00',id:'otra-solicitud'});
