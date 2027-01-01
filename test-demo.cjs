@@ -2430,8 +2430,15 @@ test('Cliente detecta el horario externo antes del aviso y vuelve a comprobarlo 
  // Recorrido de empresa en un navegador simulado aislado, sin abrir correo real.
  {
   const nodes={},field=id=>nodes[id]??=new Element(),data=new Map();
+  // Mantener el botón que recibe el manejador al construir cada tarjeta.
+  class DemoNode extends Element{
+   querySelector(selector){
+    if(selector==='button'&&this.innerHTML?.includes('<button'))return this.planButton??=new Element();
+    return super.querySelector(selector);
+   }
+  }
   const app=vm.createContext({
-   document:{getElementById:field,createElement:()=>new Element(),querySelectorAll:()=>[]},
+   document:{getElementById:field,createElement:()=>new DemoNode(),querySelectorAll:()=>[]},
    window:{location:{},addEventListener(){},removeEventListener(){}},
    localStorage:{getItem:k=>data.get(k),setItem:(k,v)=>data.set(k,v)},
    FormData:function(form){return Object.entries(form.elements).map(([k,f])=>[k,f.value])},
@@ -2645,12 +2652,24 @@ test('Cliente detecta el horario externo antes del aviso y vuelve a comprobarlo 
    assert.match(notice,/sin alta ni cobros/i);
    assert.match(notice,/solo se envía si/i);
    assert.match(notice,/datos de clientes/i);
+   assert.match(notice,/no se sincroniza entre dispositivos/i);
+   assert.match(notice,/no se instala en tu web/i);
+   assert.match(notice,/no crea una cuenta/i);
+   assert.match(notice,/antes de activar.*privacidad/i);
    assert.doesNotMatch(notice.replace('<div id="trialVisit" hidden>',''),/<details| hidden|mailto:/);
   });
   test('Los tres planes preparan solo el borrador esperado en el navegador simulado',()=>{
    const before=Array.from(data);
-   for(const [name,price] of [['Básico',15],['Profesional',25],['Premium',50]]){
-    execute('requestPlan('+JSON.stringify(name)+','+price+')');
+   const plans=[['Básico',15],['Profesional',25],['Premium',50]];
+   const cards=field('plans').children;
+   assert.equal(cards.length,plans.length);
+   for(const [index,[name,price]] of plans.entries()){
+    const card=cards[index];
+    assert.ok(card.innerHTML.includes('<h2>'+name+'</h2>'));
+    assert.ok(card.innerHTML.includes(price+' €<span>/mes</span>'));
+    app.window.location.href='';
+    card.querySelector('button').onclick();
+    assert.equal(field('contactPlan').hidden,false);
     const link=new URL(app.window.location.href);
     assert.equal(link.protocol,'mailto:');
     assert.deepEqual([...link.searchParams.keys()].sort(),['body','subject']);

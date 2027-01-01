@@ -269,6 +269,8 @@ def run(browser, width, height, html, mobile_html):
         expect(find("#trialAgenda")).to_contain_text("Sin huecos de ejemplo")
         expect(find("#beforeSignup")).to_contain_text("sin alta ni cobros")
         expect(find("#beforeSignup")).to_contain_text("La consulta no inicia la prueba")
+        expect(find("#beforeSignup")).to_contain_text("no se sincroniza entre dispositivos")
+        expect(find("#beforeSignup")).to_contain_text("no crea una cuenta")
         # Verificar la cita antes de elegir un plan, sin lanzar el correo.
         check_width("#trialVisit")
         for panel in ("client", "admin"):
