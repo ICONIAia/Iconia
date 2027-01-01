@@ -2555,7 +2555,7 @@ test('Cliente detecta el horario externo antes del aviso y vuelve a comprobarlo 
    assert.match(html,/id="workshopChanged" hidden/);
    assert.match(html,/id="workshopCurrentHours"/);
    assert.match(html,/<button [^>]*id="previewWorkshop"[^>]*aria-controls="workshopWidget"/);
-   assert.match(html,/<dialog id="workshopWidget" aria-labelledby="widgetTitle">/);
+   assert.match(html,/<dialog id="workshopWidget" aria-labelledby="widgetTitle" aria-describedby="widgetGuide">/);
    assert.equal(html.split('id="workshopPanel"').length,2);
    const previousCount=field('messages').childElementCount;
    opener.onclick();
@@ -2808,6 +2808,25 @@ test('Cliente detecta el horario externo antes del aviso y vuelve a comprobarlo 
    assert.deepEqual(Array.from(data),before);
    hours.value=original;form.oninput();
    assert.match(status.textContent,/sin huecos/i);
+  });
+  test('La guía del widget respeta el borrador y solo aparece desde tarifas',()=>{
+   const launch=field('tryBeforeSignup'),goal=field('trialGoal'),hint=field('widgetGuide');
+   launch.focus=opener.focus=()=>{};
+   const original=field('question').value;
+   field('question').value='Borrador ficticio';
+   for(const [choice,expected] of [['questions',/Horario/],['visits',/Quiero cita/],['handoff',/correo de IconIA/]]){
+    goal.value=choice;
+    launch.onclick({currentTarget:launch});
+    assert.equal(hint.hidden,false);
+    assert.match(hint.textContent,expected);
+    assert.equal(field('question').value,'Borrador ficticio');
+    field('closeWorkshop').onclick();
+   }
+   opener.onclick({currentTarget:opener});
+   assert.equal(hint.hidden,true);
+   field('closeWorkshop').onclick();
+   field('question').value=original;
+   goal.value='';
   });
   test('Desde tarifas se prueba el taller sin abrir el correo ni trasladar la consulta móvil',()=>{
    const before=Array.from(data),url=app.window.location.href;

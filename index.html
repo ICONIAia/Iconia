@@ -141,9 +141,10 @@ nav .draftCount:not([hidden]){display:block;font-size:12px;line-height:1.3;margi
 </div>
 <aside aria-label="Ejemplo de conversación"><div class="userBubble">¿Hay mesa para cuatro?</div><div class="reply"><b>IconIA</b>¿Qué hora os va mejor?<div><span>14:00</span><span>21:00</span></div></div><small>Ejemplo · Reserva simulada</small></aside>
 </div>
-<dialog id="workshopWidget" aria-labelledby="widgetTitle">
+<dialog id="workshopWidget" aria-labelledby="widgetTitle" aria-describedby="widgetGuide">
 <div class="widgetBar"><strong id="widgetTitle">Taller · Citas simuladas</strong>
 <button type="button" id="closeWorkshop" autofocus>Cerrar</button></div>
+<p id="widgetGuide" style="margin:12px 14px 0" hidden></p>
 </dialog>
 <details class="card" id="tallerGuide">
 <summary>Probar el recorrido completo de un taller · sin alta ni cobros</summary>
@@ -171,7 +172,6 @@ nav .draftCount:not([hidden]){display:block;font-size:12px;line-height:1.3;margi
 <button type="button" class="secondary" id="adminTrialVisit" aria-controls="adminBookings">Ver la cita simulada en Administración</button>
 </div>
 <button type="button" class="secondary" id="reviewTrial" aria-controls="client">Revisar el taller en Cliente</button>
-<button type="button" class="secondary" id="tryBeforeSignup" aria-describedby="trialAgenda" aria-haspopup="dialog" aria-controls="workshopWidget">Probar el widget del taller sin alta</button>
 <label for="trialGoal">¿Qué quieres preparar antes del alta?</label>
 <select id="trialGoal" aria-controls="trialGuide" autocomplete="off" style="width:100%;min-height:44px">
 <option value="">Elige un objetivo</option>
@@ -180,6 +180,7 @@ nav .draftCount:not([hidden]){display:block;font-size:12px;line-height:1.3;margi
 <option value="handoff">Derivar a una persona</option>
 </select>
 <p id="trialGuide" role="status" aria-atomic="true">Esta guía no envía tu elección ni activa el servicio. Usa solo ejemplos ficticios.</p>
+<button type="button" class="secondary" id="tryBeforeSignup" aria-describedby="trialAgenda trialGuide" aria-haspopup="dialog" aria-controls="workshopWidget">Probar el widget del taller sin alta</button>
 <p><strong>Consulta por correo.</strong> Elegir un plan prepara un borrador. Solo se envía si pulsas «Enviar» en tu aplicación de correo. Si no se abre, puedes copiar el mensaje. No incluyas datos de clientes ni de pago.</p>
 <p><strong>Antes de activar el servicio</strong> hay que confirmar disponibilidad, funciones del plan y condiciones de privacidad, configurar el negocio y verificar el widget en tu web. La consulta no inicia la prueba y no crea una cuenta.</p>
 </div>
@@ -337,6 +338,15 @@ el('closeWorkshop').onclick=closeWorkshopPreview;
 function openWorkshopPreview(event){
  if(typeof workshopWidget.showModal!=='function')return show('demo');
  event?.currentTarget?.focus({preventScroll:true});
+ const hint=el('widgetGuide');
+ const goal=event?.currentTarget===el('tryBeforeSignup')?el('trialGoal').value:'';
+ const examples=new Map([
+  ['questions','Escribe «Horario» y compara la respuesta con el horario activo del taller.'],
+  ['visits','Escribe «Quiero cita». Si te pide un modelo, responde «No sé». Elige una hora para simular la solicitud.'],
+  ['handoff','Escribe «Hablar con una persona». Verás el correo de IconIA. No se envía el chat ni se contacta con el taller.']
+ ]);
+ hint.textContent=examples.get(goal)||'';
+ hint.hidden=!hint.textContent;
  workshopWidget.showModal();
  workshopWidget.append(el('workshopPanel'));
  prepareWorkshop();
@@ -610,7 +620,7 @@ function updateTrialGuide(){
  const guide={
   questions:'Define los servicios, horarios y excepciones del negocio. Prueba «Horario» en el widget del taller. Antes del alta, comprueba también qué responde cuando desconoce un precio.',
   visits:'Define la duración de cada servicio y quién confirma las citas. Prueba «Quiero cita» en el widget del taller. La solicitud es simulada. Antes del alta, verifica que dos dispositivos no puedan reservar el mismo turno.',
-  handoff:'Define quién recibe las consultas y qué ocurre fuera de horario. Prueba «Hablar con una persona» en la demo móvil sin enviar ningún mensaje. Antes del alta, verifica que la consulta llegue al equipo correcto.'
+  handoff:'Define quién recibe las consultas y qué ocurre fuera de horario. «Hablar con una persona» muestra el correo de IconIA. No deriva la conversación al negocio. Antes del alta, verifica que la consulta llegue al equipo correcto.'
  };
  el('trialGuide').textContent=guide[goal]||'Esta guía no envía tu elección ni activa el servicio. Usa solo ejemplos ficticios.';
 }

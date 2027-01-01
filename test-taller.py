@@ -320,6 +320,23 @@ def run(browser, width, height, html, mobile_html, live_summary=False):
                            ("visits", "solicitud es simulada")):
             find("#trialGoal").select_option(goal)
             expect(find("#trialGuide")).to_contain_text(hint)
+            if goal == "handoff":
+                expect(find("#trialGuide")).to_contain_text("No deriva la conversación")
+                find("#tryBeforeSignup").click()
+                check_width("#widgetGuide")
+                expect(find("#widgetGuide")).to_contain_text("correo de IconIA")
+                find("#question").fill("Hablar con una persona")
+                find("#sendChat").click()
+                card = find("#messages .humanContact")
+                check_width("#messages .humanContact")
+                expect(card).to_contain_text("El chat no se envía automáticamente")
+                if not card.locator("a").evaluate("""a => {
+                    const url = new URL(a.href);
+                    return url.protocol === 'mailto:' && !url.hash &&
+                        url.search === '?subject=Consulta%20sobre%20IconIA';
+                }"""):
+                    raise AssertionError("Revisar el enlace de contacto de la demo")
+                find("#closeWorkshop").click()
             check_width("#beforeSignup")
             expect(find("#contactPlan")).to_be_hidden()
             expect(page).to_have_url(URL + "#tarifas")
