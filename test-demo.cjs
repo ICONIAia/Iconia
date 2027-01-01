@@ -2645,6 +2645,13 @@ test('Cliente detecta el horario externo antes del aviso y vuelve a comprobarlo 
    for(const page of ['client','demo','admin'])assert.ok(guide.includes("show('"+page+"')"));
    assert.match(guide,/sin alta ni cobros/i);
   });
+  test('La demo distingue las reglas de la IA opcional antes de elegir un plan',()=>{
+   assert.match(html.slice(0,html.indexOf('class="actions"><details class="sectorPicker"')),/demos por sector usan respuestas programadas/);
+   const offer=html.slice(html.indexOf('id="beforeSignup"'),html.indexOf('id="plans"'));
+   assert.match(offer,/demo móvil usa respuestas programadas/);
+   assert.match(offer,/IA local es opcional y experimental/);
+   assert.match(offer,/Elegir un plan no activa un servicio de IA/);
+  });
   test('El acceso directo a tarifas explica el alta antes de elegir un plan',()=>{
    const start=html.indexOf('id="tarifas"'),end=html.indexOf('id="plans"');
    assert.ok(start>=0&&end>start);

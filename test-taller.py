@@ -305,6 +305,8 @@ def run(browser, width, height, html, mobile_html, live_summary=False):
         find("#tryBeforeSignup").click()
         check_width("#workshopWidget")
         expect(find("#workshopWidget #botname")).to_have_text(NAME)
+        expect(find("#workshopWidget").get_by_text("El taller empieza con respuestas programadas")).to_be_visible()
+        expect(find("#aiStatus")).to_contain_text("Modo programado")
         for message in ("Horario", "Quiero cita", "No sé"):
             find("#question").fill(message)
             find("#sendChat").click()
@@ -414,6 +416,7 @@ def run(browser, width, height, html, mobile_html, live_summary=False):
         check_width("#beforeSignup")
         expect(find("#trialAgenda")).to_contain_text("Sin huecos de ejemplo")
         expect(find("#beforeSignup")).to_contain_text("sin alta ni cobros")
+        expect(find("#beforeSignup").get_by_text("Elegir un plan no activa un servicio de IA")).to_be_visible()
         expect(find("#beforeSignup")).to_contain_text("La consulta no inicia la prueba")
         expect(find("#beforeSignup")).to_contain_text("no se sincroniza entre dispositivos")
         expect(find("#beforeSignup")).to_contain_text("no crea una cuenta")
