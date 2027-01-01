@@ -1,5 +1,6 @@
 """python test-taller.py [--pages | --estructura | --motor chromium|webkit]
 
+--resumen-en-vivo comprueba además el resumen comercial antes de recargar (#173).
 --pages compara la copia local con GitHub Pages mediante GET, sin formularios
 ni redirecciones. Los demás modos no consultan Pages. Sin correo. La ejecución completa requiere Playwright para Python
 y el motor elegido instalado. Para usar Chromium local, añade --chromium-local RUTA. --estructura valida el recorrido estático sin navegador.
@@ -129,7 +130,7 @@ def check_pages(root):
         raise SystemExit("Pages no coincide con la copia local o faltan recursos por verificar.")
 
 
-def run(browser, width, height, html, mobile_html):
+def run(browser, width, height, html, mobile_html, live_summary=False):
     from playwright.sync_api import expect
 
     mobile = width < 600
@@ -266,6 +267,27 @@ def run(browser, width, height, html, mobile_html):
             check_width("#" + panel + "Bookings")
             expect(find("#" + panel + "Bookings .record")).to_have_count(1)
             expect(find("#" + panel + "Bookings .record")).to_contain_text(SLOT + " · SIMULADA")
+        # Una cita no crea una oportunidad ni un cobro. Solo datos del perfil aislado.
+        check_width("#leadForm")
+        expect(find("#leads select")).to_have_count(0)
+        expect(find("#count")).to_contain_text("0 cobros")
+        business = find('#leadForm [name="business"]')
+        business.fill("Negocio ficticio 171")
+        find('#leadForm [name="plan"]').select_option("Profesional")
+        find("#leadForm button").click()
+        expect(find("#leadStatus")).to_contain_text("guardada localmente")
+        business.fill("  NEGOCIO   ficticio 171  ")
+        find("#leadForm button").click()
+        expect(find("#leadStatus")).to_contain_text("duplicada")
+        expect(find("#leads select")).to_have_count(1)
+        expect(find("#leads")).to_contain_text("Profesional · SIMULADA")
+        find("#leads select").select_option("interesado")
+        expect(find("#leadStatus")).to_contain_text("Estado guardado localmente")
+        summary = find("#commercialSummary")
+        potential = "25 €/mes de valor hipotético (no ingresos ni cobros)"
+        if live_summary:  # Reproducción estricta de #173 antes de recargar.
+            expect(summary).to_contain_text(potential)
+        check_width("#leads")
         # Otro perfil empieza sin la configuración ni la cita de este navegador.
         separate = browser.new_context(offline=True, service_workers="block",
                                        viewport={"width": width, "height": height},
@@ -277,6 +299,9 @@ def run(browser, width, height, html, mobile_html):
             fresh.goto(URL + "#/client")
             expect(fresh.locator('#config [name="name"]')).to_have_value("Taller Demo")
             expect(fresh.locator("#clientBookings .record")).to_have_count(0)
+            fresh.goto(URL + "#/admin")
+            expect(fresh.locator("#leads select")).to_have_count(0)
+            expect(fresh.locator("#commercialSummary")).to_contain_text("0 oportunidades")
             fresh.goto(URL + "#tarifas")
             expect(fresh.locator("#trialAgenda")).to_contain_text("Hay huecos para simular")
         finally:
@@ -297,6 +322,9 @@ def run(browser, width, height, html, mobile_html):
             expect(find("#" + panel + "Bookings .record strong")).to_be_focused()
             if panel == "admin":
                 page.reload()
+                expect(find("#leads select")).to_have_value("interesado")
+                expect(summary).to_contain_text(potential)
+                expect(find("#count")).to_contain_text("0 cobros")
                 expect(find("#adminBookings .record")).to_have_count(1)
                 expect(find("#adminBookings .record")).to_contain_text(SLOT + " · SIMULADA")
             find("#" + panel + "BookingsPlans").click()
@@ -347,7 +375,11 @@ if __name__ == "__main__":
     mode.add_argument("--estructura", action="store_true")
     mode.add_argument("--motor", choices=("chromium", "webkit"), default="chromium")
     parser.add_argument("--chromium-local", type=Path, help="Ruta a Chromium instalado")
+    parser.add_argument("--resumen-en-vivo", action="store_true",
+                        help="Exige actualizar el resumen sin recargar (#173)")
     args = parser.parse_args()
+    if args.resumen_en_vivo and (args.pages or args.estructura):
+        parser.error("--resumen-en-vivo requiere navegador")
     if args.chromium_local and (args.pages or args.estructura or args.motor != "chromium"):
         parser.error("--chromium-local solo se admite para la prueba de Chromium")
     if args.pages:
@@ -364,6 +396,6 @@ if __name__ == "__main__":
             browser = getattr(pw, args.motor).launch(executable_path=executable)
             try:
                 for size in [(375, 812), (1366, 768)]:
-                    run(browser, *size, source, mobile_source)
+                    run(browser, *size, source, mobile_source, args.resumen_en_vivo)
             finally:
                 browser.close()
