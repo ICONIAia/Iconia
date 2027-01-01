@@ -2084,6 +2084,30 @@ test('Cliente detecta el horario externo antes del aviso y vuelve a comprobarlo 
    return {data,field,execute,storage:app.localStorage};
   }
  for(const panel of ['clientBookings','adminBookings']){
+  test(panel+' detiene la cancelación si otra pestaña cambia el taller al confirmar',()=>{
+   for(const change of [{name:'Taller nuevo'},{hours:'Martes de 15 a 18'}]){
+    const {field,execute,data,storage}=workshopProfile('Lunes a viernes, 9:00–18:00');
+    const key='iconia_appointments';
+    execute("createAppointment('Martes 16:00');render()");
+    const before=data.get(key);
+    const updated={...JSON.parse(data.get('iconia_config')),...change};
+    let writes=0;
+    const save=storage.setItem;
+    storage.setItem=(k,v)=>{writes++;save(k,v)};
+    execute('confirm=()=>{localStorage.setItem("iconia_config",'+JSON.stringify(JSON.stringify(updated))+');return true}');
+    const cancel=()=>field(panel).children[0].children.find(b=>b.textContent==='Cancelar solicitud de ejemplo').onclick();
+    cancel();
+    assert.equal(JSON.parse(data.get(key))[0].status,'pendiente');
+    assert.equal(data.get(key),before);
+    assert.equal(writes,1); // Solo el cambio de configuración de la otra pestaña.
+    assert.equal(field(panel+'Conflict').hidden,false);
+    assert.match(field(panel+'ConflictText').textContent,/No se canceló la cita simulada/);
+    execute("confirm=()=>true;storageSyncIconia({key:'iconia_config'})");
+    cancel();
+    assert.equal(JSON.parse(data.get(key))[0].status,'cancelada');
+    assert.equal(writes,2);
+   }
+  });
   for(const action of ['cancelar','mover'])test(panel+' comprueba la agenda tras '+action+' sin repetir la escritura',()=>{
    for(const failure of ['sustitución','lectura']){
     const {execute,field,data,storage}=workshopProfile('Lunes a viernes, 9:00–18:00');

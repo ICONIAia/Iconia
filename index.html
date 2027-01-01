@@ -1331,6 +1331,13 @@ function renderBookings(target){
    'Se perderán '+count+' cambios de hora sin aplicar para esta cita entre ambos paneles.\n\n';
   if(!confirm('¿Cancelar esta cita simulada?\n'+a.slot+'\n\n'+notice+'Pulsa Aceptar para liberar el horario de ejemplo.'))return;
   if(!canApplyChange(a,'la cancelación'))return;
+  const workshopNotice=workshopChangeNotice();
+  if(workshopNotice){
+   warning.textContent='No se canceló la cita simulada del '+a.slot+'. '+workshopNotice;
+   conflict.hidden=false;
+   warning.focus?.();
+   return;
+  }
   a.status='cancelada';
   if(!save('iconia_appointments',appointments)){
    a.status='pendiente';
