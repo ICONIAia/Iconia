@@ -172,6 +172,14 @@ nav .draftCount:not([hidden]){display:block;font-size:12px;line-height:1.3;margi
 </div>
 <button type="button" class="secondary" id="reviewTrial" aria-controls="client">Revisar el taller en Cliente</button>
 <button type="button" class="secondary" id="tryBeforeSignup" aria-describedby="trialAgenda" aria-haspopup="dialog" aria-controls="workshopWidget">Probar el widget del taller sin alta</button>
+<label for="trialGoal">¿Qué quieres preparar antes del alta?</label>
+<select id="trialGoal" aria-controls="trialGuide" autocomplete="off" style="width:100%;min-height:44px">
+<option value="">Elige un objetivo</option>
+<option value="questions">Responder consultas</option>
+<option value="visits">Recibir solicitudes de cita</option>
+<option value="handoff">Derivar a una persona</option>
+</select>
+<p id="trialGuide" role="status" aria-atomic="true">Esta guía no envía tu elección ni activa el servicio. Usa solo ejemplos ficticios.</p>
 <p><strong>Consulta por correo.</strong> Elegir un plan prepara un borrador. Solo se envía si pulsas «Enviar» en tu aplicación de correo. Si no se abre, puedes copiar el mensaje. No incluyas datos de clientes ni de pago.</p>
 <p><strong>Antes de activar el servicio</strong> hay que confirmar disponibilidad, funciones del plan y condiciones de privacidad, configurar el negocio y verificar el widget en tu web. La consulta no inicia la prueba y no crea una cuenta.</p>
 </div>
@@ -597,6 +605,17 @@ function updateTrialAgenda(){
  if(status.textContent!==message)status.textContent=message;
  review.textContent=blocked?'Revisar la agenda en Cliente':'Revisar el taller en Cliente';
 }
+function updateTrialGuide(){
+ const goal=el('trialGoal').value;
+ const guide={
+  questions:'Define los servicios, horarios y excepciones del negocio. Prueba «Horario» en el widget del taller. Antes del alta, comprueba también qué responde cuando desconoce un precio.',
+  visits:'Define la duración de cada servicio y quién confirma las citas. Prueba «Quiero cita» en el widget del taller. La solicitud es simulada. Antes del alta, verifica que dos dispositivos no puedan reservar el mismo turno.',
+  handoff:'Define quién recibe las consultas y qué ocurre fuera de horario. Prueba «Hablar con una persona» en la demo móvil sin enviar ningún mensaje. Antes del alta, verifica que la consulta llegue al equipo correcto.'
+ };
+ el('trialGuide').textContent=guide[goal]||'Esta guía no envía tu elección ni activa el servicio. Usa solo ejemplos ficticios.';
+}
+el('trialGoal').onchange=updateTrialGuide;
+updateTrialGuide();
 el('reviewTrial').onclick=()=>{
  show('client',false,false);
  if(agendaBlocked||agendaStale)return focusAgenda('client');

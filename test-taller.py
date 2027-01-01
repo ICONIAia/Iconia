@@ -316,6 +316,13 @@ def run(browser, width, height, html, mobile_html, live_summary=False):
         context.set_offline(True)
         check_width("#beforeSignup")
         expect(find("#contactPlan")).to_be_hidden()
+        for goal, hint in (("questions", "desconoce un precio"), ("handoff", "equipo correcto"),
+                           ("visits", "solicitud es simulada")):
+            find("#trialGoal").select_option(goal)
+            expect(find("#trialGuide")).to_contain_text(hint)
+            check_width("#beforeSignup")
+            expect(find("#contactPlan")).to_be_hidden()
+            expect(page).to_have_url(URL + "#tarifas")
         expect(find("#trialVisit")).to_be_hidden()
         find("#tryBeforeSignup").click()
         check_width("#workshopWidget")

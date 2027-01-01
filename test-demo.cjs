@@ -2714,6 +2714,17 @@ test('Cliente detecta el horario externo antes del aviso y vuelve a comprobarlo 
    assert.match(offer,/IA local es opcional y experimental/);
    assert.match(offer,/Elegir un plan no activa un servicio de IA/);
   });
+  test('Preparar el alta por objetivo no cambia los datos ni inicia el contacto',()=>{
+   const before=Array.from(data),draft=field('planText').value;
+   const goal=field('trialGoal'),guide=field('trialGuide');
+   for(const [value,expected] of [['questions',/desconoce un precio/],['visits',/dos dispositivos/],['handoff',/equipo correcto/],['',/no envía tu elección/]]){
+    goal.value=value;
+    goal.onchange();
+    assert.match(guide.textContent,expected);
+    assert.equal(field('planText').value,draft);
+    assert.deepEqual(Array.from(data),before);
+   }
+  });
   test('El acceso directo a tarifas explica el alta antes de elegir un plan',()=>{
    const start=html.indexOf('id="tarifas"'),end=html.indexOf('id="plans"');
    assert.ok(start>=0&&end>start);
