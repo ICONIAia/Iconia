@@ -1310,6 +1310,14 @@ function renderBookings(target){
  back.hidden=true;
  d.append(back);
  pendingRows.set(a.slot,{row:d,title,record:a,back});
+ if(!agendaStale&&!configTemporary&&validConfig(cfg)){
+  if(!hours)p.textContent+='. Horario no reconocido. Revisa la configuración en Cliente.';
+  else if(!hours.includes(a.slot)){
+   p.textContent+='. Fuera del horario del taller. '+(free.length?
+    'Elige otro hueco para reprogramar la cita simulada.':
+    'Sin huecos libres. Revisa el horario en Cliente.');
+  }
+ }
  let b=document.createElement('button');b.className='secondary';b.textContent='Cancelar solicitud de ejemplo';
  b.setAttribute('aria-label',b.textContent+' · '+a.slot);
  b.onclick=()=>{

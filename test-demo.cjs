@@ -2854,6 +2854,19 @@ test('Cliente detecta el horario externo antes del aviso y vuelve a comprobarlo 
    form.elements.hours.value=value;
    form.oninput();submit('config');
   }
+  test('Ambos paneles orientan al reprogramar una cita fuera del horario',()=>{
+   for(const id of ['clientBookings','adminBookings']){
+    const detail=()=>field(id).children[0].children[1].textContent;
+    setHours('Lunes de 9 a 12');
+    assert.match(detail(),/Fuera del horario.*Elige otro hueco/);
+    setHours('Sábado de 9 a 12');
+    assert.match(detail(),/Fuera del horario.*Sin huecos/);
+    setHours('Solo mañanas');
+    assert.match(detail(),/Horario no reconocido/);
+    setHours('Martes de 15 a 18');
+    assert.doesNotMatch(detail(),/Fuera del horario|Horario no reconocido/);
+   }
+  });
   test('El horario semanal filtra el widget, ambos paneles y la ocupación',()=>{
    setHours('Lunes a miércoles, 10:00–12:00');
    assert.deepEqual(field('slot').children.map(o=>o.value),['','Lunes 11:30','Miércoles 10:00']);

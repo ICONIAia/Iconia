@@ -440,10 +440,34 @@ def run(browser, width, height, html, mobile_html, live_summary=False):
         expect(find("#schedulePreview")).to_contain_text("Sin guardar")
         page.reload()
         expect(hours).to_have_value(HOURS)
-        cancel = find("#clientBookings").get_by_role("button", name="Cancelar solicitud de ejemplo · " + SLOT, exact=True)
+        # Confirmar la reducción y resolver el conflicto desde Administración.
+        hours.fill("Lunes de 9 a 10")
+        def accept_hours(dialog):
+            if dialog.type == "confirm" and "fuera del nuevo horario" in dialog.message and SLOT in dialog.message:
+                dialog.accept()
+            else:
+                errors.append("Aviso de horario inesperado")
+                dialog.dismiss()
+        page.once("dialog", accept_hours)
+        find('#config button[type="submit"]').click()
+        expect(find("#clientBookings .record")).to_contain_text("Fuera del horario")
+        page.goto(URL + "#/admin")
+        record = find("#adminBookings .record")
+        expect(record).to_contain_text("Elige otro hueco")
+        moved_slot = "Lunes 09:00"
+        record.locator("select").select_option(value=moved_slot)
+        record.get_by_role("button", name="Cambiar horario simulado").click()
+        expect(record).to_contain_text(moved_slot + " · SIMULADA")
+        expect(record).not_to_contain_text("Fuera del horario")
+        expect(second("#slot")).to_be_disabled()
+        page.goto(URL + "#/client")
+        page.reload()
+        expect(find("#clientBookings .record")).to_have_count(1)
+        expect(find("#clientBookings .record")).not_to_contain_text("Fuera del horario")
+        cancel = find("#clientBookings").get_by_role("button", name="Cancelar solicitud de ejemplo · " + moved_slot, exact=True)
         expect(cancel).to_have_count(1)
         def confirm_demo(dialog):
-            if dialog.type == "confirm" and dialog.message.startswith("¿Cancelar esta cita simulada?\n" + SLOT + "\n"):
+            if dialog.type == "confirm" and dialog.message.startswith("¿Cancelar esta cita simulada?\n" + moved_slot + "\n"):
                 dialog.accept()
             else:
                 errors.append("Confirmación inesperada")
@@ -453,7 +477,7 @@ def run(browser, width, height, html, mobile_html, live_summary=False):
         expect(second("#slot")).to_be_enabled()
         expect(second("#slot")).to_have_value("")
         expect(second("#bookBtn")).to_be_disabled()
-        second("#slot").select_option(value=SLOT)
+        second("#slot").select_option(value=moved_slot)
         expect(second("#bookBtn")).to_be_enabled()
         waiting.close()
         if errors or len(context.pages) != 1:
