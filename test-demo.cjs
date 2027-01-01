@@ -1,6 +1,7 @@
 const fs=require('fs'),vm=require('vm'),assert=require('assert/strict');
 class Element{
  get options(){return this.children}
+ getAttribute(name){return this[name]??null}
  setAttribute(name,value){this[name]=String(value)}
  constructor(){this.children=[];this.style={};this.hidden=false;this.value='';this.textContent='';this.disabled=false;this.elements={name:{},hours:{},services:{},contact:{}}}
  get childElementCount(){return this.children.length}
@@ -2693,6 +2694,20 @@ test('Cliente detecta el horario externo antes del aviso y vuelve a comprobarlo 
    for(const extra of ['','/constructor','/otro?texto=ficticio','/taller/extra','/../']){
     app.window.location.hash='#tarifas'+extra;execute('restoreSection()');
     assert.equal(origin.children.length,0);
+   }
+   assert.deepEqual(Array.from(data),before);
+  });
+  test('Cliente y las agendas conservan solo el sector válido al comparar planes',()=>{
+   const ids=['returnToTrial','viewDemoBookingsPlans','clientBookingsPlans','adminBookingsPlans'];
+   const before=Array.from(data);
+   for(const hash of ['#tarifas/restaurante','#tarifas/restaurante/extra','#tarifas/academia','#tarifas']){
+    app.window.location.hash=hash;execute('restoreSection()');
+    const target=hash.endsWith('/extra')?'#tarifas':hash;
+    let prevented=false;
+    field('viewDemoBookingsPlans').onclick({preventDefault(){prevented=true}});
+    assert.equal(prevented,hash===target);
+    app.window.location.hash='#/client';execute('restoreSection()');
+    for(const id of ids)assert.equal(field(id).getAttribute('href'),target);
    }
    assert.deepEqual(Array.from(data),before);
   });

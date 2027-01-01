@@ -1599,7 +1599,7 @@ function syncConfigForm(event,preserveForm=false){
 function clearData(){if(!confirm('¿Borrar las solicitudes de ejemplo de este navegador?'))return;leads=[];appointments=[];save('iconia_leads',leads);save('iconia_appointments',appointments);render();renderAgenda()}
 // El mismo fragmento no dispara hashchange al reabrir el widget desde Inicio.
 el('viewDemoBookingsPlans').onclick=event=>{
- if(window.location.hash==='#tarifas'){
+ if(window.location.hash===el('viewDemoBookingsPlans').getAttribute('href')){
   event.preventDefault();
   restoreSection();
  }
@@ -1612,6 +1612,11 @@ function restoreSection(){
   const sector=hash.slice('#tarifas/'.length);
   const names=new Map([['taller','taller'],['peluqueria','peluquería'],['restaurante','restaurante'],
    ['lavadero','lavadero'],['estetica','estética'],['academia','academia'],['otro','otro negocio']]);
+  // Solo los enlaces de esta página recuerdan la demo al pasar por los paneles.
+  const destination=names.has(sector)?'#tarifas/'+sector:'#tarifas';
+  for(const id of ['returnToTrial','viewDemoBookingsPlans','clientBookingsPlans','adminBookingsPlans']){
+   el(id).setAttribute('href',destination);
+  }
   if(names.has(sector)){
    const back=document.createElement('a');
    back.className='comparePlans';
