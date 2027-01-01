@@ -157,6 +157,33 @@ el('#copySector').onclick=async()=>{
 };
 window.addEventListener('hashchange',loadSector);
 loadSector();
+// La copia móvil no incluye la web principal ni sus tarifas.
+function guardWebLink(link,destination){
+ let notice;
+ function explain(){
+  notice.textContent=navigator.onLine===false?
+   'Sin conexión. Puedes seguir en la demo. Para '+destination+', vuelve a conectarte.':
+   'El navegador detecta conexión. Vuelve a pulsar el enlace para '+destination+'.';
+ }
+ link.onclick=event=>{
+  if(navigator.onLine!==false)return;
+  event.preventDefault();
+  if(!notice){
+   notice=document.createElement('p');
+   notice.className='networkNotice';
+   notice.tabIndex=-1;
+   notice.setAttribute('role','status');
+   if(link.closest('.demoLinks'))link.parentElement.after(notice);
+   else link.after(notice);
+   window.addEventListener('online',explain);
+   window.addEventListener('offline',explain);
+  }
+  explain();
+  notice.focus();
+ };
+}
+guardWebLink(el('a[href="../#tarifas"]'),'ver los planes');
+guardWebLink(el('dialog a[href="../"]'),'visitar la web');
 let offlineCheck=0;
 async function checkOfflineCopy(){
  const check=++offlineCheck,status=el('#offline');
