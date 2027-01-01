@@ -2683,6 +2683,19 @@ test('Cliente detecta el horario externo antes del aviso y vuelve a comprobarlo 
     assert.deepEqual(Array.from(data),before);
    }
   });
+  test('Tarifas solo devuelve enlaces a los siete ejemplos sin copiar parámetros',()=>{
+   const before=Array.from(data),origin=field('sectorReturn');
+   for(const route of ['taller','peluqueria','restaurante','lavadero','estetica','academia','otro']){
+    app.window.location.hash='#tarifas/'+route;execute('restoreSection()');
+    assert.equal(origin.children.length,1);
+    assert.equal(origin.children[0].href,'./movil/#/'+route);
+   }
+   for(const extra of ['','/constructor','/otro?texto=ficticio','/taller/extra','/../']){
+    app.window.location.hash='#tarifas'+extra;execute('restoreSection()');
+    assert.equal(origin.children.length,0);
+   }
+   assert.deepEqual(Array.from(data),before);
+  });
   test('Tarifas orienta al taller sin revelar datos ni enviar la solicitud',()=>{
    const before=Array.from(data),url=app.window.location.href;
    const status=field('trialAgenda'),hours=form.elements.hours;

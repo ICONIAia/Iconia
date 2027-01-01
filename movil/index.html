@@ -166,7 +166,14 @@ function guardWebLink(link,destination){
    'El navegador detecta conexión. Vuelve a pulsar el enlace para '+destination+'.';
  }
  link.onclick=event=>{
-  if(navigator.onLine!==false)return;
+  if(navigator.onLine!==false){
+   // Solo se traslada la ruta de ejemplo, nunca la consulta ni los parámetros.
+   if(link===plansLink){
+    const route=sectorRoutes[sector.selectedIndex];
+    link.hash=route?'#tarifas/'+route:'#tarifas';
+   }
+   return;
+  }
   event.preventDefault();
   if(!notice){
    notice=document.createElement('p');
@@ -182,7 +189,8 @@ function guardWebLink(link,destination){
   notice.focus();
  };
 }
-guardWebLink(el('a[href="../#tarifas"]'),'ver los planes');
+const plansLink=el('a[href="../#tarifas"]');
+guardWebLink(plansLink,'ver los planes');
 guardWebLink(el('dialog a[href="../"]'),'visitar la web');
 let offlineCheck=0;
 async function checkOfflineCopy(){

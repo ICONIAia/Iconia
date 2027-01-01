@@ -161,6 +161,7 @@ nav .draftCount:not([hidden]){display:block;font-size:12px;line-height:1.3;margi
 <div class="notice" id="beforeSignup">
 <strong>Demo con citas simuladas, sin alta ni cobros.</strong>
 <p>Prueba el taller con datos ficticios. El widget no se instala en tu web y la agenda no se sincroniza entre dispositivos. La conversación de la demo móvil no se transfiere.</p>
+<div id="sectorReturn"></div>
 <p id="trialAgenda" role="status" aria-atomic="true"></p>
 <div id="trialVisit" hidden>
 <p>Tu última solicitud simulada sigue pendiente en este navegador. Comprueba cómo la ve el negocio antes de elegir un plan. No se ha enviado al taller.</p>
@@ -1605,7 +1606,19 @@ el('viewDemoBookingsPlans').onclick=event=>{
 };
 function restoreSection(){
  const hash=window.location.hash||'';
- if(hash==='#tarifas'){
+ const origin=el('sectorReturn');
+ origin.replaceChildren();
+ if(hash==='#tarifas'||hash.startsWith('#tarifas/')){
+  const sector=hash.slice('#tarifas/'.length);
+  const names=new Map([['taller','taller'],['peluqueria','peluquería'],['restaurante','restaurante'],
+   ['lavadero','lavadero'],['estetica','estética'],['academia','academia'],['otro','otro negocio']]);
+  if(names.has(sector)){
+   const back=document.createElement('a');
+   back.className='comparePlans';
+   back.href='./movil/#/'+sector;
+   back.textContent='Volver a la demo de '+names.get(sector)+' con una conversación nueva';
+   origin.append(back);
+  }
   show('home',true,false);
   updateTrialAgenda();
   const plans=el('tarifas');
