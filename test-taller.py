@@ -203,6 +203,11 @@ def check_offline(browser):
 def run(browser, width, height, html, mobile_html, live_summary=False):
     from playwright.sync_api import expect
 
+    # Solo en el HTML servido en memoria. Si cambia la salida, detenerse antes de pulsar.
+    navigation = "window.location.href=link;"
+    if html.count(navigation) != 1:
+        raise AssertionError("Revisar el simulador de correo antes de elegir plan")
+    html = html.replace(navigation, "window.demoMail = link;")
     mobile = width < 600
     context = browser.new_context(
         viewport={"width": width, "height": height}, is_mobile=mobile,
@@ -420,9 +425,37 @@ def run(browser, width, height, html, mobile_html, live_summary=False):
         expect(find("#beforeSignup")).to_contain_text("La consulta no inicia la prueba")
         expect(find("#beforeSignup")).to_contain_text("no se sincroniza entre dispositivos")
         expect(find("#beforeSignup")).to_contain_text("no crea una cuenta")
-        # Verificar la cita antes de elegir un plan, sin lanzar el correo.
+        def check_drafts():
+            check_width("#plans")
+            expect(find("#plans .card")).to_have_count(3)
+            for name, price in (("Básico", 15), ("Profesional", 25), ("Premium", 50)):
+                card = find("#plans .card").filter(has_text=name)
+                expect(card).to_contain_text(f"{price} €/mes")
+                button = card.get_by_role("button", name=f"Contratar por correo el plan {name}", exact=True)
+                button.click()
+                check_width("#contactPlan")
+                plan = f"{name} · {price} €/mes"
+                expect(find("#planTitle")).to_have_text("Contratar " + plan)
+                # No registrar la dirección ni el contenido en los errores.
+                valid = page.evaluate("""([plan, ...excluded]) => {
+                    const link = new URL(window.demoMail);
+                    const draft = document.querySelector('#planText').value;
+                    return link.protocol === 'mailto:' &&
+                        link.href === document.querySelector('#openMail').href &&
+                        link.searchParams.get('body') === draft &&
+                        draft.includes(plan) && draft.includes('7 días') &&
+                        !excluded.some(value => decodeURIComponent(link.href).includes(value));
+                }""", [plan, NAME, HOURS, SLOT])
+                if not valid:
+                    raise AssertionError(f"Borrador incorrecto para {name}")
+                expect(page).to_have_url(URL + "#tarifas")
+                expect(find("#trialVisit")).to_be_visible()
+
+        # Tras la visita a Cliente, probar los planes y volver a la cita en Administración.
         check_width("#trialVisit")
         for panel in ("client", "admin"):
+            if panel == "admin":
+                check_drafts()
             find("#" + panel + "TrialVisit").click()
             expect(find("#" + panel + "Bookings .record strong")).to_be_focused()
             if panel == "admin":
@@ -438,15 +471,6 @@ def run(browser, width, height, html, mobile_html, live_summary=False):
         page.reload()
         expect(find("#trialAgenda")).to_contain_text("Sin huecos de ejemplo")
         expect(find("#trialVisit")).to_be_hidden()
-        check_width("#plans")
-        expect(find("#plans .card")).to_have_count(3)
-        for name, price in (("Básico", 15), ("Profesional", 25), ("Premium", 50)):
-            card = find("#plans .card").filter(has_text=name)
-            expect(card).to_contain_text(f"{price} €/mes")
-            button = card.get_by_role("button", name=f"Contratar por correo el plan {name}", exact=True)
-            # Comprueba que se puede pulsar sin ejecutar el manejador de correo.
-            button.click(trial=True)
-            expect(button).to_be_in_viewport()
         expect(find("#contactPlan")).to_be_hidden()
         # Solo se cancela la simulación del contexto aislado de esta prueba.
         page.goto(URL + "#/client")
