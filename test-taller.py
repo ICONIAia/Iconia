@@ -1,9 +1,10 @@
-"""python test-taller.py [--pages | --estructura | --motor chromium|webkit]
+"""python test-taller.py [--pages | --estructura | --motor chromium|webkit] [--publicacion]
 
 --resumen-en-vivo comprueba además el resumen comercial antes de recargar (#173).
 --sin-red usa Chromium y un servidor temporal en 127.0.0.1 solo para instalar la demo móvil.
---pages compara la copia local con GitHub Pages mediante GET, sin formularios
-ni redirecciones. Los demás modos no consultan Pages. Sin correo. La ejecución completa requiere Playwright para Python
+--pages contrasta los GET y el HEAD móvil con Pages sin seguir redirecciones.
+--publicacion exige esa coincidencia antes de probar la copia local en el navegador.
+Los demás modos no consultan Pages. Sin correo. La ejecución completa requiere Playwright para Python
 y el motor elegido instalado. Para usar Chromium local, añade --chromium-local RUTA. --estructura valida el recorrido estático sin navegador.
 """
 import argparse
@@ -97,15 +98,33 @@ def check_structure(html, mobile_html):
 def check_pages(root):
     """Verificar también los accesos por directorio usados desde el móvil."""
     from concurrent.futures import ThreadPoolExecutor
-    from urllib.request import HTTPRedirectHandler, build_opener
+    from time import monotonic
+    from urllib.request import HTTPRedirectHandler, Request, build_opener
 
     class NoRedirect(HTTPRedirectHandler):
         def redirect_request(self, *args):
             return None
 
+    base = "https://iconiaia.github.io/Iconia/"
     paths = ("", "index.html", "movil/", "movil/index.html", "movil/sw.js",
              "movil/app.webmanifest", "movil/icon-180.png", "movil/icon-192.png",
              "movil/icon-512.png")
+
+    def mobile_entry():
+        # El móvil comprueba la portada antes de salir de la demo hacia tarifas.
+        request = Request(base, method="HEAD", headers={"Cache-Control": "no-cache"})
+        try:
+            start = monotonic()
+            with build_opener(NoRedirect()).open(request, timeout=5) as response:
+                if monotonic() - start >= 5:
+                    return "fuera del plazo móvil de 5 s"
+                if not 200 <= response.status < 300:
+                    return f"HTTP {response.status}"
+                if "text/html" not in response.headers.get("content-type", ""):
+                    return "la portada no indica text/html"
+        except OSError as error:
+            return f"sin verificar ({getattr(error, 'code', type(error).__name__)})"
+        return "OK"
 
     def compare(path):
         local = root / path
@@ -113,7 +132,7 @@ def check_pages(root):
             local = local / "index.html"
         try:
             expected = local.read_bytes()
-            url = "https://iconiaia.github.io/Iconia/" + path
+            url = base + path
             with build_opener(NoRedirect()).open(url, timeout=15) as result:
                 if result.status != 200:
                     return f"HTTP {result.status}"
@@ -123,11 +142,13 @@ def check_pages(root):
             return f"sin verificar ({getattr(error, 'code', type(error).__name__)})"
         return "OK"
 
+    entry = mobile_entry()
+    print(f"HEAD /Iconia/  {entry}")
     with ThreadPoolExecutor(max_workers=3) as pool:
         results = list(pool.map(compare, paths))
     for path, result in zip(paths, results):
         print(f"/Iconia/{path}  {result}")
-    if any(result != "OK" for result in results):
+    if entry != "OK" or any(result != "OK" for result in results):
         raise SystemExit("Pages no coincide con la copia local o faltan recursos por verificar.")
 
 
@@ -593,6 +614,8 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--pages", action="store_true")
+    parser.add_argument("--publicacion", action="store_true",
+                        help="Comprobar Pages antes del recorrido local en navegador")
     mode.add_argument("--estructura", action="store_true")
     mode.add_argument("--motor", choices=("chromium", "webkit"), default="chromium")
     parser.add_argument("--chromium-local", type=Path, help="Ruta a Chromium instalado")
@@ -600,12 +623,15 @@ if __name__ == "__main__":
                         help="Exige actualizar el resumen sin recargar (#173)")
     mode.add_argument("--sin-red", action="store_true", help="Prueba de caché móvil en Chromium")
     args = parser.parse_args()
+    if args.publicacion and (args.pages or args.estructura or args.sin_red):
+        parser.error("--publicacion requiere el recorrido en navegador")
     if args.resumen_en_vivo and (args.pages or args.estructura or args.sin_red):
         parser.error("--resumen-en-vivo requiere navegador")
     if args.chromium_local and (args.pages or args.estructura or args.motor != "chromium"):
         parser.error("--chromium-local solo se admite para la prueba de Chromium")
-    if args.pages:
+    if args.pages or args.publicacion:
         check_pages(ROOT)
+    if args.pages:
         raise SystemExit(0)
     source = (ROOT / "index.html").read_text(encoding="utf-8")
     mobile_source = (ROOT / "movil/index.html").read_text(encoding="utf-8")
