@@ -194,6 +194,16 @@ function guardWebLink(link,destination){
   }
   const dialog=link.closest('dialog'),draft=input.value;
   const controller=new AbortController();
+  // Una respuesta tardía no debe interrumpir una nueva interacción con la demo.
+  function stayInDemo(){
+   if(attempt!==webAttempt)return;
+   webAttempt++;
+   notice.textContent='Sigues en la demo. Vuelve a pulsar el enlace para '+destination+'.';
+  }
+  for(const type of ['click','input','change','submit']){
+   document.addEventListener(type,stayInDemo,{capture:true,signal:controller.signal});
+  }
+  window.addEventListener('hashchange',stayInDemo,{signal:controller.signal});
   const timeout=setTimeout(()=>controller.abort(),5000);
   notice.textContent='Comprobando la web…';
   try{
@@ -212,6 +222,7 @@ function guardWebLink(link,destination){
    else notice.textContent='No se pudo acceder a la web. Puedes seguir en la demo y volver a pulsar el enlace para '+destination+'.';
   }finally{
    clearTimeout(timeout);
+   controller.abort();
    if(pending===attempt&&notice.textContent==='Comprobando la web…')notice.textContent='';
   }
  };

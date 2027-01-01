@@ -277,6 +277,19 @@ def run(browser, width, height, html, mobile_html, live_summary=False):
         find("#close").click()
         expect(find("footer input")).to_have_value("Consulta ficticia")
         unavailable = False
+        # Retener la respuesta hasta que el usuario haya retomado la demo.
+        delayed = []
+        page.route(URL, lambda route: delayed.append(route), times=1)
+        with page.expect_request(lambda request: request.method == "HEAD"):
+            plans_link.click()
+        expect(await_notice).to_contain_text("Comprobando")
+        find("#tips").get_by_role("button", name="Horario", exact=True).click()
+        expect(find("#log")).to_contain_text("Horario")
+        expect(find("footer input")).to_have_value("Consulta ficticia")
+        delayed.pop().fulfill(status=200, content_type="text/html")
+        expect(await_notice).to_contain_text("Sigues en la demo", timeout=2500)
+        expect(page).to_have_url(URL + "movil/#/restaurante")
+        expect(find("footer input")).to_have_value("Consulta ficticia")
         plans_link.click()
         expect(page).to_have_url(URL + "#tarifas/restaurante")
         check_width("#beforeSignup")
