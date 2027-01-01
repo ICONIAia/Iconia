@@ -233,7 +233,26 @@ def run(browser, width, height, html, mobile_html):
         expect(find("#localAgendaScope")).to_be_visible()
         expect(find("#localAgendaScope")).to_contain_text("otro navegador")
         expect(find("#bookBtn")).to_have_attribute("aria-describedby", "localAgendaScope")
+        # Dos pestañas del mismo perfil eligen el último hueco antes de guardar.
+        waiting = context.new_page()
+        waiting.set_default_timeout(5000)
+        waiting.on("pageerror", lambda _: errors.append("Error en la segunda agenda"))
+        waiting.goto(URL + "#tarifas")
+        second = waiting.locator
+        second("#tryBeforeSignup").click()
+        for message in ("Quiero cita", "No sé"):
+            second("#question").fill(message)
+            second("#sendChat").click()
+            expect(second("#sendChat")).to_be_enabled()
+        second("#slot").select_option(value=SLOT)
+        expect(second("#bookBtn")).to_be_enabled()
+        expect(find("#slot")).to_have_value(SLOT)
         find("#bookBtn").click()
+        expect(second("#slot")).to_be_disabled()
+        expect(second("#slot")).to_have_value("")
+        expect(second("#bookBtn")).to_be_disabled()
+        expect(second("#agendaStatus")).to_contain_text("No quedan huecos")
+        expect(second("#messages")).not_to_contain_text("Solicitud SIMULADA guardada")
         expect(find("#messages")).to_contain_text("Solicitud SIMULADA guardada para " + SLOT)
         for panel in ("client", "admin"):
             if panel == "admin":
@@ -296,6 +315,24 @@ def run(browser, width, height, html, mobile_html):
             button.click(trial=True)
             expect(button).to_be_in_viewport()
         expect(find("#contactPlan")).to_be_hidden()
+        # Solo se cancela la simulación del contexto aislado de esta prueba.
+        page.goto(URL + "#/client")
+        cancel = find("#clientBookings").get_by_role("button", name="Cancelar solicitud de ejemplo · " + SLOT, exact=True)
+        expect(cancel).to_have_count(1)
+        def confirm_demo(dialog):
+            if dialog.type == "confirm" and dialog.message.startswith("¿Cancelar esta cita simulada?\n" + SLOT + "\n"):
+                dialog.accept()
+            else:
+                errors.append("Confirmación inesperada")
+                dialog.dismiss()
+        page.once("dialog", confirm_demo)
+        cancel.click()
+        expect(second("#slot")).to_be_enabled()
+        expect(second("#slot")).to_have_value("")
+        expect(second("#bookBtn")).to_be_disabled()
+        second("#slot").select_option(value=SLOT)
+        expect(second("#bookBtn")).to_be_enabled()
+        waiting.close()
         if errors or len(context.pages) != 1:
             raise AssertionError(errors or "Ventana inesperada")
         print(f"Recorrido simulado correcto a {width} × {height}")
