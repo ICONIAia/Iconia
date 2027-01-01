@@ -215,7 +215,14 @@ def run(browser, width, height, html, mobile_html, live_summary=False):
     )
     errors = []
 
+    unavailable = True
+
     def serve(route):
+        if route.request.method == "HEAD" and route.request.url == URL:
+            if route.request.headers.get("referer"):
+                errors.append("La comprobación incluyó la página de origen")
+            route.fulfill(status=503 if unavailable else 200, content_type="text/html")
+            return
         request = route.request
         if request.method == "GET" and request.url.split("#")[0] == URL:
             route.fulfill(content_type="text/html; charset=utf-8", body=html)
@@ -260,6 +267,16 @@ def run(browser, width, height, html, mobile_html, live_summary=False):
         context.set_offline(False)
         expect(await_notice).to_contain_text("Vuelve a pulsar")
         expect(page).to_have_url(URL + "movil/#/restaurante")
+        plans_link.click()
+        expect(await_notice).to_contain_text("No se pudo acceder")
+        expect(page).to_have_url(URL + "movil/#/restaurante")
+        expect(find("footer input")).to_have_value("Consulta ficticia")
+        find("#install").click()
+        find('dialog a[href="../"]').click()
+        expect(find("dialog .networkNotice")).to_contain_text("No se pudo acceder")
+        find("#close").click()
+        expect(find("footer input")).to_have_value("Consulta ficticia")
+        unavailable = False
         plans_link.click()
         expect(page).to_have_url(URL + "#tarifas/restaurante")
         check_width("#beforeSignup")

@@ -158,23 +158,25 @@ el('#copySector').onclick=async()=>{
 window.addEventListener('hashchange',loadSector);
 loadSector();
 // La copia móvil no incluye la web principal ni sus tarifas.
+let webAttempt=0;
 function guardWebLink(link,destination){
- let notice;
+ let notice,pending;
  function explain(){
   notice.textContent=navigator.onLine===false?
    'Sin conexión. Puedes seguir en la demo. Para '+destination+', vuelve a conectarte.':
    'El navegador detecta conexión. Vuelve a pulsar el enlace para '+destination+'.';
  }
- link.onclick=event=>{
-  if(navigator.onLine!==false){
-   // Solo se traslada la ruta de ejemplo, nunca la consulta ni los parámetros.
-   if(link===plansLink){
-    const route=sectorRoutes[sector.selectedIndex];
-    link.hash=route?'#tarifas/'+route:'#tarifas';
-   }
+ link.onclick=async event=>{
+  const target=new URL(link.href);
+  const index=sector.selectedIndex,route=sectorRoutes[index];
+  if(link===plansLink)target.hash=route?'#tarifas/'+route:'#tarifas';
+  if(event.ctrlKey||event.metaKey||event.shiftKey||event.altKey){
+   link.hash=target.hash;
    return;
   }
   event.preventDefault();
+  const attempt=++webAttempt;
+  pending=attempt;
   if(!notice){
    notice=document.createElement('p');
    notice.className='networkNotice';
@@ -185,8 +187,33 @@ function guardWebLink(link,destination){
    window.addEventListener('online',explain);
    window.addEventListener('offline',explain);
   }
-  explain();
-  notice.focus();
+  if(navigator.onLine===false){
+   explain();
+   notice.focus();
+   return;
+  }
+  const dialog=link.closest('dialog'),draft=input.value;
+  const controller=new AbortController();
+  const timeout=setTimeout(()=>controller.abort(),5000);
+  notice.textContent='Comprobando la web…';
+  try{
+   // Solo la portada del mismo origen, sin parámetros, sector ni consulta.
+   const response=await fetch(new URL('../',location.href),{
+    method:'HEAD',mode:'same-origin',credentials:'omit',cache:'no-store',
+    redirect:'error',referrerPolicy:'no-referrer',signal:controller.signal
+   });
+   if(!response.ok||!response.headers.get('content-type')?.includes('text/html'))throw Error();
+   if(attempt!==webAttempt||el('dialog[open]')!==dialog||index!==sector.selectedIndex||
+      draft!==input.value||navigator.onLine===false)return;
+   location.assign(target.href);
+  }catch{
+   if(attempt!==webAttempt)return;
+   if(navigator.onLine===false)explain();
+   else notice.textContent='No se pudo acceder a la web. Puedes seguir en la demo y volver a pulsar el enlace para '+destination+'.';
+  }finally{
+   clearTimeout(timeout);
+   if(pending===attempt&&notice.textContent==='Comprobando la web…')notice.textContent='';
+  }
  };
 }
 const plansLink=el('a[href="../#tarifas"]');
