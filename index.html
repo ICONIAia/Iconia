@@ -548,7 +548,24 @@ el('config').onsubmit=e=>{e.preventDefault();const candidate=Object.fromEntries(
    warnings.push('Vas a cambiar el nombre del mismo taller. Se conservarán sus citas simuladas y solicitudes. No se crea otra empresa. ¿Guardar el cambio?');
   }
  }
- if(warnings.length&&(!confirm(warnings.join('\n\n'))||reviewNewerConfig()))return;
+ function displacedSlots(){
+  if(candidate.hours===cfg.hours)return '';
+  const before=workshopHours(),after=workshopHours(candidate.hours);
+  const latest=readDemoAgenda();
+  if(!validStoredAgenda(latest))return null;
+  return before?.filter(slot=>!after?.includes(slot)&&
+   latest.some(a=>a.status==='pendiente'&&a.slot===slot)).join(', ')||'';
+ }
+ const affected=displacedSlots();
+ if(affected===null)warnings.push('No se pudo comprobar qué citas simuladas quedarían fuera del horario. ¿Guardar de todos modos?');
+ else if(affected)warnings.push('Estas citas simuladas quedarán fuera del nuevo horario y seguirán pendientes: '+affected+'. ¿Guardar el horario?');
+ if(warnings.length){
+  if(!confirm(warnings.join('\n\n'))||reviewNewerConfig())return;
+  if(displacedSlots()!==affected){
+   el('configStatus').textContent='La agenda cambió mientras confirmabas. Revisa las citas simuladas antes de guardar de nuevo.';
+   return;
+  }
+ }
  const ok=save('iconia_config',candidate);
  if(ok){
   const stored=readWorkshopConfig(null);

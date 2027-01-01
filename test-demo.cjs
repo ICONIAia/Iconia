@@ -2769,6 +2769,40 @@ test('Cliente detecta el horario externo antes del aviso y vuelve a comprobarlo 
    execute("show('client')");
    setHours('Martes de 15 a 18');
   });
+  test('Cancelar la reducción de horario conserva cita, configuración y borrador',()=>{
+   execute("show('client')");
+   const before=Array.from(data),original=app.confirm;
+   let prompt='';
+   try{
+    app.confirm=message=>{prompt=message;return false};
+    setHours('Lunes de 9 a 12');
+    assert.match(prompt,/Martes 16:00/);
+    assert.deepEqual(Array.from(data),before);
+    assert.equal(form.elements.hours.value,'Lunes de 9 a 12');
+    assert.match(field('schedulePreview').textContent,/Sin guardar/);
+   }finally{
+    app.confirm=original;
+    form.elements.hours.value=execute('cfg.hours');form.oninput();
+   }
+  });
+  test('Cliente detiene el guardado si otra pestaña libera la hora durante el aviso',()=>{
+   const key='iconia_appointments',saved=data.get(key),config=data.get('iconia_config'),original=app.confirm;
+   try{
+    app.confirm=()=>{
+     const changed=JSON.parse(saved);
+     changed.find(a=>a.slot==='Martes 16:00').status='cancelada';
+     data.set(key,JSON.stringify(changed));
+     return true;
+    };
+    setHours('Lunes de 9 a 12');
+    assert.match(field('configStatus').textContent,/agenda cambió/);
+    assert.equal(data.get('iconia_config'),config);
+    assert.notEqual(data.get(key),saved);
+   }finally{
+    data.set(key,saved);app.confirm=original;
+    form.elements.hours.value=execute('cfg.hours');form.oninput();
+   }
+  });
   test('Cliente anticipa el efecto del horario sin modificar la agenda ni la configuración',()=>{
    execute("show('client')");
    const preview=field('schedulePreview'),before=Array.from(data);

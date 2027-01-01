@@ -426,6 +426,20 @@ def run(browser, width, height, html, mobile_html, live_summary=False):
         expect(find("#contactPlan")).to_be_hidden()
         # Solo se cancela la simulación del contexto aislado de esta prueba.
         page.goto(URL + "#/client")
+        hours = find('#config [name="hours"]')
+        hours.fill("Lunes de 9 a 12")
+        prompts = []
+        def decline_hours(dialog):
+            prompts.append(dialog.message)
+            dialog.dismiss()
+        page.once("dialog", decline_hours)
+        find('#config button[type="submit"]').click()
+        if len(prompts) != 1 or SLOT not in prompts[0]:
+            raise AssertionError("Falta el aviso de cita fuera de horario")
+        expect(hours).to_have_value("Lunes de 9 a 12")
+        expect(find("#schedulePreview")).to_contain_text("Sin guardar")
+        page.reload()
+        expect(hours).to_have_value(HOURS)
         cancel = find("#clientBookings").get_by_role("button", name="Cancelar solicitud de ejemplo · " + SLOT, exact=True)
         expect(cancel).to_have_count(1)
         def confirm_demo(dialog):
