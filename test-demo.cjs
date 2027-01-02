@@ -2957,6 +2957,16 @@ test('Cliente detecta el horario externo antes del aviso y vuelve a comprobarlo 
    assert.doesNotMatch(preview.textContent,/Sin guardar/);
    assert.match(preview.textContent,/Todos los huecos están ocupados/);
   });
+  test('Agenda combina horarios por día sin repetir turnos ni omitir errores',()=>{
+   const parse=value=>execute('workshopHours('+JSON.stringify(value)+')');
+   const hours='Martes de 15 a 18 / Lunes de 9 a 11:30 / Martes de 16 a 17';
+   assert.deepEqual(Array.from(parse(hours)),['Lunes 09:00','Martes 16:00']);
+   assert.deepEqual(Array.from(parse('Sábado de 9 a 10 / Domingo de 8 a 9')),[]);
+   assert.deepEqual(Array.from(parse('Viernes a lunes de 9 a 10/Martes de 15 a 18')),['Lunes 09:00','Martes 16:00']);
+   for(const suffix of ['/', '/ Solo mañanas', '/ Martes de 18 a 15', '// Viernes de 11 a 13']){
+    assert.equal(parse(hours+suffix),null);
+   }
+  });
   test('Cliente distingue una franja sin huecos de un horario no reconocido',()=>{
    const preview=field('schedulePreview');
    form.elements.hours.value='Sábado de 9 a 13';

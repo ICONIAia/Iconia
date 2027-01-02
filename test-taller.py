@@ -532,6 +532,28 @@ def run(browser, width, height, html, mobile_html, live_summary=False, slow_copy
         fresh.goto(URL + "#/client")
         expect(fresh.locator('#config [name="name"]')).to_have_value("Taller Demo")
         expect(fresh.locator("#clientBookings .record")).to_have_count(0)
+        # Dos horarios del mismo taller, en orden inverso y con solapamiento.
+        mixed = "Martes de 15 a 18 / Lunes de 9 a 10 / Martes de 16 a 17"
+        hours_field = fresh.locator('#config [name="hours"]')
+        hours_field.fill(mixed + " / error")
+        expect(fresh.locator("#schedulePreview")).to_contain_text("Sin disponibilidad")
+        hours_field.fill(mixed)
+        expect(fresh.locator("#schedulePreview")).to_contain_text("Lunes 09:00, Martes 16:00.")
+        fresh.locator('#config button[type="submit"]').click()
+        fresh.reload()
+        expect(hours_field).to_have_value(mixed)
+        for panel in ("client", "admin"):
+            fresh.goto(URL + "#/" + panel)
+            rows = fresh.locator("#" + panel + "BookingsWeek > *")
+            expect(rows).to_have_count(2)
+            expect(rows.first).to_contain_text("Lunes 09:00")
+            expect(rows.last).to_contain_text(SLOT)
+        fresh.goto(URL + "#tarifas")
+        fresh.locator("#tryBeforeSignup").click()
+        expect(fresh.locator("#slot option")).to_have_count(3)
+        if fresh.locator("#slot").evaluate("s => Array.from(s.options, o => o.value)") != ["", "Lunes 09:00", SLOT]:
+            raise AssertionError("El widget no coincide con los turnos de ambos paneles")
+        fresh.locator("#closeWorkshop").click()
         fresh.goto(URL + "#/admin")
         expect(fresh.locator("#leads select")).to_have_count(0)
         expect(fresh.locator("#commercialSummary")).to_contain_text("0 oportunidades")
