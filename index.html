@@ -335,18 +335,23 @@ function closeWorkshopPreview(){
 }
 workshopWidget.onclose=restoreWorkshop;
 el('closeWorkshop').onclick=closeWorkshopPreview;
-function openWorkshopPreview(event){
- if(typeof workshopWidget.showModal!=='function')return show('demo');
- event?.currentTarget?.focus({preventScroll:true});
+let previewGoal='',trialObstacle='';
+function updateWidgetGuide(){
  const hint=el('widgetGuide');
- const goal=event?.currentTarget===el('tryBeforeSignup')?el('trialGoal').value:'';
+ const goal=previewGoal;
  const examples=new Map([
   ['questions','Escribe «Horario» y compara la respuesta con el horario activo del taller.'],
-  ['visits','Escribe «Quiero cita». Si te pide un modelo, responde «No sé». Elige una hora para simular la solicitud.'],
+  ['visits',trialObstacle||'Escribe «Quiero cita». Si te pide un modelo, responde «No sé». Elige una hora para simular la solicitud.'],
   ['handoff','Escribe «Hablar con una persona». Verás el correo de IconIA. No se envía el chat ni se contacta con el taller.']
  ]);
  hint.textContent=examples.get(goal)||'';
  hint.hidden=!hint.textContent;
+}
+function openWorkshopPreview(event){
+ if(typeof workshopWidget.showModal!=='function')return show('demo');
+ event?.currentTarget?.focus({preventScroll:true});
+ previewGoal=event?.currentTarget===el('tryBeforeSignup')?el('trialGoal').value:'';
+ updateWidgetGuide();
  workshopWidget.showModal();
  workshopWidget.append(el('workshopPanel'));
  prepareWorkshop();
@@ -605,13 +610,15 @@ function updateTrialAgenda(){
  const status=el('trialAgenda'),review=el('reviewTrial');
  const blocked=agendaBlocked||agendaStale;
  const hours=workshopHours();
- const message=blocked?'No se puede comprobar la agenda simulada. Revísala en Cliente.':
+ trialObstacle=blocked?'No se puede comprobar la agenda simulada. Revísala en Cliente.':
   configTemporary?'Configuración temporal. Guarda el taller en Cliente antes de simular una cita.':
   !validConfig(cfg)?'Faltan datos del taller ficticio. Completa la configuración en Cliente.':
   configNeedsWarning?'Hay cambios sin guardar. El widget usa la configuración anterior.':
   !hours?'Horario sin reconocer. Corrígelo en Cliente para simular una cita.':
-  !availableSlots(hours).length?'Sin huecos de ejemplo. Revisa el horario o las citas simuladas en Cliente.':
-  'Hay huecos para simular una cita. En el widget escribe «Quiero cita». No se reserva una hora real.';
+  !availableSlots(hours).length?'Sin huecos de ejemplo. Revisa el horario o las citas simuladas en Cliente.':'';
+ updateTrialGuide();
+ if(workshopWidget.open&&previewGoal==='visits')updateWidgetGuide();
+ const message=trialObstacle||'Hay huecos para simular una cita. En el widget escribe «Quiero cita». No se reserva una hora real.';
  if(status.textContent!==message)status.textContent=message;
  review.textContent=blocked?'Revisar la agenda en Cliente':'Revisar el taller en Cliente';
 }
@@ -619,10 +626,11 @@ function updateTrialGuide(){
  const goal=el('trialGoal').value;
  const guide={
   questions:'Define los servicios, horarios y excepciones del negocio. Prueba «Horario» en el widget del taller. Antes del alta, comprueba también qué responde cuando desconoce un precio.',
-  visits:'Define la duración de cada servicio y quién confirma las citas. Prueba «Quiero cita» en el widget del taller. La solicitud es simulada. Antes del alta, verifica que dos dispositivos no puedan reservar el mismo turno.',
+  visits:trialObstacle?'La solicitud es simulada. Revisa la agenda en Cliente antes de probar una cita. Antes del alta, verifica que dos dispositivos no puedan reservar el mismo turno.':'Define la duración de cada servicio y quién confirma las citas. Prueba «Quiero cita» en el widget del taller. La solicitud es simulada. Antes del alta, verifica que dos dispositivos no puedan reservar el mismo turno.',
   handoff:'Define quién recibe las consultas y qué ocurre fuera de horario. «Hablar con una persona» muestra el correo de IconIA. No deriva la conversación al negocio. Antes del alta, verifica que la consulta llegue al equipo correcto.'
  };
- el('trialGuide').textContent=guide[goal]||'Esta guía no envía tu elección ni activa el servicio. Usa solo ejemplos ficticios.';
+ const message=guide[goal]||'Esta guía no envía tu elección ni activa el servicio. Usa solo ejemplos ficticios.';
+ if(el('trialGuide').textContent!==message)el('trialGuide').textContent=message;
 }
 el('trialGoal').onchange=updateTrialGuide;
 updateTrialGuide();

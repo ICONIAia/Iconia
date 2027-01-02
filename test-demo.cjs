@@ -2797,6 +2797,11 @@ test('Cliente detecta el horario externo antes del aviso y vuelve a comprobarlo 
    app.window.location.hash='#tarifas';execute('restoreSection()');
    assert.match(status.textContent,/sin huecos/i);
    assert.doesNotMatch(status.textContent,/Taller de ejemplo|Martes|16:00/i);
+   field('trialGoal').value='visits';
+   field('trialGoal').onchange();
+   assert.doesNotMatch(field('trialGuide').textContent,/Quiero cita/);
+   field('trialGoal').value='';
+   field('trialGoal').onchange();
    let focused=false;hours.focus=()=>{focused=true};
    field('reviewTrial').onclick();
    assert.ok(focused);
@@ -2814,7 +2819,7 @@ test('Cliente detecta el horario externo antes del aviso y vuelve a comprobarlo 
    launch.focus=opener.focus=()=>{};
    const original=field('question').value;
    field('question').value='Borrador ficticio';
-   for(const [choice,expected] of [['questions',/Horario/],['visits',/Quiero cita/],['handoff',/correo de IconIA/]]){
+   for(const [choice,expected] of [['questions',/Horario/],['visits',/Sin huecos de ejemplo/],['handoff',/correo de IconIA/]]){
     goal.value=choice;
     launch.onclick({currentTarget:launch});
     assert.equal(hint.hidden,false);
