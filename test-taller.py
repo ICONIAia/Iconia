@@ -312,8 +312,36 @@ def run(browser, width, height, html, mobile_html, live_summary=False):
         expect(await_notice).to_contain_text("Sigues en la demo", timeout=2500)
         expect(page).to_have_url(URL + "movil/#/restaurante")
         expect(find("footer input")).to_have_value("Consulta ficticia")
+        # No incluir el borrador en la confirmación ni salir al cancelar.
+        decisions = []
+        def check_exit(dialog):
+            if (dialog.type != "confirm" or "sin enviar" not in dialog.message
+                    or "Consulta ficticia" in dialog.message):
+                errors.append("Confirmación de salida incorrecta")
+                dialog.dismiss()
+                return
+            decisions.append(dialog.message)
+            if len(decisions) == 3:
+                dialog.accept()
+            else:
+                dialog.dismiss()
+
+        page.on("dialog", check_exit)
+        plans_link.click()
+        expect(await_notice).to_contain_text("borrador")
+        expect(find("footer input")).to_be_focused()
+        find("#install").click()
+        find('dialog a[href="../"]').click()
+        expect(find("dialog .networkNotice")).to_contain_text("borrador")
+        find("#close").click()
+        expect(page).to_have_url(URL + "movil/#/restaurante")
+        expect(find("footer input")).to_have_value("Consulta ficticia")
+        expect(find("#log")).to_contain_text("Horario")
         plans_link.click()
         expect(page).to_have_url(URL + "#tarifas/restaurante")
+        page.remove_listener("dialog", check_exit)
+        if len(decisions) != 3:
+            raise AssertionError("Falta confirmar la salida con borrador")
         check_width("#beforeSignup")
         back = find("#sectorReturn a")
         expect(back).to_have_attribute("href", "./movil/#/restaurante")

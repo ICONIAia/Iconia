@@ -215,6 +215,11 @@ function guardWebLink(link,destination){
    if(!response.ok||!response.headers.get('content-type')?.includes('text/html'))throw Error();
    if(attempt!==webAttempt||el('dialog[open]')!==dialog||index!==sector.selectedIndex||
       draft!==input.value||navigator.onLine===false)return;
+   if(draft.trim()&&!window.confirm('Hay un mensaje sin enviar. Si sales para '+destination+', perderás el borrador y la conversación de esta demo. ¿Salir sin enviar?')){
+    notice.textContent='Sigues en la demo. Se conserva tu borrador.';
+    if(!dialog)input.focus();
+    return;
+   }
    location.assign(target.href);
   }catch{
    if(attempt!==webAttempt)return;
