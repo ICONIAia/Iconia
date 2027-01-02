@@ -137,7 +137,8 @@ nav .draftCount:not([hidden]){display:block;font-size:12px;line-height:1.3;margi
 <a href="./movil/#/otro">Otro negocio</a>
 </div>
 </details><button onclick="show('demo')">Demo del taller</button>
-<button type="button" id="previewWorkshop" aria-haspopup="dialog" aria-controls="workshopWidget">Probar widget simulado</button></div>
+<button type="button" id="previewWorkshop" aria-haspopup="dialog" aria-controls="workshopWidget">Probar widget simulado</button>
+<a id="homePlans" href="#tarifas">Ver planes desde 15 €/mes</a></div>
 </div>
 <aside aria-label="Ejemplo de conversación"><div class="userBubble">¿Hay mesa para cuatro?</div><div class="reply"><b>IconIA</b>¿Qué hora os va mejor?<div><span>14:00</span><span>21:00</span></div></div><small>Ejemplo · Reserva simulada</small></aside>
 </div>
@@ -1667,13 +1668,17 @@ function syncConfigForm(event,preserveForm=false){
  }
 }
 function clearData(){if(!confirm('¿Borrar las solicitudes de ejemplo de este navegador?'))return;leads=[];appointments=[];save('iconia_leads',leads);save('iconia_appointments',appointments);render();renderAgenda()}
-// El mismo fragmento no dispara hashchange al reabrir el widget desde Inicio.
-el('viewDemoBookingsPlans').onclick=event=>{
- if(window.location.hash===el('viewDemoBookingsPlans').getAttribute('href')){
-  event.preventDefault();
-  restoreSection();
- }
-};
+// Al repetir el destino no hay hashchange. Devolver el foco a las tarifas.
+for(const id of ['homePlans','viewDemoBookingsPlans']){
+ const link=el(id);
+ link.onclick=event=>{
+  if(event.ctrlKey||event.metaKey||event.shiftKey||event.altKey)return;
+  if(window.location.hash===link.getAttribute('href')){
+   event.preventDefault();
+   restoreSection();
+  }
+ };
+}
 function restoreSection(){
  const hash=window.location.hash||'';
  const origin=el('sectorReturn');
@@ -1684,7 +1689,7 @@ function restoreSection(){
    ['lavadero','lavadero'],['estetica','estética'],['academia','academia'],['otro','otro negocio']]);
   // Solo los enlaces de esta página recuerdan la demo al pasar por los paneles.
   const destination=names.has(sector)?'#tarifas/'+sector:'#tarifas';
-  for(const id of ['returnToTrial','viewDemoBookingsPlans','clientBookingsPlans','adminBookingsPlans']){
+  for(const id of ['homePlans','returnToTrial','viewDemoBookingsPlans','clientBookingsPlans','adminBookingsPlans']){
    el(id).setAttribute('href',destination);
   }
   if(names.has(sector)){

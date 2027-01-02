@@ -90,7 +90,7 @@ def check_structure(html, mobile_html):
         raise ValueError("Revisar el selector móvil y el enlace directo a tarifas")
     if dom.hrefs.count("./movil/#/restaurante") != 1:
         raise ValueError("Falta el acceso a la demo de restaurante")
-    for key in ("returnToTrial", "viewDemoBookingsPlans", "clientBookingsPlans", "adminBookingsPlans"):
+    for key in ("homePlans", "returnToTrial", "viewDemoBookingsPlans", "clientBookingsPlans", "adminBookingsPlans"):
         if dom.ids[key] != 1 or dom.links.get(key) != "#tarifas":
             raise ValueError(f"Enlace interno incorrecto en #{key}")
 
@@ -277,6 +277,20 @@ def run(browser, width, height, html, mobile_html, live_summary=False):
             if page.evaluate("document.documentElement.scrollWidth > innerWidth + 1"):
                 raise AssertionError(f"Página demasiado ancha a {width}px")
 
+        page.goto(URL)
+        home_plans = find(".hero #homePlans")
+        check_width(".hero .actions")
+        check_width("#homePlans")
+        expect(home_plans).to_contain_text("15 €/mes")
+        home_plans.click()
+        expect(page).to_have_url(URL + "#tarifas")
+        expect(find("#tarifas")).to_be_focused()
+        expect(find("#plans .card")).to_have_count(3)
+        expect(find("#contactPlan")).to_be_hidden()
+        expect(find("#tarifas")).to_contain_text("cuando el servicio esté operativo")
+        if page.evaluate("Boolean(window.demoMail)"):
+            raise AssertionError("Consultar planes no debe abrir el correo")
+
         page.goto(URL + "movil/#/restaurante")
         expect(find("#sector")).to_have_value("2")
         plans_link = find('a[href="../#tarifas"]')
@@ -345,6 +359,10 @@ def run(browser, width, height, html, mobile_html, live_summary=False):
         check_width("#beforeSignup")
         back = find("#sectorReturn a")
         expect(back).to_have_attribute("href", "./movil/#/restaurante")
+        expect(home_plans).to_have_attribute("href", "#tarifas/restaurante")
+        home_plans.press("Enter")
+        expect(find("#tarifas")).to_be_focused()
+        expect(find("#contactPlan")).to_be_hidden()
         back.click()
         expect(page).to_have_url(URL + "movil/#/restaurante")
         expect(find("#sector")).to_have_value("2")
