@@ -2,7 +2,9 @@ const fs=require('fs'),vm=require('vm'),assert=require('assert/strict');
 class Element{
  get options(){return this.children}
  setAttribute(name,value){this[name]=String(value)}
- constructor(){this.children=[];this.style={};this.hidden=false;this.value='';this.textContent='';this.disabled=false;this.elements={name:{},hours:{},services:{},contact:{}}}
+ constructor(){this.children=[];this.style={};this.hidden=false;this.value='';this.textContent='';this.disabled=false;this.elements={name:{},hours:{},services:{},contact:{}}
+  for(const field of Object.values(this.elements))field.setAttribute=this.setAttribute;
+ }
  get childElementCount(){return this.children.length}
  append(...nodes){this.children.push(...nodes)}
  replaceChildren(...nodes){this.children=nodes;this.textContent=''}
@@ -1267,6 +1269,20 @@ test('La demo enlaza a las tarifas de IconIA sin compartir la consulta',()=>{
  assert.equal(html.split('id="tarifas"').length,2);
  assert.match(html,/id="tarifas"><h2>Planes mensuales<\/h2><p>7 días de prueba cuando el servicio esté operativo\.<br>Sin tarjeta ni renovación automática\./);
 });
+test('Cliente separa los nombres de los campos de los contadores y avisos dinámicos',()=>{
+ const labels={name:'Nombre del negocio',hours:'Horario',services:'Servicios',contact:'Contacto'};
+ for(const [key,label] of Object.entries(labels)){
+  const id='config-label-'+key;
+  assert.equal(html.split('id="'+id+'"').length,2);
+  assert.ok(html.includes('<span id="'+id+'">'+label+'</span>'));
+  const field=html.match(new RegExp('<(?:input|textarea) name="'+key+'"[^>]*>'))[0];
+  assert.ok(field.includes('aria-labelledby="'+id+'"'));
+  assert.ok(field.includes('aria-describedby="count-'+key+' paste-'+key+'"'));
+  for(const prefix of ['count-','paste-']){
+   assert.equal(html.split('id="'+prefix+key+'"').length,2);
+  }
+ }
+});
 test('Cliente muestra límites compatibles con el guardado y distingue ediciones locales',()=>{
  const form=get('config'),status=get('configStatus'),original=run('cfg'),oldFormData=context.FormData;
  const previous=storage.get('iconia_config');
@@ -1274,7 +1290,7 @@ test('Cliente muestra límites compatibles con el guardado y distingue ediciones
   for(const [key,max] of Object.entries({services:500,name:80,hours:160,contact:160})){
    const field=form.elements[key];
    assert.ok(html.includes('name="'+key+'" maxlength="'+max+'"'));
-   assert.ok(html.includes('aria-describedby="count-'+key+'"'));
+   assert.ok(html.includes('id="count-'+key+'"'));
    field.maxLength=max;
    const before=field.value;
    field.value='x'.repeat(max);form.oninput();
@@ -1295,6 +1311,376 @@ test('Cliente muestra límites compatibles con el guardado y distingue ediciones
   run('cfg=savedCfg;fillConfigForm()');delete context.savedCfg;
   if(previous===undefined)storage.delete('iconia_config');else storage.set('iconia_config',previous);
   status.textContent='';
+ }
+});
+test('Cliente evita pegados parciales sin perder el borrador ni sus avisos',()=>{
+ const form=get('config'),saved=Array.from(storage);
+ for(const key of ['name','hours','services','contact']){
+  const field=form.elements[key],notice=get('paste-'+key);
+  const old=field.value;
+  try{
+   field.maxLength={name:80,hours:160,services:500,contact:160}[key];
+   field.value='x'.repeat(field.maxLength-1);
+   field.selectionStart=1;field.selectionEnd=3;form.oninput();
+   const draft=field.value,status=get('configStatus').textContent;
+   const paste=text=>{
+    let blocked=false;
+    field.onpaste({clipboardData:{getData:type=>type==='text/plain'?text:''},preventDefault(){blocked=true}});
+    return blocked;
+   };
+   assert.ok(paste('Demo'));
+   assert.match(notice.textContent,/3 caracteres/);
+   field.selectionEnd=4;
+   field.onselect?.();
+   assert.match(notice.textContent,/volver a pegar/);
+   assert.doesNotMatch(notice.textContent,/Demo/);
+   field.selectionEnd=1;
+   field.onselectionchange();
+   assert.match(notice.textContent,/Cabe 1 carácter/);
+   field.selectionEnd=3;
+   field.onselect();
+   assert.match(notice.textContent,/3 caracteres/);
+   assert.equal(field.value,draft);
+   assert.equal(get('configStatus').textContent,status);
+   assert.equal(paste('abc'),false);
+   field.onselectionchange();
+   assert.equal(notice.textContent,'');
+   assert.equal(paste('a\r\nbc'),key==='services');
+   assert.equal(paste('a\r\nb'),false);
+   field.selectionEnd=1;
+   assert.ok(paste('ab'));
+   assert.match(notice.textContent,/1 carácter/);
+   field.value+='x';form.oninput();
+   assert.ok(paste('a'));
+   assert.match(notice.textContent,/campo está lleno/);
+   field.onpaste({clipboardData:null});
+   field.value='Demo';form.oninput();
+   assert.equal(notice.textContent,'');
+   assert.deepEqual(Array.from(storage),saved);
+  }finally{
+   delete field.selectionStart;delete field.selectionEnd;
+   field.value=old;form.oninput();
+  }
+ }
+});
+test('Cliente conserva los avisos de pegado de otros campos durante la edición',()=>{
+ const form=get('config'),{name,hours,contact}=form.elements,saved=Array.from(storage);
+ const old=[name.value,hours.value,contact.value];
+ try{
+  name.value='Demo';hours.value='Horario';contact.value='Contacto';form.oninput();
+  for(const [field,text] of [[name,'x'.repeat(81)],[hours,'   ']]){
+   field.selectionStart=0;field.selectionEnd=field.value.length;
+   let blocked=false;
+   field.onpaste({clipboardData:{getData:()=>text},preventDefault(){blocked=true}});
+   assert.ok(blocked);
+  }
+  contact.value='';form.oninput({target:contact});
+  assert.equal(contact['aria-invalid'],'true');
+  assert.match(get('paste-name').textContent,/80 caracteres/);
+  assert.match(get('paste-hours').textContent,/conservado/);
+  const ask=context.confirm,focus=hours.focus;
+  try{
+   context.confirm=()=>true;hours.focus=()=>{};
+   get('undo-hours').onclick();
+   assert.equal(hours.value,old[1]);
+  }finally{context.confirm=ask;hours.focus=focus}
+  assert.equal(get('paste-hours').textContent,'');
+  name.onselect();
+  assert.match(get('paste-name').textContent,/80 caracteres/);
+  name.value='Otro';form.oninput({target:name});name.onselect();
+  assert.equal(get('paste-name').textContent,'');
+  assert.deepEqual(Array.from(storage),saved);
+ }finally{
+  for(const field of [name,hours]){delete field.selectionStart;delete field.selectionEnd}
+  [name.value,hours.value,contact.value]=old;form.oninput();
+ }
+});
+test('Cliente distingue el límite total del espacio recuperable al seleccionar',()=>{
+ const form=get('config'),saved=Array.from(storage);
+ for(const [key,max] of Object.entries({name:80,hours:160,services:500,contact:160})){
+  const field=form.elements[key],notice=get('paste-'+key);
+  const old=field.value;
+  try{
+   field.maxLength=max;
+   field.value='Demo';form.oninput();
+   field.selectionStart=field.selectionEnd=0;
+   const paste=text=>{
+    let blocked=false;
+    field.onpaste({clipboardData:{getData:()=>text},preventDefault(){blocked=true}});
+    return blocked;
+   };
+   for(const extra of [1,3]){
+    field.selectionEnd=0;
+    assert.ok(paste('x'.repeat(max+extra)));
+    const warning=notice.textContent;
+    assert.ok(warning.includes(max+' caracteres'));
+    assert.ok(warning.includes(extra===1?'1 carácter.':'3 caracteres.'));
+    assert.doesNotMatch(warning,/selecciona/i);
+    field.selectionEnd=4;field.onselect();
+    assert.equal(notice.textContent,warning);
+   }
+   field.selectionEnd=0;
+   assert.ok(paste('x'.repeat(max)));
+   assert.match(notice.textContent,/selecciona/);
+   field.selectionEnd=4;field.onselect();
+   assert.match(notice.textContent,/volver a pegar/);
+   assert.equal(paste('x'.repeat(max)),false);
+   assert.equal(notice.textContent,'');
+   assert.equal(field.value,'Demo');
+   assert.deepEqual(Array.from(storage),saved);
+  }finally{
+   delete field.selectionStart;delete field.selectionEnd;
+   field.value=old;form.oninput();
+  }
+ }
+});
+test('Cliente conserva el último texto visible al pegar una selección invisible',()=>{
+ const form=get('config'),saved=Array.from(storage);
+ for(const key of ['name','hours','services','contact']){
+  const field=form.elements[key],notice=get('paste-'+key),old=field.value;
+  const paste=text=>{
+   let blocked=false;
+   field.onpaste({clipboardData:{getData:()=>text},preventDefault(){blocked=true}});
+   return blocked;
+  };
+  try{
+   field.value='  Demo  ';form.oninput();
+   field.selectionStart=2;field.selectionEnd=6;
+   for(const text of ['   ','\u200b\u2060','\r\n','\u2800']){
+    assert.ok(paste(text));
+    assert.match(notice.textContent,/conservado/);
+    assert.equal(field.value,'  Demo  ');
+    assert.equal(field['aria-invalid'],'false');
+   }
+   assert.equal(paste('👩‍🔧'),false);
+   assert.equal(notice.textContent,'');
+   field.selectionEnd=4;
+   assert.equal(paste(' '),false);
+   field.selectionStart=0;field.selectionEnd=field.value.length;
+   assert.ok(paste('\u200b'));
+   field.value='';form.oninput();
+   assert.equal(notice.textContent,'');
+   assert.equal(field['aria-invalid'],'true');
+   assert.deepEqual(Array.from(storage),saved);
+  }finally{
+   delete field.selectionStart;delete field.selectionEnd;
+   field.value=old;form.oninput();
+  }
+ }
+});
+test('Cliente apila Guardar y Deshacer en móvil con espacio para etiquetas largas',()=>{
+ const form=html.match(/<form id="config">([\s\S]*?)<\/form>/)[1];
+ assert.match(form,/<div class="row"><button type="submit">[^<]+<\/button>\s*<button [^>]*id="undoConfig"/);
+ const css=html.slice(0,html.indexOf('</style>'));
+ const actions=css.match(/#config \.row > button\s*\{([^}]+)\}/)?.[1] ?? "";
+ assert.match(actions,/min-height:\s*44px/);
+ assert.match(actions,/overflow-wrap:\s*anywhere/);
+ assert.match(css,/@media\s*\(max-width:\s*540px\)\s*\{\s*#config \.row > button\s*\{[^}]*width:\s*100%/);
+});
+test('Cliente distingue el aviso del foco sin depender solo del color',()=>{
+ const css=html.slice(0,html.indexOf('</style>')).replace(/\s+/g,' ').replace(/\{ /g,'{');
+ const invalid='#config [aria-invalid="true"]';
+ assert.ok(css.includes(invalid+'{border-style:dashed;'));
+ assert.ok(css.includes(invalid+' + small{font-weight:700;'));
+ const focus='#config :is(input,textarea):focus';
+ assert.ok(css.includes(focus+'{outline:3px solid'));
+ assert.ok(css.includes('@media (forced-colors:active){'+focus+'{outline-color:Highlight}'));
+});
+test('Cliente avisa por campo antes de guardar y limpia el aviso al corregir o restaurar',()=>{
+ const form=get('config'),{hours,services}=form.elements;
+ try{
+  hours.value='';
+  services.value=' \n ';
+  form.oninput();
+  assert.equal(hours['aria-invalid'],'true');
+  assert.match(get('count-hours').textContent,/Campo obligatorio/);
+  assert.equal(services['aria-invalid'],'true');
+  assert.match(get('count-services').textContent,/más que espacios/);
+  hours.value='Lunes';
+  form.oninput();
+  assert.equal(hours['aria-invalid'],'false');
+  assert.equal(get('count-hours').textContent,'5 de 160');
+  assert.equal(services['aria-invalid'],'true');
+ }finally{run('fillConfigForm()');get('configStatus').textContent=''}
+ assert.equal(services['aria-invalid'],'false');
+ assert.doesNotMatch(get('count-services').textContent,/espacios/);
+});
+test('Probar asistente indica qué falta antes de guardar y se actualiza al deshacer',()=>{
+ const form=get('config'),hint=get('demoConfigHint'),{hours,services,contact}=form.elements;
+ const confirm=context.confirm,focus=hours.focus,saved=Array.from(storage);
+ try{
+  hours.value='';services.value='   ';contact.value='Contacto ficticio';
+  form.oninput();
+  assert.doesNotMatch(hint.textContent,/Guardar configuración local|ficticio/);
+  assert.match(hint.textContent,/Completa Horario, Servicios antes de guardar/);
+  assert.match(hint.textContent,/configuración activa/);
+  context.confirm=()=>true;
+  hours.focus=()=>{};
+  get('undo-hours').onclick();
+  assert.match(hint.textContent,/Completa Servicios antes de guardar/);
+  assert.doesNotMatch(hint.textContent,/Horario|Guardar configuración local/);
+  services.value='Servicio ficticio';form.oninput();
+  assert.match(hint.textContent,/Guardar configuración local/);
+  assert.doesNotMatch(hint.textContent,/Completa|ficticio/);
+  assert.deepEqual(Array.from(storage),saved);
+ }finally{
+  context.confirm=confirm;hours.focus=focus;
+  run('fillConfigForm()');get('configStatus').textContent='';
+ }
+});
+test('Guardar prepara solo el primer campo invisible sin cancelar la validación nativa',()=>{
+ const form=get('config'),{name,hours,services}=form.elements,saved=new Map(storage);
+ const original=[name,hours,services].map(field=>[field,field.value,field.setSelectionRange]);
+ const ranges=[];
+ const invalid={preventDefault(){assert.fail('Mantener el aviso nativo')}};
+ try{
+  for(const [field] of original)field.setSelectionRange=(a,b)=>ranges.push([field,a,b]);
+  name.value='';hours.value=' '.repeat(160);services.value='\u200b'.repeat(500);
+  form.oninput();
+  name.oninvalid?.(invalid);hours.oninvalid?.(invalid);services.oninvalid?.(invalid);
+  assert.equal(ranges.length,0);
+  name.value='Demo';form.oninput();
+  hours.oninvalid?.(invalid);services.oninvalid?.(invalid);
+  assert.deepEqual(ranges.splice(0),[[hours,0,160]]);
+  assert.equal(hours.value,' '.repeat(160));
+  hours.value='Lunes';form.oninput();
+  services.oninvalid?.(invalid);
+  assert.deepEqual(ranges,[[services,0,500]]);
+  assert.equal(services.value,'\u200b'.repeat(500));
+  assert.deepEqual(storage,saved);
+ }finally{
+  for(const [field,value,setSelectionRange] of original)Object.assign(field,{value,setSelectionRange});
+  form.oninput();
+ }
+});
+test('Ir a permite sustituir un campo lleno de caracteres invisibles sin tocar el borrador',()=>{
+ const form=get('config'),jump=get('fixConfig'),saved=Array.from(storage);
+ const {name,services,hours}=form.elements;
+ const original=[name,services,hours].map(field=>[field,field.focus,field.select]);
+ const events=[];
+ try{
+  for(const [field] of original){
+   field.focus=()=>events.push(['foco',field]);
+   field.select=()=>events.push(['selección',field]);
+  }
+  name.value=' '.repeat(80);
+  services.value='\u200b'.repeat(500);
+  hours.value='Lunes de ejemplo';
+  form.oninput();
+  for(const field of [name,services]){
+   const value=field.value;
+   jump.onclick();
+   assert.deepEqual(events.splice(0),[['foco',field],['selección',field]]);
+   assert.equal(field.value,value);
+   field.value='Demo';form.oninput();
+  }
+  assert.equal(jump.hidden,true);
+  assert.equal(hours.value,'Lunes de ejemplo');
+  assert.deepEqual(Array.from(storage),saved);
+ }finally{
+  for(const [field,focus,select] of original)Object.assign(field,{focus,select});
+  run('fillConfigForm()');get('configStatus').textContent='';
+ }
+});
+test('Cliente salta al primer campo pendiente sin guardar ni borrar el borrador',()=>{
+ const form=get('config'),jump=get('fixConfig'),saved=Array.from(storage);
+ const keys=['name','hours','services','contact'],fields=keys.map(k=>form.elements[k]);
+ const original=fields.map(f=>f.focus),visited=[];
+ try{
+  fields.forEach((f,i)=>{f.value=i%2?'':'\u2800';f.focus=()=>visited.push(i)});
+  form.oninput();
+  for(const [i,label] of ['Nombre del negocio','Horario','Servicios','Contacto'].entries()){
+   assert.equal(jump.hidden,false);
+   assert.equal(jump.textContent,'Ir a «'+label+'»');
+   jump.onclick();
+   assert.deepEqual(visited,keys.slice(0,i+1).map((_,n)=>n));
+   fields[i].value='Ejemplo '+i;
+   form.oninput();
+  }
+  assert.equal(jump.hidden,true);
+  assert.deepEqual(fields.map(f=>f.value),keys.map((_,i)=>'Ejemplo '+i));
+  assert.deepEqual(Array.from(storage),saved);
+  assert.match(html,/<button type="button" id="fixConfig" [^>]*hidden>/);
+ }finally{
+  fields.forEach((f,i)=>{f.focus=original[i]});
+  run('fillConfigForm()');get('configStatus').textContent='';
+ }
+});
+test('Cliente anuncia los campos pendientes una vez por cambio y actualiza al deshacer',()=>{
+ const form=get('config'),status=get('configStatus'),{hours,services}=form.elements;
+ const confirm=context.confirm,focus=hours.focus;
+ const descriptor=Object.getOwnPropertyDescriptor(status,'textContent');
+ let value='',writes=0;
+ Object.defineProperty(status,'textContent',{configurable:true,get:()=>value,set:text=>{writes++;value=text}});
+ try{
+  hours.value='';form.oninput();
+  assert.equal(value,'Completa Horario antes de guardar.');
+  hours.value='   ';form.oninput();
+  assert.equal(writes,1);
+  services.value='';form.oninput();
+  assert.equal(value,'Completa Horario, Servicios antes de guardar.');
+  context.confirm=()=>true;hours.focus=()=>{};
+  get('undo-hours').onclick();
+  assert.match(value,/Completa Servicios antes de guardar/);
+  services.value='Demo';form.oninput();
+  assert.equal(value,'Hay cambios sin guardar.');
+  services.value+=' local';form.oninput();
+  assert.equal(writes,4);
+ }finally{
+  Object.defineProperty(status,'textContent',descriptor);
+  context.confirm=confirm;hours.focus=focus;run('fillConfigForm()');
+ }
+});
+test('Cliente incluye los espacios en la validación nativa antes del siguiente campo vacío',()=>{
+ const form=get('config'),{hours,services}=form.elements;
+ const confirm=context.confirm,focus=hours.focus,saved=Array.from(storage);
+ const messages=new Map();
+ for(const field of [hours,services])field.setCustomValidity=message=>messages.set(field,message);
+ try{
+  hours.value='  ';services.value='';form.oninput();
+  assert.match(messages.get(hours),/más que espacios/);
+  assert.equal(messages.get(services),''); // required gestiona el vacío
+  hours.value='Lunes';services.value=' \n ';form.oninput();
+  assert.equal(messages.get(hours),'');
+  assert.match(messages.get(services),/más que espacios/);
+  hours.value='  ';form.oninput();
+  context.confirm=()=>true;hours.focus=()=>{};
+  get('undo-hours').onclick();
+  assert.equal(messages.get(hours),'');
+  assert.match(messages.get(services),/más que espacios/);
+  get('undoConfig').onclick();
+  assert.equal(messages.get(services),'');
+  assert.deepEqual(Array.from(storage),saved);
+ }finally{
+  for(const field of [hours,services])delete field.setCustomValidity;
+  context.confirm=confirm;hours.focus=focus;
+  run('fillConfigForm()');get('configStatus').textContent='';
+ }
+});
+test('Cliente rechaza valores invisibles sin alterar emojis ni texto con formato',()=>{
+ const form=get('config'),status=get('configStatus'),data=context.FormData;
+ const previous=storage.get('iconia_config'),active=run('cfg');
+ try{
+  context.FormData=function(){return Object.entries(form.elements).map(([k,f])=>[k,f.value])};
+  for(const key of run('configKeys')){
+   const field=form.elements[key];
+   for(const value of ['\u200b','\u2060',' \u00a0\u200d\ufe0f ','\u200e','\u2800',' \u2800\u200b ']){
+    field.value=value;form.oninput();
+    assert.equal(field['aria-invalid'],'true');
+    form.onsubmit({target:form,preventDefault(){}});
+    assert.match(status.textContent,/Completa/);
+    assert.equal(storage.get('iconia_config'),previous);
+    assert.equal(run('cfg'),active);
+   }
+   for(const value of ['👩‍💻','Demo\u200bB','⠁\u2800⠃']){
+    field.value=value;form.oninput();
+    assert.equal(field['aria-invalid'],'false');
+    assert.equal(field.value,value);
+   }
+   run('fillConfigForm()');
+  }
+ }finally{
+  context.FormData=data;run('fillConfigForm()');status.textContent='';
  }
 });
 test('Cliente señala en orden los campos con solo espacios sin perder el borrador',()=>{
@@ -1442,6 +1828,34 @@ test('Cliente deshace cada campo por separado y conserva el resto del borrador',
   keys.forEach((key,i)=>{form.elements[key].focus=focus[i]});
   run('configConflict=false;fillConfigForm()');
   form.oninput();
+ }
+});
+test('Cancelar Deshacer cambios conserva el aviso de pegado y el espacio disponible',()=>{
+ const form=get('config'),field=form.elements.name,undo=get('undoConfig');
+ const notice=get('paste-name'),ask=context.confirm,saved=new Map(storage);
+ const old=field.value;
+ try{
+  field.value='Demo';form.oninput({target:field});
+  field.selectionStart=field.selectionEnd=0;
+  let blocked=false;
+  field.onpaste({clipboardData:{getData:()=>'x'.repeat(field.maxLength)},preventDefault(){blocked=true}});
+  assert.ok(blocked);
+  const warning=notice.textContent;
+  assert.match(warning,/selecciona/);
+  context.confirm=()=>false;undo.onclick();
+  assert.equal(notice.textContent,warning);
+  assert.equal(field.value,'Demo');
+  field.selectionEnd=4;field.onselect();
+  assert.match(notice.textContent,/volver a pegar/);
+  context.confirm=()=>true;undo.onclick();
+  field.onselect();
+  assert.equal(notice.textContent,'');
+  assert.equal(field.value,old);
+  assert.deepEqual(storage,saved);
+ }finally{
+  context.confirm=ask;
+  delete field.selectionStart;delete field.selectionEnd;
+  field.value=old;form.oninput();
  }
 });
 test('Deshacer ediciones de Cliente requiere confirmación y conserva los datos activos',()=>{
@@ -1661,6 +2075,34 @@ test('Los cambios de hora sobreviven a notificaciones ajenas a la agenda',()=>{
   delete context.priorPanelState;
  }
 });
+test('Cliente mantiene el aviso de datos incompletos al sincronizar y deshacer',()=>{
+ const key='iconia_config',previous=storage.get(key),initial=run('cfg'),ask=context.confirm;
+ const form=get('config'),status=get('configStatus'),hours=form.elements.hours;
+ const oldFocus=hours.focus;
+ try{
+  context.confirm=()=>true;
+  hours.focus=()=>{};
+  const incomplete=JSON.stringify({...initial,hours:'   '});
+  storage.set(key,incomplete);
+  for(const handler of storageHandlers)handler({key});
+  assert.match(status.textContent,/otra pestaña.*Completa Horario/);
+  for(const id of ['undo-hours','undoConfig']){
+   hours.value='Lunes';form.oninput();
+   assert.doesNotMatch(status.textContent,/Completa/);
+   get(id).onclick();
+   assert.match(status.textContent,/Completa Horario antes de guardar/);
+   assert.equal(get('fixConfig').hidden,false);
+   form.oninput();
+   assert.match(status.textContent,/Completa Horario/);
+   assert.equal(storage.get(key),incomplete);
+  }
+ }finally{
+  context.confirm=ask;hours.focus=oldFocus;
+  if(previous===undefined)storage.delete(key);else storage.set(key,previous);
+  context.savedCfg=initial;run('cfg=savedCfg;fillConfigForm()');delete context.savedCfg;
+  status.textContent='';
+ }
+});
 test('Cliente conserva los horarios externos al guardar un nombre editado en otra pestaña',()=>{
  const form=get('config'),key='iconia_config',previous=storage.get(key),initial=run('cfg');
  const ask=context.confirm,data=context.FormData;
@@ -1690,6 +2132,38 @@ test('Cliente conserva los horarios externos al guardar un nombre editado en otr
   get('configStatus').textContent='';
  }
 });
+test('Cliente conserva los avisos pendientes durante un conflicto entre pestañas',()=>{
+ const form=get('config'),status=get('configStatus'),key='iconia_config';
+ const initial=run('cfg'),previous=storage.get(key),ask=context.confirm;
+ const {hours,contact}=form.elements,focus=contact.focus;
+ try{
+  hours.value=' ';form.oninput();
+  storage.set(key,JSON.stringify({...initial,name:'Otra demo'}));
+  for(const handler of storageHandlers)handler({key});
+  assert.match(status.textContent,/otra pestaña.*Completa Horario antes/);
+  const hint=get('demoConfigHint');
+  assert.match(hint.textContent,/Completa Horario antes/);
+  assert.doesNotMatch(hint.textContent,/Guardar configuración local/);
+  contact.value='';form.oninput();
+  assert.match(status.textContent,/otra pestaña.*Completa Horario, Contacto antes/);
+  context.confirm=()=>true;contact.focus=()=>{};
+  get('undo-contact').onclick();
+  assert.match(status.textContent,/otra pestaña.*Completa Horario antes/);
+  assert.equal(hours.value,' ');
+  hours.value='Horario ficticio';form.oninput();
+  assert.match(status.textContent,/otra pestaña/);
+  assert.doesNotMatch(status.textContent,/Completa/);
+  assert.match(hint.textContent,/confirmación.*cuatro campos.*otra pestaña/);
+  get('undoConfig').onclick();
+  assert.doesNotMatch(status.textContent,/otra pestaña|Completa/);
+  assert.equal(exitHandlers.size,0);
+ }finally{
+  context.confirm=ask;contact.focus=focus;
+  if(previous===undefined)storage.delete(key);else storage.set(key,previous);
+  context.savedCfg=initial;run('cfg=savedCfg;fillConfigForm();el("botname").textContent=cfg.name');delete context.savedCfg;
+  status.textContent='';
+ }
+});
 test('Cliente actualiza campos limpios y protege el borrador ante cambios de otra pestaña',()=>{
  const form=get('config'),key='iconia_config',previous=storage.get(key),initial=run('cfg');
  const ask=context.confirm,data=context.FormData;
@@ -1703,7 +2177,11 @@ test('Cliente actualiza campos limpios y protege el borrador ante cambios de otr
   assert.equal(get('count-name').textContent,'6 de 80');
   assert.equal(exitHandlers.size,0);
   form.elements.name.value='Borrador';form.oninput();
+  const hint=get('demoConfigHint');
+  assert.match(hint.textContent,/Guardar configuración local/);
   receive('Demo C');
+  assert.match(hint.textContent,/confirmación.*cuatro campos.*otra pestaña/);
+  assert.doesNotMatch(hint.textContent,/Borrador|Demo C/);
   assert.equal(form.elements.name.value,'Borrador');
   assert.match(get('configStatus').textContent,/otra pestaña/);
   assert.equal(exitHandlers.size,1);
@@ -1711,13 +2189,18 @@ test('Cliente actualiza campos limpios y protege el borrador ante cambios de otr
   context.confirm=()=>false;
   form.onsubmit({target:form,preventDefault(){}});
   assert.equal(JSON.parse(storage.get(key)).name,'Demo C');
+  assert.match(hint.textContent,/otra pestaña/);
   context.confirm=()=>true;
   get('undoConfig').onclick();
   assert.equal(form.elements.name.value,'Demo C');
   assert.equal(exitHandlers.size,0);
-  form.elements.name.value='Elegida';form.oninput();receive('Demo D');
+  assert.equal(hint.hidden,true);
+  form.elements.name.value='Elegida';form.oninput();
+  assert.doesNotMatch(hint.textContent,/otra pestaña/);
+  receive('Demo D');
   form.onsubmit({target:form,preventDefault(){}});
   assert.equal(JSON.parse(storage.get(key)).name,'Elegida');
+  assert.equal(hint.hidden,true);
   assert.equal(exitHandlers.size,0);
  }finally{
   context.confirm=ask;context.FormData=data;

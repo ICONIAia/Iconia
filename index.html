@@ -69,7 +69,17 @@ footer,small{color:#4d6269}a:focus-visible,button:focus-visible{outline:3px soli
 .demoWeek li{border-radius:12px;padding:12px;background:#eef3ff;color:#20376b;overflow-wrap:anywhere}
 .demoWeek li.free{background:#e2f7ef;color:#11594f}
 .demoWeek strong{display:block;margin-bottom:4px}
+#config .row > button{min-height:44px;max-width:100%;white-space:normal;overflow-wrap:anywhere}
+@media(max-width:540px){
+ #config .row > button{width:100%}
+}
 #config .undoField{min-height:44px;max-width:100%;margin-bottom:12px;white-space:normal}
+#config [aria-invalid="true"]{border-style:dashed;border-color:#9c3129}
+#config [aria-invalid="true"] + small{font-weight:700;color:#9c3129;text-align:left}
+#config :is(input,textarea):focus{outline:3px solid #554cc7;outline-offset:3px}
+@media (forced-colors:active){
+ #config :is(input,textarea):focus{outline-color:Highlight}
+}
 #config small{display:block;text-align:right;color:#46566c;font-size:14px;font-variant-numeric:tabular-nums;margin:4px 0 10px}
 .bookingFilters{display:flex;flex-wrap:wrap;align-items:flex-end;gap:12px}
 .bookingFilters>div{flex:1 1 235px;min-width:0}
@@ -126,17 +136,18 @@ nav .draftCount:not([hidden]){display:block;font-size:12px;line-height:1.3;margi
 <button type="button" class="secondary" id="viewDemoBookings" aria-controls="clientBookings" hidden>Ver todas las citas simuladas en Cliente</button></div></section><section id="client" hidden><div class="card"><h2>Panel de cliente · demo</h2><p class="notice">Configuración local y editable, sin cuenta de usuario ni sincronización. No introduzcas información real.</p>
 <button type="button" class="secondary agendaShortcut" id="clientAgendaShortcut" aria-controls="clientBookings">Ir a la agenda simulada</button>
 <button type="button" class="secondary agendaShortcut" id="clientBookingsReview" aria-controls="clientBookings" hidden>Revisar cambio de hora pendiente</button>
-<form id="config"><label>Nombre del negocio<input name="name" maxlength="80" aria-describedby="count-name" required><small id="count-name"></small></label>
+<form id="config"><label><span id="config-label-name">Nombre del negocio</span><input name="name" maxlength="80" aria-labelledby="config-label-name" aria-describedby="count-name paste-name" required><small id="count-name"></small><small id="paste-name" role="status"></small></label>
 <button type="button" id="undo-name" class="secondary undoField" hidden>Deshacer edición de nombre</button>
-<label>Horario<input name="hours" maxlength="160" aria-describedby="count-hours" required><small id="count-hours"></small></label>
+<label><span id="config-label-hours">Horario</span><input name="hours" maxlength="160" aria-labelledby="config-label-hours" aria-describedby="count-hours paste-hours" required><small id="count-hours"></small><small id="paste-hours" role="status"></small></label>
 <button type="button" id="undo-hours" class="secondary undoField" hidden>Deshacer edición de horario</button>
-<label>Servicios<textarea name="services" maxlength="500" aria-describedby="count-services" required></textarea><small id="count-services"></small></label>
+<label><span id="config-label-services">Servicios</span><textarea name="services" maxlength="500" aria-labelledby="config-label-services" aria-describedby="count-services paste-services" required></textarea><small id="count-services"></small><small id="paste-services" role="status"></small></label>
 <button type="button" id="undo-services" class="secondary undoField" hidden>Deshacer edición de servicios</button>
-<label>Contacto<input name="contact" maxlength="160" aria-describedby="count-contact" required><small id="count-contact"></small></label>
+<label><span id="config-label-contact">Contacto</span><input name="contact" maxlength="160" aria-labelledby="config-label-contact" aria-describedby="count-contact paste-contact" required><small id="count-contact"></small><small id="paste-contact" role="status"></small></label>
 <button type="button" id="undo-contact" class="secondary undoField" hidden>Deshacer edición de contacto</button>
 <div class="row"><button type="submit">Guardar configuración local</button>
 <button type="button" id="undoConfig" class="secondary" disabled>Deshacer cambios</button></div></form><p id="configStatus" role="status"></p>
 <p id="demoConfigHint" class="notice" hidden></p>
+<button type="button" id="fixConfig" class="secondary" hidden></button>
 <button type="button" aria-describedby="demoConfigHint" onclick="show('demo')">Probar asistente</button><h3 id="clientAgendaTitle" tabindex="-1">Solicitudes de cita de ejemplo</h3><p class="agendaSummary" id="clientBookingsSummary" role="status" aria-atomic="true"></p>
 <div id="clientBookingsConflict" class="notice" hidden>
  <p id="clientBookingsConflictText" tabindex="-1"></p>
@@ -328,23 +339,53 @@ function updateExitWarning(){
 }
 let configConflict=false;
 const conflictNotice='La configuración cambió en otra pestaña. Conservamos tu edición. Usa «Deshacer cambios» para cargar la versión actual.';
-function updateConfigCounts(){
+function missingConfigNotice(missing){
+ return missing.length?'Completa '+missing.join(', ')+' antes de guardar.':'';
+}
+function draftConfigNotice(missing,fallback){
+ const required=missingConfigNotice(missing);
+ if(!configConflict)return required||fallback;
+ return required?conflictNotice+' '+required:conflictNotice;
+}
+function hasConfigContent(value){
+ // Comprobar sin modificar los caracteres que unen emojis o dan formato al texto.
+ return /[^\s\u2800\p{Default_Ignorable_Code_Point}\p{Cf}]/u.test(value||'');
+}
+const blockedPasteLengths=new Map();
+function updateConfigCounts(missing=[],externalChange=false,editedField=null){
  const edited=[];
  for(const key of configKeys){
   const field=el('config').elements[key];
-  el('count-'+key).textContent=field.value.length+' de '+field.maxLength;
+  if(!editedField||editedField===field){
+   blockedPasteLengths.delete(key);
+   el('paste-'+key).textContent='';
+  }
+  const invalid=!hasConfigContent(field.value);
+  if(invalid)missing.push(configLabels[key]);
+  field.setAttribute('aria-invalid',String(invalid));
+  const spacesOnly=invalid&&field.value.length>0?'Escribe algo más que espacios o caracteres invisibles.':'';
+  field.setCustomValidity?.(spacesOnly);
+  const warning=invalid?' · '+(spacesOnly||'Campo obligatorio.'):'';
+  el('count-'+key).textContent=field.value.length+' de '+field.maxLength+warning;
   const modified=field.value!==String(cfg[key]||'');
   el('undo-'+key).hidden=!modified;
   if(modified)edited.push(configLabels[key]);
  }
  const changed=edited.length>0;
- if(!changed)configConflict=false;
+ configConflict=changed&&(externalChange||configConflict);
  el('undoConfig').disabled=!changed;
+ const jump=el('fixConfig');
+ jump.hidden=!missing.length;
+ jump.textContent=missing.length?'Ir a «'+missing[0]+'»':'';
  const hint=el('demoConfigHint');
  const source=configTemporary?'configuración temporal':'configuración activa';
+ const nextStep=missingConfigNotice(missing)||
+  (configConflict?
+   'Al guardar se pedirá confirmación para reemplazar los cuatro campos de la otra pestaña.':
+   'Para probarlos, pulsa «Guardar configuración local».');
  hint.hidden=!changed&&!configTemporary;
  hint.textContent=changed?
-  'Sin guardar en '+edited.join(', ')+'. La demo usará la '+source+', sin los cambios del borrador. Para probarlos, pulsa «Guardar configuración local».':
+  'Sin guardar en '+edited.join(', ')+'. La demo usará la '+source+', sin los cambios del borrador. '+nextStep:
   configTemporary?'La demo usará la configuración temporal. Puedes perderla al recargar.':'';
  configNeedsWarning=changed||configTemporary;
  const state=el('clientConfigState');
@@ -354,40 +395,101 @@ function updateConfigCounts(){
  updateExitWarning();
  return changed;
 }
-function fillConfigForm(){
+function fillConfigForm(message=''){
  for(const key of configKeys)el('config').elements[key].value=String(cfg[key]||'');
- updateConfigCounts();
+ const missing=[];
+ updateConfigCounts(missing);
+ el('configStatus').textContent=[message,missingConfigNotice(missing)].filter(Boolean).join(' ');
 }
 fillConfigForm();
+function firstMissingConfigKey(){
+ const fields=el('config').elements;
+ return configKeys.find(key=>!hasConfigContent(fields[key].value));
+}
 for(const key of configKeys){
+ const input=el('config').elements[key];
+ // El navegador emite invalid por cada campo antes de enfocar el primero.
+ input.oninvalid=()=>{
+  if(input.value&&firstMissingConfigKey()===key)input.setSelectionRange(0,input.value.length);
+ };
+ const notice=el('paste-'+key);
+ function pasteSpace(){
+  return input.maxLength-input.value.length+(input.selectionEnd-input.selectionStart);
+ }
+ function refreshPasteNotice(){
+  const length=blockedPasteLengths.get(key);
+  if(length===undefined)return;
+  const available=pasteSpace();
+  const space=available===0?'El campo está lleno.':available===1?'Cabe 1 carácter.':'Caben '+available+' caracteres.';
+  const excess=length-input.maxLength;
+  const message=excess>0?
+   'No se ha pegado el texto. El límite es de '+input.maxLength+' caracteres. Acorta el texto al menos '+
+   (excess===1?'1 carácter.':excess+' caracteres.'):
+   length<=available?
+   'El texto anterior ya cabe. Puedes volver a pegarlo.':
+   'No se ha pegado el texto. '+space+' Acorta el texto o selecciona más contenido para sustituirlo.';
+  if(notice.textContent!==message)notice.textContent=message;
+ }
+ input.onselect=input.onselectionchange=refreshPasteNotice;
+ input.onpaste=event=>{
+  if(event.defaultPrevented||!event.clipboardData)return;
+  blockedPasteLengths.delete(key);
+  notice.textContent='';
+  const text=event.clipboardData.getData('text/plain');
+  const {value,selectionStart:start,selectionEnd:end}=input;
+  if(text&&start<end&&!hasConfigContent(text)&&hasConfigContent(value)&&
+     !hasConfigContent(value.slice(0,start)+value.slice(end))){
+   event.preventDefault();
+   notice.textContent='Se ha conservado el texto del campo. Pega contenido visible para sustituirlo.';
+   return;
+  }
+  // El textarea normaliza los saltos de línea y los campos de una línea los eliminan.
+  const length=text.replace(/\r\n?|\n/g,key==='services'?'\n':'').length;
+  if(length<=pasteSpace())return;
+  event.preventDefault();
+  blockedPasteLengths.set(key,length);
+  refreshPasteNotice();
+ };
  const undo=el('undo-'+key);
  undo.onclick=()=>{
   if(undo.hidden||!confirm('¿Recuperar «'+configLabels[key]+'» de la configuración activa? Solo se descartará la edición de este campo.'))return;
   const field=el('config').elements[key];
   field.value=String(cfg[key]||'');
-  const changed=updateConfigCounts();
-  const notice=changed&&configConflict?conflictNotice:changed?'Quedan cambios sin guardar.':'';
+  const missing=[];
+  const changed=updateConfigCounts(missing,false,field);
+  const notice=draftConfigNotice(missing,changed?'Quedan cambios sin guardar.':'');
   el('configStatus').textContent='Se ha recuperado «'+configLabels[key]+'».'+
    (notice?' '+notice:'')+(configTemporary?' La configuración sigue siendo temporal.':'');
   field.focus();
  };
 }
 el('undoConfig').onclick=()=>{
- if(!updateConfigCounts()||!confirm('¿Descartar las ediciones del formulario y recuperar la configuración activa?'))return;
- fillConfigForm();
- el('configStatus').textContent=configTemporary?
+ if(el('undoConfig').disabled||!confirm('¿Descartar las ediciones del formulario y recuperar la configuración activa?'))return;
+ fillConfigForm(configTemporary?
   'Ediciones descartadas. La configuración sigue siendo temporal.':
-  'Ediciones descartadas. Se ha recuperado la configuración activa.';
+  'Ediciones descartadas. Se ha recuperado la configuración activa.');
  el('config').elements.name.focus?.();
 };
-el('config').oninput=()=>{
- const status=el('configStatus'),notice=updateConfigCounts()?(configConflict?conflictNotice:'Hay cambios sin guardar.'):configTemporary?'Configuración temporal; almacenamiento no disponible.':'';
+el('fixConfig').onclick=()=>{
+ const fields=el('config').elements;
+ const first=firstMissingConfigKey();
+ if(!first)return;
+ const field=fields[first];
+ field.focus();
+ // Los caracteres invisibles también cuentan para maxlength.
+ if(field.value&&!hasConfigContent(field.value))field.select?.();
+};
+el('config').oninput=event=>{
+ const status=el('configStatus'),missing=[];
+ const changed=updateConfigCounts(missing,false,event?.target);
+ const notice=draftConfigNotice(missing,changed?'Hay cambios sin guardar.':
+  configTemporary?'Configuración temporal; almacenamiento no disponible.':'');
  if(status.textContent!==notice)status.textContent=notice;
 };
 el('config').onsubmit=e=>{e.preventDefault();const candidate=Object.fromEntries([...new FormData(e.target)].map(([k,v])=>[k,String(v).trim()]));
- const empty=configKeys.find(key=>!candidate[key]);
+ const empty=configKeys.find(key=>!hasConfigContent(candidate[key]));
  if(empty){
-  el('configStatus').textContent='Completa «'+configLabels[empty]+'» para guardar. Escribe algo más que espacios.';
+  el('configStatus').textContent='Completa «'+configLabels[empty]+'» para guardar. Escribe algo más que espacios o caracteres invisibles.';
   e.target.elements[empty].focus?.();
   return;
  }
@@ -1084,12 +1186,11 @@ window.addEventListener('storage',event=>{
  storageSyncIconia(event);
  configTemporary=false;
  for(const key of untouched)fields[key].value=String(cfg[key]||'');
- if(updateConfigCounts()){
-  configConflict=true;
-  el('configStatus').textContent=conflictNotice;
+ const missing=[];
+ if(updateConfigCounts(missing,true)){
+  el('configStatus').textContent=draftConfigNotice(missing);
  }else{
-  fillConfigForm();
-  el('configStatus').textContent='Configuración actualizada desde otra pestaña.';
+  fillConfigForm('Configuración actualizada desde otra pestaña.');
  }
 });
 function clearData(){if(!confirm('¿Borrar las solicitudes de ejemplo de este navegador?'))return;leads=[];appointments=[];save('iconia_leads',leads);save('iconia_appointments',appointments);render();renderAgenda()}
