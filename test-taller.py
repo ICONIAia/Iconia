@@ -236,6 +236,7 @@ def run(browser, width, height, html, mobile_html, live_summary=False):
     )
     errors = []
 
+    separate = None
     unavailable = True
 
     def serve(route):
@@ -478,20 +479,60 @@ def run(browser, width, height, html, mobile_html, live_summary=False):
         separate = browser.new_context(offline=True, service_workers="block",
                                        viewport={"width": width, "height": height},
                                        is_mobile=mobile, has_touch=mobile)
-        try:
-            separate.route("**/*", serve)
-            fresh = separate.new_page()
-            fresh.on("pageerror", lambda _: errors.append("Error de JavaScript en otro perfil"))
-            fresh.goto(URL + "#/client")
-            expect(fresh.locator('#config [name="name"]')).to_have_value("Taller Demo")
-            expect(fresh.locator("#clientBookings .record")).to_have_count(0)
-            fresh.goto(URL + "#/admin")
-            expect(fresh.locator("#leads select")).to_have_count(0)
-            expect(fresh.locator("#commercialSummary")).to_contain_text("0 oportunidades")
+        separate.route("**/*", serve)
+        fresh = separate.new_page()
+        fresh.on("pageerror", lambda _: errors.append("Error de JavaScript en otro perfil"))
+        fresh.goto(URL + "#/client")
+        expect(fresh.locator('#config [name="name"]')).to_have_value("Taller Demo")
+        expect(fresh.locator("#clientBookings .record")).to_have_count(0)
+        fresh.goto(URL + "#/admin")
+        expect(fresh.locator("#leads select")).to_have_count(0)
+        expect(fresh.locator("#commercialSummary")).to_contain_text("0 oportunidades")
+        fresh.goto(URL + "#tarifas")
+        expect(fresh.locator("#trialAgenda")).to_contain_text("Hay huecos para simular")
+
+        # Dos perfiles locales no equivalen a dos cuentas autenticadas (#170).
+        # El mismo turno debe poder simularse en un taller distinto.
+        fresh.set_default_timeout(5000)
+        other_find = fresh.locator
+        other_name = "Taller ficticio B"
+        other_hours = "Martes de 16 a 17"
+        other_find("#reviewTrial").click()
+        other_find('#config [name="name"]').fill(other_name)
+        other_find('#config [name="hours"]').fill(other_hours)
+        other_find('#config button[type="submit"]').click()
+        expect(other_find("#configStatus")).to_contain_text("Configuración guardada")
+        other_find("#returnToTrial").click()
+        other_find("#tryBeforeSignup").click()
+        expect(other_find("#botname")).to_have_text(other_name)
+        for message in ("Horario", "Quiero cita", "No sé"):
+            other_find("#question").fill(message)
+            other_find("#sendChat").click()
+            expect(other_find("#sendChat")).to_be_enabled()
+        expect(other_find("#messages")).to_contain_text(other_hours)
+        other_find("#slot").select_option(value=SLOT)
+        other_find("#bookBtn").click()
+        expect(other_find("#messages")).to_contain_text("Solicitud SIMULADA guardada para " + SLOT)
+        other_find("#closeWorkshop").click()
+
+        def verify_other_workshop():
+            fresh.reload()
+            expect(other_find("#trialHistory")).to_be_visible()
+            expect(other_find("#trialAgenda")).to_contain_text("Sin huecos de ejemplo")
+            other_find("#reviewTrialHistory").click()
+            expect(other_find('#config [name="name"]')).to_have_value(other_name)
+            expect(other_find('#config [name="hours"]')).to_have_value(other_hours)
+            for panel in ("client", "admin"):
+                fresh.goto(URL + "#/" + panel)
+                rows = other_find("#" + panel + "Bookings .record")
+                expect(rows).to_have_count(1)
+                expect(rows).to_contain_text(SLOT + " · SIMULADA")
+                expect(rows.get_by_role("button", name="Cancelar solicitud de ejemplo · " + SLOT,
+                                        exact=True)).to_be_visible()
+            expect(other_find("#leads select")).to_have_count(0)
             fresh.goto(URL + "#tarifas")
-            expect(fresh.locator("#trialAgenda")).to_contain_text("Hay huecos para simular")
-        finally:
-            separate.close()
+
+        verify_other_workshop()
         find("#adminBookingsPlans").click()
         expect(page).to_have_url(URL + "#tarifas")
         expect(find("#tarifas")).to_be_focused()
@@ -597,6 +638,7 @@ def run(browser, width, height, html, mobile_html, live_summary=False):
         record.get_by_role("button", name="Cambiar horario simulado").click()
         expect(record).to_contain_text(moved_slot + " · SIMULADA")
         expect(record).not_to_contain_text("Fuera del horario")
+        verify_other_workshop()
         expect(second("#slot")).to_be_disabled()
         page.goto(URL + "#/client")
         page.reload()
@@ -620,11 +662,16 @@ def run(browser, width, height, html, mobile_html, live_summary=False):
         find("#clientBookingsPlans").click()
         expect(find("#trialHistory")).to_be_hidden()
         expect(find("#trialVisit")).to_be_hidden()
+        verify_other_workshop()
+        if len(separate.pages) != 1:
+            raise AssertionError("Ventana inesperada en el segundo taller")
         waiting.close()
         if errors or len(context.pages) != 1:
             raise AssertionError(errors or "Ventana inesperada")
         print(f"Recorrido simulado correcto a {width} × {height}")
     finally:
+        if separate is not None:
+            separate.close()
         context.close()
 
 
