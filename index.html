@@ -628,15 +628,18 @@ function updateTrialAgenda(){
  const status=el('trialAgenda'),review=el('reviewTrial');
  const blocked=agendaBlocked||agendaStale;
  const hours=workshopHours();
+ const noSlots=!blocked&&!configTemporary&&validConfig(cfg)&&!configNeedsWarning&&hours&&!availableSlots(hours).length;
  trialObstacle=blocked?'No se puede comprobar la agenda simulada. Revísala en Cliente.':
   configTemporary?'Configuración temporal. Guarda el taller en Cliente antes de simular una cita.':
   !validConfig(cfg)?'Faltan datos del taller ficticio. Completa la configuración en Cliente.':
   configNeedsWarning?'Hay cambios sin guardar. El widget usa la configuración anterior.':
   !hours?'Horario sin reconocer. Corrígelo en Cliente para simular una cita.':
-  !availableSlots(hours).length?'Sin huecos de ejemplo. Revisa el horario o las citas simuladas en Cliente.':'';
+  !hours.length?'Sin huecos de ejemplo. La franja elegida no incluye ningún turno simulado. Revisa el horario en Cliente.':
+  noSlots?'Sin huecos de ejemplo. Todos los turnos simulados de este horario están ocupados. Revisa la agenda en Cliente.':'';
  updateTrialGuide();
  if(workshopWidget.open&&previewGoal==='visits')updateWidgetGuide();
- const message=trialObstacle||'Hay huecos para simular una cita. En el widget escribe «Quiero cita». No se reserva una hora real.';
+ const suggestion=noSlots?suggestWorkshopHours():'';
+ const message=trialObstacle+suggestion||'Hay huecos para simular una cita. En el widget escribe «Quiero cita». No se reserva una hora real.';
  if(status.textContent!==message)status.textContent=message;
  review.textContent=blocked?'Revisar la agenda en Cliente':'Revisar el taller en Cliente';
 }
@@ -783,7 +786,7 @@ el('reviewTrialHistory').onclick=openDemoBookings;
 function suggestWorkshopHours(){
  const example='Lunes a viernes de 9 a 18';
  const next=availableSlots(workshopHours(example))[0];
- return next?' Si amplías el horario a «'+example+'», podrás probar '+next+' sin cancelar citas.':'';
+ return next?' Si cambias el horario a «'+example+'», podrás probar '+next+' sin cancelar citas.':'';
 }
 el('reviewWorkshopHours').onclick=()=>{
  show('client',false,false);

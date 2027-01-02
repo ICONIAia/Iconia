@@ -543,12 +543,21 @@ def run(browser, width, height, html, mobile_html, live_summary=False):
         other_find = fresh.locator
         other_name = "Taller ficticio B"
         other_hours = "Martes de 16 a 17"
+        # Una franja válida sin turnos no equivale a una agenda completa.
+        fresh.evaluate("""cfg => localStorage.setItem('iconia_config', JSON.stringify(cfg))""",
+                       {"name": other_name, "hours": "Domingo de 1 a 2", "services": "Revisión",
+                        "contact": "Contacto ficticio"})
+        fresh.reload()
+        expect(other_find("#trialAgenda")).to_contain_text("no incluye ningún turno simulado")
+        expect(other_find("#trialAgenda")).to_contain_text("Lunes 09:00")
+        expect(other_find("#trialAgenda")).not_to_contain_text("ocupados")
         # Configuración antigua del perfil aislado con un campo sin texto visible.
         fresh.evaluate("""cfg => localStorage.setItem('iconia_config', JSON.stringify(cfg))""",
                        {"name": "Taller anterior", "hours": HOURS, "services": "Revisión",
                         "contact": "\u200b\u2800"})
         fresh.reload()
         expect(other_find("#trialAgenda")).to_contain_text("Faltan datos")
+        expect(other_find("#trialAgenda")).not_to_contain_text("sin cancelar citas")
         other_find("#tryBeforeSignup").click()
         expect(other_find("#slot")).to_be_disabled()
         expect(other_find("#bookBtn")).to_be_disabled()
@@ -598,6 +607,9 @@ def run(browser, width, height, html, mobile_html, live_summary=False):
         expect(find("#tarifas")).to_be_focused()
         check_width("#beforeSignup")
         expect(find("#trialAgenda")).to_contain_text("Sin huecos de ejemplo")
+        expect(find("#trialAgenda")).to_contain_text("están ocupados")
+        expect(find("#trialAgenda")).to_contain_text("Lunes 09:00 sin cancelar citas")
+        check_width("#trialAgenda")
         find("#trialGoal").select_option("visits")
         expect(find("#trialGuide")).not_to_contain_text("Quiero cita")
         find("#tryBeforeSignup").click()
@@ -655,6 +667,9 @@ def run(browser, width, height, html, mobile_html, live_summary=False):
             expect(find("#contactPlan")).to_be_hidden()
         page.reload()
         expect(find("#trialAgenda")).to_contain_text("Sin huecos de ejemplo")
+        expect(find("#trialAgenda")).to_contain_text("están ocupados")
+        expect(find("#trialAgenda")).to_contain_text("Lunes 09:00 sin cancelar citas")
+        check_width("#trialAgenda")
         expect(find("#trialVisit")).to_be_hidden()
         expect(find("#contactPlan")).to_be_hidden()
         # Solo se cancela la simulación del contexto aislado de esta prueba.
