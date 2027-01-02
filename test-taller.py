@@ -369,6 +369,7 @@ def run(browser, width, height, html, mobile_html, live_summary=False):
         expect(find("#tryBeforeSignup")).to_be_focused()
         expect(find("#contactPlan")).to_be_hidden()
         expect(page).to_have_url(URL + "#tarifas")
+        expect(find("#trialHistory")).to_be_hidden()
         expect(find("#trialAgenda")).to_contain_text("Hay huecos para simular")
         find("#reviewTrial").click()
         expect(find('#config [name="hours"]')).to_be_focused()
@@ -535,6 +536,7 @@ def run(browser, width, height, html, mobile_html, live_summary=False):
 
         # Tras la visita a Cliente, probar los planes y volver a la cita en Administración.
         check_width("#trialVisit")
+        expect(find("#trialHistory")).to_be_hidden()
         for panel in ("client", "admin"):
             if panel == "admin":
                 check_drafts()
@@ -555,7 +557,13 @@ def run(browser, width, height, html, mobile_html, live_summary=False):
         expect(find("#trialVisit")).to_be_hidden()
         expect(find("#contactPlan")).to_be_hidden()
         # Solo se cancela la simulación del contexto aislado de esta prueba.
-        page.goto(URL + "#/client")
+        check_width("#trialHistory")
+        expect(find("#trialHistory")).not_to_contain_text(SLOT)
+        find("#reviewTrialHistory").click()
+        expect(page).to_have_url(URL + "#/client")
+        expect(find("#clientAgendaTitle")).to_be_focused()
+        expect(find("#clientBookings .record")).to_have_count(1)
+        expect(find("#clientBookings .record")).to_contain_text(SLOT + " · SIMULADA")
         hours = find('#config [name="hours"]')
         hours.fill("Lunes de 9 a 12")
         prompts = []
@@ -609,6 +617,9 @@ def run(browser, width, height, html, mobile_html, live_summary=False):
         expect(second("#bookBtn")).to_be_disabled()
         second("#slot").select_option(value=moved_slot)
         expect(second("#bookBtn")).to_be_enabled()
+        find("#clientBookingsPlans").click()
+        expect(find("#trialHistory")).to_be_hidden()
+        expect(find("#trialVisit")).to_be_hidden()
         waiting.close()
         if errors or len(context.pages) != 1:
             raise AssertionError(errors or "Ventana inesperada")

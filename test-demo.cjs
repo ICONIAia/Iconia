@@ -2683,6 +2683,10 @@ test('Cliente detecta el horario externo antes del aviso y vuelve a comprobarlo 
     assert.equal(node('botname').textContent,'Taller de ejemplo');
     assert.equal(node('slot').disabled,true);
     assert.equal(vm.runInContext('availableSlots().length',fresh),0);
+    assert.equal(node('trialVisit').hidden,true);
+    assert.equal(node('trialHistory').hidden,false);
+    node('reviewTrialHistory').onclick();
+    assert.equal(node('clientBookings').childElementCount,1);
     assert.deepEqual(Array.from(data),before);
    }
   });
@@ -2737,7 +2741,7 @@ test('Cliente detecta el horario externo antes del aviso y vuelve a comprobarlo 
    assert.match(notice,/no se instala en tu web/i);
    assert.match(notice,/no crea una cuenta/i);
    assert.match(notice,/antes de activar.*privacidad/i);
-   assert.doesNotMatch(notice.replace('<div id="trialVisit" hidden>',''),/<details| hidden|mailto:/);
+   assert.doesNotMatch(notice.replace('<div id="trialVisit" hidden>','').replace('<div id="trialHistory" hidden>',''),/<details| hidden|mailto:/);
   });
   test('Los tres planes preparan solo el borrador esperado en el navegador simulado',()=>{
    const before=Array.from(data);

@@ -171,6 +171,10 @@ nav .draftCount:not([hidden]){display:block;font-size:12px;line-height:1.3;margi
 <button type="button" class="secondary" id="clientTrialVisit" aria-controls="clientBookings">Ver la cita simulada en Cliente</button>
 <button type="button" class="secondary" id="adminTrialVisit" aria-controls="adminBookings">Ver la cita simulada en Administración</button>
 </div>
+<div id="trialHistory" hidden>
+<p>Hay solicitudes simuladas pendientes en este navegador. Antes de repetir una, comprueba si ya aparece en la agenda. No se han enviado al taller.</p>
+<button type="button" class="secondary" id="reviewTrialHistory" aria-controls="clientBookings">Ver todas las citas simuladas en Cliente</button>
+</div>
 <button type="button" class="secondary" id="reviewTrial" aria-controls="client">Revisar el taller en Cliente</button>
 <label for="trialGoal">¿Qué quieres preparar antes del alta?</label>
 <select id="trialGoal" aria-controls="trialGuide" autocomplete="off" style="width:100%;min-height:44px">
@@ -606,6 +610,11 @@ el('config').onsubmit=e=>{e.preventDefault();const candidate=Object.fromEntries(
  cfg=candidate;configTemporary=!ok;fillConfigForm();render({refreshBookings:false});el('botname').textContent=cfg.name;el('configStatus').textContent=ok?'Configuración guardada en este navegador.':'Configuración temporal; almacenamiento no disponible.'};let issue='',booking=0,car='',motor='',pending='';
 const failedCancellations=new WeakSet();
 // La entrada desde tarifas no debe exponer el nombre, las horas ni las citas.
+function updateTrialVisit(visit){
+ el('trialVisit').hidden=!visit;
+ el('trialHistory').hidden=!!visit||agendaBlocked||agendaStale||
+  !appointments.some(item=>item.status==='pendiente');
+}
 function updateTrialAgenda(){
  const status=el('trialAgenda'),review=el('reviewTrial');
  const blocked=agendaBlocked||agendaStale;
@@ -754,12 +763,14 @@ for(const panel of ['client','admin']){
  el(panel+'LastVisit').onclick=openVisit;
  el(panel+'TrialVisit').onclick=openVisit;
 }
-el('viewDemoBookings').onclick=()=>{
+function openDemoBookings(){
  el('clientBookingsFilter').value='';
  el('clientBookingsSearch').value='';
  show('client',false,false); // El acceso directo enfoca la agenda.
  focusAgenda('client');
-};
+}
+el('viewDemoBookings').onclick=openDemoBookings;
+el('reviewTrialHistory').onclick=openDemoBookings;
 function suggestWorkshopHours(){
  const example='Lunes a viernes de 9 a 18';
  const next=availableSlots(workshopHours(example))[0];
@@ -779,7 +790,7 @@ function renderAgenda({returning=false}={}){
  const recovered=recoverDemoVisit();
  const visit=lastDemoVisit();
  el('lastDemoVisit').hidden=!visit;
- el('trialVisit').hidden=!visit;
+ updateTrialVisit(visit);
  el('lastVisitTime').textContent=visit?'Última solicitud simulada de esta sesión · '+visit.slot+(recovered?' · Ya está guardada en este navegador. No hace falta reenviar.':''):'';
  el('viewDemoBookings').hidden=appointments.length===0;
  el('viewDemoBookingsPlans').hidden=appointments.length===0;
@@ -1673,6 +1684,7 @@ function restoreSection(){
   }
   show('home',true,false);
   updateTrialAgenda();
+  updateTrialVisit(lastDemoVisit());
   const plans=el('tarifas');
   plans.setAttribute('aria-describedby','beforeSignup');
   plans.tabIndex=-1;
