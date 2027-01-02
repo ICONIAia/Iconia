@@ -157,6 +157,84 @@ el('#copySector').onclick=async()=>{
 };
 window.addEventListener('hashchange',loadSector);
 loadSector();
+// La copia móvil no incluye la web principal ni sus tarifas.
+let webAttempt=0;
+function guardWebLink(link,destination){
+ let notice,pending;
+ function explain(){
+  notice.textContent=navigator.onLine===false?
+   'Sin conexión. Puedes seguir en la demo. Para '+destination+', vuelve a conectarte.':
+   'El navegador detecta conexión. Vuelve a pulsar el enlace para '+destination+'.';
+ }
+ link.onclick=async event=>{
+  const target=new URL(link.href);
+  const index=sector.selectedIndex,route=sectorRoutes[index];
+  if(link===plansLink)target.hash=route?'#tarifas/'+route:'#tarifas';
+  if(event.ctrlKey||event.metaKey||event.shiftKey||event.altKey){
+   link.hash=target.hash;
+   return;
+  }
+  event.preventDefault();
+  const attempt=++webAttempt;
+  pending=attempt;
+  if(!notice){
+   notice=document.createElement('p');
+   notice.className='networkNotice';
+   notice.tabIndex=-1;
+   notice.setAttribute('role','status');
+   if(link.closest('.demoLinks'))link.parentElement.after(notice);
+   else link.after(notice);
+   window.addEventListener('online',explain);
+   window.addEventListener('offline',explain);
+  }
+  if(navigator.onLine===false){
+   explain();
+   notice.focus();
+   return;
+  }
+  const dialog=link.closest('dialog'),draft=input.value;
+  const controller=new AbortController();
+  // Una respuesta tardía no debe interrumpir una nueva interacción con la demo.
+  function stayInDemo(){
+   if(attempt!==webAttempt)return;
+   webAttempt++;
+   notice.textContent='Sigues en la demo. Vuelve a pulsar el enlace para '+destination+'.';
+  }
+  for(const type of ['click','input','change','submit']){
+   document.addEventListener(type,stayInDemo,{capture:true,signal:controller.signal});
+  }
+  window.addEventListener('hashchange',stayInDemo,{signal:controller.signal});
+  const timeout=setTimeout(()=>controller.abort(),5000);
+  notice.textContent='Comprobando la web…';
+  try{
+   // Solo la portada del mismo origen, sin parámetros, sector ni consulta.
+   const response=await fetch(new URL('../',location.href),{
+    method:'HEAD',mode:'same-origin',credentials:'omit',cache:'no-store',
+    redirect:'error',referrerPolicy:'no-referrer',signal:controller.signal
+   });
+   if(!response.ok||!response.headers.get('content-type')?.includes('text/html'))throw Error();
+   if(attempt!==webAttempt||el('dialog[open]')!==dialog||index!==sector.selectedIndex||
+      draft!==input.value||navigator.onLine===false)return;
+   if(draft.trim()&&!window.confirm('Hay un mensaje sin enviar. Si sales para '+destination+', perderás el borrador y la conversación de esta demo. ¿Salir sin enviar?')){
+    notice.textContent='Sigues en la demo. Se conserva tu borrador.';
+    if(!dialog)input.focus();
+    return;
+   }
+   location.assign(target.href);
+  }catch{
+   if(attempt!==webAttempt)return;
+   if(navigator.onLine===false)explain();
+   else notice.textContent='No se pudo acceder a la web. Puedes seguir en la demo y volver a pulsar el enlace para '+destination+'.';
+  }finally{
+   clearTimeout(timeout);
+   controller.abort();
+   if(pending===attempt&&notice.textContent==='Comprobando la web…')notice.textContent='';
+  }
+ };
+}
+const plansLink=el('a[href="../#tarifas"]');
+guardWebLink(plansLink,'ver los planes');
+guardWebLink(el('dialog a[href="../"]'),'visitar la web');
 let offlineCheck=0;
 async function checkOfflineCopy(){
  const check=++offlineCheck,status=el('#offline');

@@ -1,6 +1,7 @@
 const fs=require('fs'),vm=require('vm'),assert=require('assert/strict');
 class Element{
  get options(){return this.children}
+ getAttribute(name){return this[name]??null}
  setAttribute(name,value){this[name]=String(value)}
  constructor(){this.children=[];this.style={};this.hidden=false;this.value='';this.textContent='';this.disabled=false;this.elements={name:{},hours:{},services:{},contact:{}}}
  get childElementCount(){return this.children.length}
@@ -1165,7 +1166,7 @@ test('La agenda nunca sustituye un hueco ocupado por otro al actualizar',()=>{
   assert.equal(select.options[0].value,'');assert(button.disabled);
   submit();assert.equal(run('appointments.length'),0);
   select.value=run('slots[2]');select.onchange();assert(!button.disabled);
-  storage.set('iconia_appointments',JSON.stringify([{slot:select.value,status:'pendiente'}]));
+  storage.set('iconia_appointments',JSON.stringify([{slot:select.value,status:'pendiente',vehicle:'Demo',reason:'Ejemplo'}]));
   submit();
   assert.equal(run('appointments.length'),1);assert.equal(select.value,'');assert(button.disabled);
   assert.match(get('agendaStatus').textContent,/ya no está libre/);
@@ -1176,6 +1177,8 @@ test('La agenda nunca sustituye un hueco ocupado por otro al actualizar',()=>{
   assert(run('appointments.length===2 && appointments[1].slot===slots[3]'));
   run("appointments=slots.map(slot=>({slot,status:'pendiente'}));renderAgenda()");
   assert(select.disabled&&button.disabled);assert.match(get('agendaStatus').textContent,/No quedan/);
+  assert.equal(get('reviewWorkshopHours').hidden,true);
+  assert.doesNotMatch(get('agendaStatus').textContent,/Si amplías/);
   run('appointments.pop();renderAgenda()');
   assert(!select.disabled&&button.disabled);
  }finally{
@@ -1479,6 +1482,7 @@ test('Cliente mantiene la configuración temporal al actualizar otras secciones'
  const submit=()=>form.onsubmit({target:form,preventDefault(){}});
  try{
   storage.set('iconia_config',JSON.stringify({...previous.cfg,name:'Demo anterior'}));
+  for(const handler of storageHandlers)handler({key:'iconia_config'});
   context.FormData=function(){return Object.entries(form.elements).map(([k,f])=>[k,f.value])};
   context.localStorage.setItem=()=>{throw Error('quota')};
   form.elements.name.value='Demo temporal';form.oninput();submit();
@@ -1973,5 +1977,1204 @@ test('Restaurante móvil distingue comensales, horarios y contacto',()=>{
   assert.match(get('messages').children.at(-1).textContent,/horario/);
   assert(!get('agendaBox').hidden);
  });
+test('Cliente detecta el horario externo antes del aviso y vuelve a comprobarlo tras confirmar',()=>{
+ const form=get('config'),key='iconia_config',previous=storage.get(key),initial=run('cfg');
+ const ask=context.confirm,data=context.FormData;
+ const submit=()=>form.onsubmit({target:form,preventDefault(){}});
+ const external=hours=>storage.set(key,JSON.stringify({...initial,hours}));
+ try{
+  context.FormData=function(){return Object.entries(form.elements).map(([k,f])=>[k,f.value])};
+  context.confirm=()=>true;
+  form.elements.services.value='Diagnóstico ficticio';form.oninput();
+  external('Martes de 15 a 18');
+  submit();
+  assert.equal(JSON.parse(storage.get(key)).hours,'Martes de 15 a 18');
+  assert.equal(form.elements.hours.value,'Martes de 15 a 18');
+  assert.equal(form.elements.services.value,'Diagnóstico ficticio');
+  assert.match(get('configStatus').textContent,/otra pestaña/);
+  context.confirm=()=>{external('Viernes de 9 a 13');return true};
+  submit();
+  assert.equal(JSON.parse(storage.get(key)).hours,'Viernes de 9 a 13');
+  assert.equal(form.elements.hours.value,'Viernes de 9 a 13');
+  assert.equal(JSON.parse(storage.get(key)).services,initial.services);
+  context.confirm=()=>true;
+  submit();
+  const saved=JSON.parse(storage.get(key));
+  assert.equal(saved.services,'Diagnóstico ficticio');
+  assert.equal(saved.hours,'Viernes de 9 a 13');
+  assert.equal(run("workshopHours().join()"),'Viernes 12:00');
+  const write=context.localStorage.setItem;
+  try{
+   context.localStorage.setItem=()=>{throw Error('quota')};
+   form.elements.services.value='Servicio temporal';form.oninput();submit();
+   assert.equal(run('configTemporary'),true);
+  }finally{context.localStorage.setItem=write}
+  external('Martes de 15 a 18');
+  submit();
+  assert.equal(JSON.parse(storage.get(key)).hours,'Martes de 15 a 18');
+  assert.equal(form.elements.services.value,'Servicio temporal');
+  assert.match(get('configStatus').textContent,/otra pestaña/);
+ }finally{
+  context.confirm=ask;context.FormData=data;
+  if(previous===undefined)storage.delete(key);else storage.set(key,previous);
+  context.savedCfg=initial;run('cfg=savedCfg;fillConfigForm();renderAgenda()');delete context.savedCfg;
+  get('configStatus').textContent='';
+ }
+});
+ test('La última cita simulada se localiza por identidad en los dos paneles',()=>{
+  let focused;
+  const nodes={},field=id=>nodes[id]??=new Element(),data=new Map();
+  const app=vm.createContext({
+   document:{getElementById:field,createElement:()=>Object.assign(new Element(),{focus(){focused=this}}),querySelectorAll:()=>[]},
+   window:{location:{hash:'#/demo'},addEventListener(){},removeEventListener(){}},
+   localStorage:{getItem:k=>data.get(k),setItem:(k,v)=>data.set(k,v)},navigator:{},console
+  });
+  const execute=code=>vm.runInContext(code,app);
+  execute(html.match(/<script>([\s\S]*?)<\/script>/)[1]);
+  assert.equal(field('lastDemoVisit').hidden,true);
+  assert.equal(field('trialVisit').hidden,true);
+  execute("createAppointment('Lunes 09:00');createAppointment('Martes 16:00')");
+  const key='iconia_appointments',saved=JSON.parse(data.get(key));
+  assert.equal(saved.length,2);
+  assert.equal(field('lastDemoVisit').hidden,false);
+  for(const panel of ['client','admin']){
+   const target=panel+'Bookings';
+   field(target+'Filter').value='cancelada';
+   field(target+'Search').value='sin coincidencia';
+   const before=data.get(key);
+   field(panel+'LastVisit').onclick();
+   assert.equal(app.window.location.hash,'#/'+panel);
+   assert.equal(focused.textContent,saved[1].slot+' · SIMULADA');
+   assert.ok(field(target).children.some(row=>!row.hidden&&row.children[0]===focused));
+   assert.equal(data.get(key),before);
+   execute("window.location.hash='#tarifas';restoreSection()");
+   assert.equal(field('trialVisit').hidden,false);
+   assert.doesNotMatch(field('trialAgenda').textContent,/Martes|Viernes/);
+   focused=null;
+   field(panel+'TrialVisit').onclick();
+   assert.equal(app.window.location.hash,'#/'+panel);
+   assert.equal(focused.textContent,saved[1].slot+' · SIMULADA');
+   assert.equal(data.get(key),before);
+   assert.equal(app.window.location.href,undefined);
+   execute("show('demo')");
+   saved[1].slot='Viernes 12:00';
+   data.set(key,JSON.stringify(saved));
+   execute("storageSyncIconia({key:'iconia_appointments'})");
+   assert.match(field('lastVisitTime').textContent,/Viernes 12:00/);
+  }
+  saved[1].status='cancelada';
+  saved.push({...saved[1],id:'otra',status:'pendiente'});
+  data.set(key,JSON.stringify(saved));
+  execute("storageSyncIconia({key:'iconia_appointments'})");
+  assert.equal(field('lastDemoVisit').hidden,true);
+  assert.equal(field('trialVisit').hidden,true);
+ });
+  function workshopProfile(hours='Martes de 15 a 18'){
+   const config=JSON.stringify({name:'Taller ficticio',hours,services:'Revisión',contact:'Ejemplo'});
+   const data=new Map([['iconia_config',config]]);
+   const nodes={},field=id=>nodes[id]??=new Element();
+   const app=vm.createContext({
+    document:{getElementById:field,createElement:()=>new Element(),querySelectorAll:()=>[]},
+    window:{location:{hash:'#/demo'},addEventListener(){},removeEventListener(){}},
+    localStorage:{getItem:k=>data.get(k),setItem:(k,v)=>data.set(k,v)},navigator:{},console
+   });
+   const execute=code=>vm.runInContext(code,app);
+   execute(html.match(/<script>([\s\S]*?)<\/script>/)[1]);
+   execute('offerAgenda()');
+   return {data,field,execute,storage:app.localStorage};
+  }
+ for(const panel of ['clientBookings','adminBookings']){
+  test(panel+' detiene la cancelación si otra pestaña cambia el taller al confirmar',()=>{
+   for(const change of [{name:'Taller nuevo'},{hours:'Martes de 15 a 18'}]){
+    const {field,execute,data,storage}=workshopProfile('Lunes a viernes, 9:00–18:00');
+    const key='iconia_appointments';
+    execute("createAppointment('Martes 16:00');render()");
+    const before=data.get(key);
+    const updated={...JSON.parse(data.get('iconia_config')),...change};
+    let writes=0;
+    const save=storage.setItem;
+    storage.setItem=(k,v)=>{writes++;save(k,v)};
+    execute('confirm=()=>{localStorage.setItem("iconia_config",'+JSON.stringify(JSON.stringify(updated))+');return true}');
+    const cancel=()=>field(panel).children[0].children.find(b=>b.textContent==='Cancelar solicitud de ejemplo').onclick();
+    cancel();
+    assert.equal(JSON.parse(data.get(key))[0].status,'pendiente');
+    assert.equal(data.get(key),before);
+    assert.equal(writes,1); // Solo el cambio de configuración de la otra pestaña.
+    assert.equal(field(panel+'Conflict').hidden,false);
+    assert.match(field(panel+'ConflictText').textContent,/No se canceló la cita simulada/);
+    execute("confirm=()=>true;storageSyncIconia({key:'iconia_config'})");
+    cancel();
+    assert.equal(JSON.parse(data.get(key))[0].status,'cancelada');
+    assert.equal(writes,2);
+   }
+  });
+  for(const action of ['cancelar','mover'])test(panel+' comprueba la agenda tras '+action+' sin repetir la escritura',()=>{
+   for(const failure of ['sustitución','lectura']){
+    const {execute,field,data,storage}=workshopProfile('Lunes a viernes, 9:00–18:00');
+    const key='iconia_appointments';
+    const original={id:'demo',created:'2026-01-01T10:00:00Z',slot:'Lunes 09:00',vehicle:'Demo',reason:'Ejemplo',status:'pendiente'};
+    data.set(key,JSON.stringify([original]));
+    execute("confirm=()=>true;storageSyncIconia({key:'iconia_appointments'})");
+    let writes=0;
+    const read=storage.getItem;
+    storage.setItem=(k,v)=>{
+     writes++;
+     if(failure==='lectura')storage.getItem=k=>{if(k===key)throw Error('lectura simulada');return read(k)};
+     data.set(k,failure==='lectura'?v:JSON.stringify([{...original,slot:'Jueves 15:30'}]));
+    };
+    const row=field(panel).children[0];
+    if(action==='cancelar')row.children.find(b=>b.textContent==='Cancelar solicitud de ejemplo').onclick();
+    else{
+     const select=row.children.at(-4);
+     select.value='Martes 16:00';
+     select.onchange();
+     row.children.at(-3).onclick();
+    }
+    assert.equal(field(panel+'Conflict').hidden,false);
+    assert.match(field(panel+'ConflictText').textContent,/no se pudo confirmar/i);
+    assert.doesNotMatch(field(panel+'Summary').textContent,/Cambio simulado de|Cita simulada cancelada/i);
+    if(failure==='lectura')assert.equal(execute('availableSlots().length'),0);
+    else assert.equal(execute('appointments[0].slot'),'Jueves 15:30');
+    storage.getItem=read;
+    field(panel+'Refresh').onclick();
+    assert.equal(field(panel+'Conflict').hidden,true);
+    assert.equal(execute('JSON.stringify(appointments)'),data.get(key));
+    assert.equal(writes,1);
+   }
+  });
+ }
+ test('Una segunda cita del widget conserva solo las propuestas de hora aún libres en ambos paneles',()=>{
+  const {execute,field,data}=workshopProfile('Lunes a viernes, 9:00–18:00');
+  const key='iconia_appointments';
+  data.set(key,JSON.stringify([{id:'demo',created:'2026-01-01T10:00:00Z',slot:'Lunes 09:00',vehicle:'Demo',reason:'Ejemplo',status:'pendiente'}]));
+  execute("storageSyncIconia({key:'iconia_appointments'})");
+  const row=panel=>field(panel+'Bookings').children.find(r=>r.children[0]?.textContent.startsWith('Lunes 09:00'));
+  const propose=(panel,time)=>{
+   const select=row(panel).children.at(-4);
+   select.value=time;
+   select.onchange();
+  };
+  propose('client','Viernes 12:00');
+  propose('admin','Martes 16:00');
+  execute('offerAgenda()');
+  field('slot').value='Martes 16:00';
+  field('slot').onchange();
+  field('agendaForm').onsubmit({preventDefault(){}});
+  assert.deepEqual(JSON.parse(data.get(key)).map(a=>a.slot),['Lunes 09:00','Martes 16:00']);
+  execute("show('admin')");
+  assert.equal(row('client').children.at(-4).value,'Viernes 12:00');
+  assert.match(row('admin').children.at(-2).textContent,/ya no está libre/);
+  assert.equal(row('admin').children.at(-3).disabled,true);
+ });
+ test('Los accesos a la cita revisan cambios de otra pestaña antes de recibir el aviso',()=>{
+  for(const panel of ['client','admin'])for(const action of ['LastVisit','TrialVisit']){
+   for(const mode of ['movida','sustituida','cancelada']){
+    const {execute,field,data}=workshopProfile('Lunes a viernes, 9:00–18:00');
+    execute("createAppointment('Martes 16:00')");
+    if(action==='TrialVisit')execute("window.location.hash='#tarifas';restoreSection()");
+    const key='iconia_appointments',rows=JSON.parse(data.get(key));
+    if(mode==='movida')rows[0].slot='Viernes 12:00';
+    if(mode==='sustituida')rows[0].created='2020-01-01T10:00:00Z';
+    if(mode==='cancelada')rows[0].status='cancelada';
+    data.set(key,JSON.stringify(rows));
+    execute("const makeNode=document.createElement;document.createElement=()=>Object.assign(makeNode(),{focus(){}})");;
+    field(panel+action).onclick();
+    assert.equal(execute('activeSection'),panel);
+    assert.equal(data.get(key),JSON.stringify(rows));
+    if(mode==='movida'){
+     assert.match(field('lastVisitTime').textContent,/Viernes 12:00/);
+     assert.equal(field('trialVisit').hidden,false);
+    }else{
+     assert.equal(field('trialVisit').hidden,true);
+     assert.equal(field('lastDemoVisit').hidden,true);
+     assert.match(field(panel+'BookingsConflictText').textContent,/no se pudo localizar/i);
+    }
+   }
+  }
+ });
+ test('Una lectura tardía identifica la solicitud simulada sin reenviarla ni atribuirse otra cita',()=>{
+  for(const mode of ['propia','otra','cancelada','duplicada','otra fecha','otra pestaña']){
+   const {field,execute,data,storage}=workshopProfile('Lunes a viernes, 9:00–18:00');
+   const read=storage.getItem;
+   let writes=0;
+   storage.setItem=(key,value)=>{
+    writes++;
+    const rows=JSON.parse(value);
+    if(mode==='otra')rows[0].id='distinta';
+    if(mode==='cancelada')rows[0].status='cancelada';
+    if(mode==='duplicada')rows.push({...rows[0],slot:'Lunes 09:00'});
+    if(mode==='otra fecha')rows[0].created='2020-01-01T10:00:00Z';
+    data.set(key,JSON.stringify(rows));
+    storage.getItem=k=>{if(k===key)throw Error('lectura interrumpida');return read(k)};
+   };
+   const submit=()=>field('agendaForm').onsubmit({preventDefault(){}});
+   field('slot').value='Martes 16:00';
+   field('slot').onchange();
+   submit();
+   assert.equal(field('lastDemoVisit').hidden,true);
+   field('retryAgenda').onclick();
+   assert.equal(field('retryAgenda').hidden,false);
+   storage.getItem=read;
+   if(mode==='otra pestaña')execute("storageSyncIconia({key:'iconia_appointments'})");
+   else field('retryAgenda').onclick();
+   const found=mode==='propia'||mode==='otra pestaña';
+   assert.equal(field('lastDemoVisit').hidden,!found);
+   assert.equal(field('trialVisit').hidden,!found);
+   if(found){
+    assert.match(field('lastVisitTime').textContent,/simulada.*Martes 16:00.*no.*reenviar/i);
+    assert.equal(field('agendaBox').hidden,true);
+    assert.equal(execute('booking'),0);
+   }
+   submit();
+   assert.equal(writes,1);
+  }
+ });
+ test('Una segunda solicitud sin confirmar no enlaza a la cita anterior desde el widget ni tarifas',()=>{
+  for(const mode of ['sustituida','cancelada','ausente','confirmada']){
+   const {field,execute,data,storage}=workshopProfile('Lunes a viernes, 9:00–18:00');
+   const key='iconia_appointments';
+   const submit=slot=>{
+    field('slot').value=slot;
+    field('slot').onchange();
+    field('agendaForm').onsubmit({preventDefault(){}});
+   };
+   submit('Martes 16:00');
+   assert.match(field('lastVisitTime').textContent,/Martes 16:00/);
+   const first=JSON.parse(data.get(key))[0];
+   execute('offerAgenda()');
+   let writes=0;
+   storage.setItem=(k,v)=>{
+    assert.equal(k,key);
+    writes++;
+    const rows=JSON.parse(v);
+    if(mode==='sustituida')rows[1].id='otra';
+    if(mode==='cancelada')rows[1].status='cancelada';
+    if(mode==='ausente')rows.pop();
+    data.set(k,JSON.stringify(rows));
+   };
+   submit('Viernes 12:00');
+   const failed=mode!=='confirmada';
+   if(failed)assert.match(field('agendaStatus').textContent,/No se pudo confirmar/);
+   for(const refresh of [false,true]){
+    if(refresh)execute("storageSyncIconia({key:'iconia_appointments'})");
+    assert.equal(field('lastDemoVisit').hidden,failed);
+    assert.equal(field('trialVisit').hidden,failed);
+    if(failed)assert.equal(field('lastVisitTime').textContent,'');
+    else assert.match(field('lastVisitTime').textContent,/Viernes 12:00/);
+    assert.equal(field('viewDemoBookings').hidden,false);
+   }
+   assert.deepEqual(JSON.parse(data.get(key))[0],first);
+   assert.equal(writes,1);
+  }
+ });
+ test('El widget comprueba la identidad de la cita después de guardar y no repite la escritura',()=>{
+  for(const mode of ['sustituida','ilegible','otra hora','otra fecha']){
+   const {field,execute,data,storage}=workshopProfile();
+   let writes=0;
+   const read=storage.getItem;
+   storage.setItem=(key,value)=>{
+    writes++;
+    const rows=JSON.parse(value);
+    if(mode==='otra fecha')rows[0].created='2020-01-01T10:00:00Z';
+    if(mode==='sustituida')rows[0].id='otra-solicitud';
+    if(mode==='ilegible')storage.getItem=()=>{throw Error('lectura simulada')};
+    if(mode==='otra hora')rows.push({...rows[0],slot:'Lunes 09:00',id:'otra-solicitud'});
+    data.set(key,JSON.stringify(rows));
+   };
+   field('slot').value='Martes 16:00';field('slot').onchange();
+   field('agendaForm').onsubmit({preventDefault(){}});
+   const result=field('messages').children.at(-1).textContent;
+   if(mode==='otra hora'){
+    assert.match(result,/SIMULADA guardada/);
+    assert.equal(execute('appointments.length'),2);
+   }else{
+    assert.match(result,/no se pudo confirmar/i);
+    assert.equal(field('agendaStatus').textContent,result);
+    assert.equal(field('agendaBox').hidden,false);
+    assert.equal(field('bookBtn').disabled,true);
+    assert.equal(field('lastDemoVisit').hidden,true);
+   }
+   storage.getItem=read;
+   execute("show('client')");
+   assert.equal(execute('availableSlots().length'),0);
+   assert.equal(field('clientBookings').childElementCount,mode==='otra hora'?2:1);
+   assert.equal(writes,1);
+   assert.equal(JSON.parse(data.get('iconia_appointments'))[0].id==='otra-solicitud',mode==='sustituida');
+  }
+ });
+ test('Límite de la demo local: dos perfiles independientes pueden simular el mismo turno',()=>{
+  const first=workshopProfile();
+  function simulate({field,execute,data}){
+   assert.equal(execute('appointments.length'),0);
+   assert.deepEqual(Array.from(execute('availableSlots()')),['Martes 16:00']);
+   field('slot').value='Martes 16:00';field('slot').onchange();
+   field('agendaForm').onsubmit({preventDefault(){}});
+   assert.match(field('messages').children.at(-1).textContent,/SIMULADA guardada/);
+   assert.equal(JSON.parse(data.get('iconia_appointments')).length,1);
+   assert.equal(execute('availableSlots().length'),0);
+   for(const panel of ['client','admin']){
+    execute("show('"+panel+"')");
+    assert.equal(field(panel+'Bookings').childElementCount,1);
+   }
+  }
+  simulate(first);
+  const second=workshopProfile();
+  assert.equal(second.data.has('iconia_appointments'),false);
+  simulate(second);
+  assert.equal(first.execute('appointments.length'),1);
+  assert.match(html,/id="localAgendaScope">[^<]*otro navegador/i);
+  assert.match(html,/id="bookBtn" aria-describedby="localAgendaScope"/);
+ });
+ test('Cliente verifica el horario al guardar antes de anunciarlo y conserva la edición si hay conflicto',()=>{
+  for(const mode of ['otra pestaña','ilegible','sin escritura']){
+   const {execute,field,data,storage}=workshopProfile();
+   execute("FormData=function(form){return Object.entries(form.elements).map(([k,f])=>[k,f.value])};confirm=()=>false");
+   const form=field('config'),submit=()=>form.onsubmit({target:form,preventDefault(){}});
+   const key='iconia_config',read=storage.getItem;
+   form.elements.hours.value='Viernes de 9 a 13';
+   form.oninput();
+   let writes=0;
+   storage.setItem=(k,v)=>{
+    writes++;
+    if(mode==='otra pestaña')data.set(k,JSON.stringify({...JSON.parse(v),hours:'Lunes de 9 a 12'}));
+    if(mode==='ilegible')storage.getItem=k=>{if(k===key)throw Error('lectura simulada');return read(k)};
+   };
+   submit();
+   assert.match(field('configStatus').textContent,/no se pudo confirmar/i);
+   assert.equal(form.elements.hours.value,'Viernes de 9 a 13');
+   assert.equal(form.elements.name.value,'Taller ficticio');
+   assert.equal(execute('configNeedsWarning'),true);
+   assert.deepEqual(Array.from(execute('availableSlots()')),mode==='ilegible'?[]:
+    mode==='otra pestaña'?['Lunes 09:00','Lunes 11:30']:['Martes 16:00']);
+   storage.getItem=read;
+   submit();
+   assert.equal(writes,1);
+   assert.equal(form.elements.hours.value,'Viernes de 9 a 13');
+  }
+ });
+ test('Cliente no restaura un horario retirado ni sobrescribe campos incompletos sin revisión',()=>{
+  const key='iconia_config';
+  const workshop={name:'Taller ficticio',hours:'Martes de 15 a 18',services:'Diagnóstico',contact:'Ejemplo'};
+  for(const replacement of [undefined,JSON.stringify({...workshop,hours:''}),'{' ]){
+   const nodes={},field=id=>nodes[id]??=new Element();
+   const data=new Map([[key,JSON.stringify(workshop)]]);
+   const app=vm.createContext({
+    document:{getElementById:field,createElement:()=>new Element(),querySelectorAll:()=>[]},
+    window:{location:{hash:'#/client'},addEventListener(){},removeEventListener(){}},
+    localStorage:{getItem:k=>data.get(k),setItem:(k,v)=>data.set(k,v)},
+    FormData:function(form){return Object.entries(form.elements).map(([k,f])=>[k,f.value])},
+    confirm:()=>false,navigator:{},console
+   });
+   vm.runInContext(html.match(/<script>([\s\S]*?)<\/script>/)[1],app);
+   const form=field('config'),submit=()=>form.onsubmit({target:form,preventDefault(){}});
+   form.elements.services.value='Revisión ficticia';form.oninput();
+   if(replacement===undefined)data.delete(key);else data.set(key,replacement);
+   submit();
+   assert.equal(data.get(key),replacement);
+   assert.match(field('configStatus').textContent,/otra pestaña/);
+   assert.equal(form.elements.services.value,'Revisión ficticia');
+   assert.notEqual(form.elements.hours.value,workshop.hours);
+   for(const k of ['name','contact'])if(!form.elements[k].value)form.elements[k].value=workshop[k];
+   form.elements.hours.value='Viernes de 10 a 14';form.oninput();
+   submit();
+   assert.equal(data.get(key),replacement);
+   app.confirm=()=>true;submit();
+   assert.equal(JSON.parse(data.get(key)).hours,'Viernes de 10 a 14');
+   assert.equal(JSON.parse(data.get(key)).services,'Revisión ficticia');
+  }
+ });
+ test('Una configuración incompleta bloquea turnos hasta reparar el taller sin perder citas',()=>{
+  const existing={slot:'Lunes 09:00',vehicle:'Demo',reason:'Ejemplo',status:'pendiente'};
+  const valid={name:'Taller ficticio',hours:'Lunes de 9 a 14',services:'Revisión',contact:'Ejemplo'};
+  for(const broken of [JSON.stringify({...valid,contact:'  '}),JSON.stringify({...valid,name:''}),
+                       JSON.stringify({...valid,services:null}),JSON.stringify({...valid,hours:[valid.hours]}),'null','{']){
+   const nodes={},field=id=>nodes[id]??=new Element();
+   const data=new Map([['iconia_config',broken],['iconia_appointments',JSON.stringify([existing])]]);
+   const app=vm.createContext({
+    document:{getElementById:field,createElement:()=>new Element(),querySelectorAll:()=>[]},
+    window:{location:{hash:'#/client'},addEventListener(){},removeEventListener(){}},
+    localStorage:{getItem:k=>data.get(k),setItem:(k,v)=>data.set(k,v)},
+    FormData:function(form){return Object.entries(form.elements).map(([k,f])=>[k,f.value])},
+    confirm:()=>true,navigator:{},console
+   });
+   const execute=code=>vm.runInContext(code,app);
+   execute(html.match(/<script>([\s\S]*?)<\/script>/)[1]);
+   assert.match(execute("show('demo');offerAgenda()"),/configuración.*Cliente/i);
+   assert.equal(field('slot').disabled,true);
+   assert.equal(execute('availableSlots().length'),0);
+   assert.match(execute("createAppointment('Lunes 11:30')"),/configuración.*Cliente/i);
+   assert.equal(data.get('iconia_config'),broken);
+   execute("show('client')");
+   const form=field('config');
+   for(const [k,v] of Object.entries(valid))form.elements[k].value=v;
+   form.oninput();form.onsubmit({target:form,preventDefault(){}});
+   assert.deepEqual(field('slot').children.map(o=>o.value),['','Lunes 11:30']);
+   for(const panel of ['clientBookings','adminBookings']){
+    assert.match(field(panel+'Summary').textContent,/Horarios libres: 1/);
+   }
+   data.set('iconia_config',broken);
+   assert.match(execute("createAppointment('Lunes 11:30')"),/configuración.*Cliente/i);
+   execute("storageSyncIconia({key:'iconia_config'})");
+   assert.equal(field('slot').disabled,true);
+   assert.equal(data.get('iconia_appointments'),JSON.stringify([existing]));
+  }
+ });
+ test('Recomprobar la agenda del widget excluye el turno ocupado sin repetir el envío',()=>{
+  const {execute,field,data,storage}=workshopProfile();
+  const key='iconia_appointments';
+  let writes=0;
+  storage.setItem=()=>{writes++};
+  field('slot').value='Martes 16:00';
+  field('slot').onchange();
+  data.set(key,'{');
+  field('agendaForm').onsubmit({preventDefault(){}});
+  const retry=field('retryAgenda');
+  assert.equal(retry.hidden,false);
+  retry.onclick();
+  assert.equal(retry.hidden,false);
+  assert.equal(field('slot').disabled,true);
+  data.set(key,JSON.stringify([{slot:'Martes 16:00',vehicle:'Demo',reason:'Ejemplo',status:'pendiente'}]));
+  retry.onclick();
+  assert.equal(retry.hidden,true);
+  assert.equal(field('bookBtn').disabled,true);
+  assert.equal(field('slot').value,'');
+  assert.ok(!field('slot').children.some(o=>o.value==='Martes 16:00'));
+  assert.equal(execute('appointments.length'),1);
+  assert.match(field('trialAgenda').textContent,/Sin huecos/);
+  assert.equal(writes,0);
+ });
+ test('Una agenda dañada al abrir la demo no ofrece citas ni bloquea los paneles',()=>{
+  const existing={slot:'Lunes 09:00',vehicle:'Demo',reason:'Ejemplo',status:'pendiente'};
+  for(const broken of ['[null]','{','null','{}',JSON.stringify([existing,existing]),'error']){
+   let raw=broken,writes=0;
+   const nodes={},field=id=>nodes[id]??=new Element();
+   const app=vm.createContext({
+    document:{getElementById:field,createElement:()=>new Element(),querySelectorAll:()=>[]},
+    window:{location:{hash:'#/client'},addEventListener(){},removeEventListener(){}},
+    localStorage:{getItem(key){
+     if(key!=='iconia_appointments')return null;
+     if(raw==='error')throw Error('lectura fallida');
+     return raw;
+    },setItem(){writes++}},navigator:{},console
+   });
+   const execute=code=>vm.runInContext(code,app);
+   execute(html.match(/<script>([\s\S]*?)<\/script>/)[1]);
+   execute("show('admin');show('demo');offerAgenda()");
+   for(const id of ['clientBookingsSummary','adminBookingsSummary','schedulePreview','agendaStatus']){
+    assert.match(field(id).textContent,/Agenda simulada no disponible/);
+   }
+   assert.equal(field('slot').disabled,true);
+   assert.equal(field('bookBtn').disabled,true);
+   assert.equal(execute('availableSlots().length'),0);
+   raw=JSON.stringify([existing]);
+   execute("show('client');show('demo')");
+   assert.equal(field('slot').disabled,false);
+   assert.ok(!field('slot').children.some(o=>o.value===existing.slot));
+   assert.equal(field('clientBookings').childElementCount,1);
+   assert.equal(field('adminBookings').childElementCount,1);
+   // La misma avería puede llegar mientras ya se está eligiendo una hora.
+   raw=broken;
+   execute("storageSyncIconia({key:'iconia_appointments',newValue:'dato'})");
+   assert.equal(field('slot').disabled,true);
+   assert.equal(field('bookBtn').disabled,true);
+   assert.match(field('agendaStatus').textContent,/Agenda simulada no disponible/);
+   assert.equal(execute('appointments.length'),1);
+   assert.equal(execute('availableSlots().length'),0);
+   assert.match(execute('offerAgenda()'),/Agenda simulada no disponible/);
+   raw=JSON.stringify([existing]);
+   execute("storageSyncIconia({key:'iconia_appointments',newValue:'dato'})");
+   assert.equal(field('slot').disabled,false);
+   assert.ok(!field('slot').children.some(o=>o.value===existing.slot));
+   assert.equal(field('clientBookings').childElementCount,1);
+   assert.equal(field('adminBookings').childElementCount,1);
+   assert.equal(writes,0);
+  }
+ });
+ // Recorrido de empresa en un navegador simulado aislado, sin abrir correo real.
+ {
+  const nodes={},field=id=>nodes[id]??=new Element(),data=new Map();
+  // Mantener el botón que recibe el manejador al construir cada tarjeta.
+  class DemoNode extends Element{
+   querySelector(selector){
+    if(selector==='button'&&this.innerHTML?.includes('<button'))return this.planButton??=new Element();
+    return super.querySelector(selector);
+   }
+  }
+  const app=vm.createContext({
+   document:{getElementById:field,createElement:()=>new DemoNode(),querySelectorAll:()=>[]},
+   window:{location:{},addEventListener(){},removeEventListener(){}},
+   localStorage:{getItem:k=>data.get(k),setItem:(k,v)=>data.set(k,v)},
+   FormData:function(form){return Object.entries(form.elements).map(([k,f])=>[k,f.value])},
+   navigator:{},console
+  });
+  let resetNotice;
+  field('resetChat').addEventListener=(type,fn)=>{if(type==='click')resetNotice=fn};
+  const execute=code=>vm.runInContext(code,app);
+  execute(html.match(/<script>([\s\S]*?)<\/script>/)[1]);
+  const submit=id=>field(id).onsubmit({target:field(id),preventDefault(){}});
+  execute("show('client')");
+  const form=field('config');
+  form.elements.name.value='Taller de ejemplo';
+  form.elements.hours.value='Martes de 15 a 18';
+  form.oninput();submit('config');
+  execute("show('home')");
+  const widget=field('workshopWidget'),panel=field('workshopPanel'),demo=field('demo');
+  const opener=field('previewWorkshop');
+  for(const container of [demo,widget]){
+   container.append=node=>{node.parentNode=container};
+  }
+  demo.append(panel);
+  widget.showModal=()=>{widget.open=true};
+  widget.close=()=>{widget.open=false};
+  test('Tarifas permite revisar el taller y volver al widget sin crear citas ni perder el borrador',()=>{
+   const before=Array.from(data),url=app.window.location.href;
+   const client=html.split('id="configStatus"')[1].split('id="clientAgendaTitle"')[0];
+   assert.match(client,/<a class="comparePlans" id="returnToTrial" href="#tarifas">/);
+   assert.equal(field('messages').childElementCount,0);
+   const visitPlans=()=>{app.window.location.hash='#tarifas';execute('restoreSection()')};
+   visitPlans();
+   field('reviewTrial').onclick();
+   assert.equal(execute('activeSection'),'client');
+   const hours=form.elements.hours,original=hours.value;
+   hours.value='Lunes de 9 a 14';form.oninput();
+   visitPlans();
+   assert.match(field('trialAgenda').textContent,/sin guardar/i);
+   field('tryBeforeSignup').onclick();
+   assert.equal(widget.open,true);
+   assert.match(field('workshopCurrentHours').textContent,/Martes de 15 a 18/);
+   field('closeWorkshop').onclick();
+   field('reviewTrial').onclick();
+   assert.equal(hours.value,'Lunes de 9 a 14');
+   assert.equal(execute('appointments.length'),0);
+   assert.equal(app.window.location.href,url);
+   assert.deepEqual(Array.from(data),before);
+   hours.value=original;form.oninput();
+   execute("show('home')");
+  });
+  test('El widget reutiliza el taller sin salir de Inicio',()=>{
+   assert.match(html,/id="workshopChanged" hidden/);
+   assert.match(html,/id="workshopCurrentHours"/);
+   assert.match(html,/<button [^>]*id="previewWorkshop"[^>]*aria-controls="workshopWidget"/);
+   assert.match(html,/<dialog id="workshopWidget" aria-labelledby="widgetTitle" aria-describedby="widgetGuide">/);
+   assert.equal(html.split('id="workshopPanel"').length,2);
+   const previousCount=field('messages').childElementCount;
+   opener.onclick();
+   assert.equal(field('messages').childElementCount,previousCount);
+   assert.ok(field('messages').childElementCount);
+   assert.equal(widget.open,true);
+   assert.match(field("workshopCurrentHours").textContent,/Martes de 15 a 18/);
+   assert.equal(panel.parentNode,widget);
+   assert.equal(app.window.location.hash,'#/home');
+   assert.equal(field('botname').textContent,'Taller de ejemplo');
+   field('question').value='Horario';
+   field('closeWorkshop').onclick();
+   assert.equal(widget.open,false);
+   assert.equal(panel.parentNode,demo);
+   opener.onclick();
+   assert.equal(field('question').value,'Horario');
+   widget.close();widget.onclose();
+   assert.equal(panel.parentNode,demo);
+   opener.onclick();
+  });
+  for(const q of ['Horario','Quiero cita','No sé']){
+   field('question').value=q;
+   await submit('chat');
+   if(q==='Horario')assert.match(field('messages').children.at(-1).textContent,/Martes de 15 a 18/);
+  }
+  assert.equal(field('agendaBox').hidden,false);
+  test('El widget ofrece solo los huecos dentro del horario guardado',()=>{
+   assert.deepEqual(field('slot').children.map(o=>o.value),['','Martes 16:00']);
+   assert.match(execute("createAppointment('Lunes 09:00')"),/no está disponible/);
+   assert.equal(execute('appointments.length'),0);
+  });
+  field('slot').value='Martes 16:00';field('slot').onchange();
+  test('El widget exige volver a elegir hora si otra pestaña renombra el taller',()=>{
+   const saved=data.get('iconia_config'),slot=field('slot');
+   const change=patch=>{
+    data.set('iconia_config',JSON.stringify({...JSON.parse(saved),...patch}));
+    execute("syncConfigForm({key:'iconia_config'})");
+   };
+   change({services:'Revisión de ejemplo'});
+   assert.equal(slot.value,'Martes 16:00');
+   change({name:'Otro nombre ficticio'});
+   assert.equal(field('botname').textContent,'Otro nombre ficticio');
+   assert.equal(slot.value,'');
+   assert.equal(field('bookBtn').disabled,true);
+   assert.match(field('agendaStatus').textContent,/nombre del taller/i);
+   submit('agendaForm');
+   assert.equal(data.has('iconia_appointments'),false);
+   change({});
+   slot.value='Martes 16:00';slot.onchange();
+   assert.equal(field('bookBtn').disabled,false);
+   assert.equal(field('agendaStatus').textContent,'');
+  });
+  test('La demo no sobrescribe una agenda ilegible, incompleta o con turnos duplicados',()=>{
+   const key='iconia_appointments',read=app.localStorage.getItem;
+   const prior={slot:'Lunes 09:00',status:'pendiente',vehicle:'Demo',reason:'Ejemplo'};
+   const cases=['{','null','{}','[null]',JSON.stringify([{slot:prior.slot,status:prior.status}]),
+    JSON.stringify([prior,prior]),JSON.stringify([prior])];
+   for(const raw of cases){
+    data.set(key,raw);
+    try{
+     if(raw===cases.at(-1))app.localStorage.getItem=k=>{
+      if(k===key)throw Error('lectura no disponible');
+      return read(k);
+     };
+     submit('agendaForm');
+     assert.equal(data.get(key),raw);
+     assert.equal(execute('appointments.length'),0);
+     assert.match(field('agendaStatus').textContent,/No se pudo comprobar/);
+     assert.match(field('messages').children.at(-1).textContent,/No se pudo comprobar/);
+     assert.equal(field('slot').disabled,true);
+     assert.equal(field('bookBtn').disabled,true);
+     assert.equal(field('retryAgenda').hidden,false);
+     assert.equal(field('agendaBox').hidden,false);
+    }finally{
+     app.localStorage.getItem=read;
+     data.delete(key);
+     field('retryAgenda').onclick();
+     assert.equal(field('retryAgenda').hidden,true);
+     assert.equal(field('slot').value,'');
+     assert.equal(field('bookBtn').disabled,true);
+     field('slot').value='Martes 16:00';
+     field('slot').onchange();
+    }
+   }
+  });
+  test('Un fallo de guardado deja libre el turno y permite reintentar desde el widget',()=>{
+   const before=Array.from(data),write=app.localStorage.setItem;
+   try{
+    app.localStorage.setItem=()=>{throw Error('quota')};
+    submit('agendaForm');
+    assert.match(field('messages').children.at(-1).textContent,/No se pudo guardar/);
+    assert.match(field('agendaStatus').textContent,/No se pudo guardar/);
+    assert.equal(field('agendaBox').hidden,false);
+    assert.equal(field('slot').value,'Martes 16:00');
+    assert.equal(field('bookBtn').disabled,false);
+    assert.equal(execute('appointments.length'),0);
+    assert.deepEqual(Array.from(execute('availableSlots()')),['Martes 16:00']);
+    assert.deepEqual(Array.from(data),before);
+   }finally{
+    app.localStorage.setItem=write;
+   }
+  });
+  submit('agendaForm');
+  test('El reintento guarda una sola cita aunque se repita el envío',()=>{
+   submit('agendaForm');
+   assert.equal(field('agendaBox').hidden,true);
+   const saved=JSON.parse(data.get('iconia_appointments'));
+   assert.equal(saved.length,1);
+   assert.equal(saved[0].slot,'Martes 16:00');
+  });
+  test('Al recargar se conserva la cita del widget en los dos paneles y el turno sigue ocupado',()=>{
+   const before=Array.from(data);
+   for(const panel of ['client','admin']){
+    const nodes={},node=id=>nodes[id]??=new Element();
+    const fresh=vm.createContext({
+     document:{getElementById:node,createElement:()=>new Element(),querySelectorAll:()=>[]},
+     window:{location:{hash:'#/'+panel},addEventListener(){},removeEventListener(){}},
+     localStorage:app.localStorage,navigator:{},console
+    });
+    vm.runInContext(html.match(/<script>([\s\S]*?)<\/script>/)[1],fresh);
+    const list=node(panel+'Bookings');
+    assert.equal(list.childElementCount,1);
+    assert.equal(list.children[0].children[0].textContent,'Martes 16:00 · SIMULADA');
+    vm.runInContext("show('demo');offerAgenda()",fresh);
+    assert.equal(node('botname').textContent,'Taller de ejemplo');
+    assert.equal(node('slot').disabled,true);
+    assert.equal(vm.runInContext('availableSlots().length',fresh),0);
+    assert.equal(node('trialVisit').hidden,true);
+    assert.equal(node('trialHistory').hidden,false);
+    node('reviewTrialHistory').onclick();
+    assert.equal(node('clientBookings').childElementCount,1);
+    assert.deepEqual(Array.from(data),before);
+   }
+  });
+  test('Taller ficticio: configuración, consulta, cita en ambos paneles y solicitud sin alta',()=>{
+   assert.equal(field('botname').textContent,'Taller de ejemplo');
+   assert.match(field('messages').children.at(-1).textContent,/SIMULADA/);
+   field('viewDemoBookings').onclick();
+   assert.equal(widget.open,false);
+   assert.equal(panel.parentNode,demo);
+   assert.equal(app.window.location.hash,'#/client');
+   assert.equal(field('clientBookings').childElementCount,1);
+   execute("show('admin')");
+   assert.equal(field('adminBookings').childElementCount,1);
+   execute("show('home');requestPlan('Básico',15)");
+   const link=new URL(app.window.location.href);
+   assert.equal(link.protocol,'mailto:');
+   assert.equal(link.searchParams.get('body'),field('planText').value);
+   assert.doesNotMatch(field('planText').value,/Taller de ejemplo|Martes de 15 a 18/);
+   assert.equal(execute('leads.length'),0);
+   const guide=html.split('id="tallerGuide"')[1]?.split('</details>')[0];
+   assert.ok(guide,'Falta el recorrido del taller');
+   for(const page of ['client','demo','admin'])assert.ok(guide.includes("show('"+page+"')"));
+   assert.match(guide,/sin alta ni cobros/i);
+  });
+  test('La demo distingue las reglas de la IA opcional antes de elegir un plan',()=>{
+   assert.match(html.slice(0,html.indexOf('class="actions"><details class="sectorPicker"')),/demos por sector usan respuestas programadas/);
+   const offer=html.slice(html.indexOf('id="beforeSignup"'),html.indexOf('id="plans"'));
+   assert.match(offer,/demo móvil usa respuestas programadas/);
+   assert.match(offer,/IA local es opcional y experimental/);
+   assert.match(offer,/Elegir un plan no activa un servicio de IA/);
+  });
+  test('Preparar el alta por objetivo no cambia los datos ni inicia el contacto',()=>{
+   const before=Array.from(data),draft=field('planText').value;
+   const goal=field('trialGoal'),guide=field('trialGuide');
+   for(const [value,expected] of [['questions',/desconoce un precio/],['visits',/dos dispositivos/],['handoff',/equipo correcto/],['',/no envía tu elección/]]){
+    goal.value=value;
+    goal.onchange();
+    assert.match(guide.textContent,expected);
+    assert.equal(field('planText').value,draft);
+    assert.deepEqual(Array.from(data),before);
+   }
+  });
+  test('El acceso directo a tarifas explica el alta antes de elegir un plan',()=>{
+   const start=html.indexOf('id="tarifas"'),end=html.indexOf('id="plans"');
+   assert.ok(start>=0&&end>start);
+   const notice=html.slice(start,end);
+   assert.match(notice,/id="beforeSignup"/);
+   assert.match(notice,/sin alta ni cobros/i);
+   assert.match(notice,/solo se envía si/i);
+   assert.match(notice,/datos de clientes/i);
+   assert.match(notice,/no se sincroniza entre dispositivos/i);
+   assert.match(notice,/no se instala en tu web/i);
+   assert.match(notice,/no crea una cuenta/i);
+   assert.match(notice,/antes de activar.*privacidad/i);
+   assert.doesNotMatch(notice.replace('<div id="trialVisit" hidden>','').replace('<div id="trialHistory" hidden>',''),/<details| hidden|mailto:/);
+  });
+  test('Los tres planes preparan solo el borrador esperado en el navegador simulado',()=>{
+   const before=Array.from(data);
+   const plans=[['Básico',15],['Profesional',25],['Premium',50]];
+   const cards=field('plans').children;
+   assert.equal(cards.length,plans.length);
+   for(const [index,[name,price]] of plans.entries()){
+    const card=cards[index];
+    assert.ok(card.innerHTML.includes('<h2>'+name+'</h2>'));
+    assert.ok(card.innerHTML.includes(price+' €<span>/mes</span>'));
+    app.window.location.href='';
+    card.querySelector('button').onclick();
+    assert.equal(field('contactPlan').hidden,false);
+    const link=new URL(app.window.location.href);
+    assert.equal(link.protocol,'mailto:');
+    assert.deepEqual([...link.searchParams.keys()].sort(),['body','subject']);
+    assert.ok(link.searchParams.get('subject').includes(name));
+    const message=link.searchParams.get('body');
+    assert.ok(message.includes(name+' · '+price+' €/mes'));
+    assert.equal(message,field('planText').value);
+    assert.equal(field('openMail').href,link.href);
+    assert.doesNotMatch(decodeURIComponent(link.search),/Taller de ejemplo|Martes de 15 a 18|Martes 16:00|Quiero cita/i);
+    assert.equal(execute('leads.length'),0);
+    assert.deepEqual(Array.from(data),before);
+   }
+  });
+  test('Tarifas solo devuelve enlaces a los siete ejemplos sin copiar parámetros',()=>{
+   const before=Array.from(data),origin=field('sectorReturn');
+   for(const route of ['taller','peluqueria','restaurante','lavadero','estetica','academia','otro']){
+    app.window.location.hash='#tarifas/'+route;execute('restoreSection()');
+    assert.equal(origin.children.length,1);
+    assert.equal(origin.children[0].href,'./movil/#/'+route);
+   }
+   for(const extra of ['','/constructor','/otro?texto=ficticio','/taller/extra','/../']){
+    app.window.location.hash='#tarifas'+extra;execute('restoreSection()');
+    assert.equal(origin.children.length,0);
+   }
+   assert.deepEqual(Array.from(data),before);
+  });
+  test('Cliente y las agendas conservan solo el sector válido al comparar planes',()=>{
+   const ids=['returnToTrial','viewDemoBookingsPlans','clientBookingsPlans','adminBookingsPlans'];
+   const before=Array.from(data);
+   for(const hash of ['#tarifas/restaurante','#tarifas/restaurante/extra','#tarifas/academia','#tarifas']){
+    app.window.location.hash=hash;execute('restoreSection()');
+    const target=hash.endsWith('/extra')?'#tarifas':hash;
+    let prevented=false;
+    field('viewDemoBookingsPlans').onclick({preventDefault(){prevented=true}});
+    assert.equal(prevented,hash===target);
+    app.window.location.hash='#/client';execute('restoreSection()');
+    for(const id of ids)assert.equal(field(id).getAttribute('href'),target);
+   }
+   assert.deepEqual(Array.from(data),before);
+  });
+  test('Tarifas orienta al taller sin revelar datos ni enviar la solicitud',()=>{
+   const before=Array.from(data),url=app.window.location.href;
+   const status=field('trialAgenda'),hours=form.elements.hours;
+   app.window.location.hash='#tarifas';execute('restoreSection()');
+   assert.match(status.textContent,/sin huecos/i);
+   assert.doesNotMatch(status.textContent,/Taller de ejemplo|Martes|16:00/i);
+   field('trialGoal').value='visits';
+   field('trialGoal').onchange();
+   assert.doesNotMatch(field('trialGuide').textContent,/Quiero cita/);
+   field('trialGoal').value='';
+   field('trialGoal').onchange();
+   let focused=false;hours.focus=()=>{focused=true};
+   field('reviewTrial').onclick();
+   assert.ok(focused);
+   assert.equal(execute('activeSection'),'client');
+   const original=hours.value;
+   hours.value='Lunes de 9 a 14';form.oninput();
+   assert.match(status.textContent,/sin guardar/i);
+   assert.equal(app.window.location.href,url);
+   assert.deepEqual(Array.from(data),before);
+   hours.value=original;form.oninput();
+   assert.match(status.textContent,/sin huecos/i);
+  });
+  test('La guía del widget respeta el borrador y solo aparece desde tarifas',()=>{
+   const launch=field('tryBeforeSignup'),goal=field('trialGoal'),hint=field('widgetGuide');
+   launch.focus=opener.focus=()=>{};
+   const original=field('question').value;
+   field('question').value='Borrador ficticio';
+   for(const [choice,expected] of [['questions',/Horario/],['visits',/Sin huecos de ejemplo/],['handoff',/correo de IconIA/]]){
+    goal.value=choice;
+    launch.onclick({currentTarget:launch});
+    assert.equal(hint.hidden,false);
+    assert.match(hint.textContent,expected);
+    assert.equal(field('question').value,'Borrador ficticio');
+    field('closeWorkshop').onclick();
+   }
+   opener.onclick({currentTarget:opener});
+   assert.equal(hint.hidden,true);
+   field('closeWorkshop').onclick();
+   field('question').value=original;
+   goal.value='';
+  });
+  test('Desde tarifas se prueba el taller sin abrir el correo ni trasladar la consulta móvil',()=>{
+   const before=Array.from(data),url=app.window.location.href;
+   const notice=html.split('id="beforeSignup"')[1].split('id="plans"')[0];
+   assert.match(notice,/id="tryBeforeSignup"[^>]+aria-controls="workshopWidget"/);
+   assert.match(notice,/no se transfiere/i);
+   app.window.location.hash='#tarifas';execute('restoreSection()');
+   field('tryBeforeSignup').onclick();
+   assert.equal(widget.open,true);
+   assert.equal(panel.parentNode,widget);
+   assert.equal(field('botname').textContent,'Taller de ejemplo');
+   field('closeWorkshop').onclick();
+   assert.equal(widget.open,false);
+   assert.equal(app.window.location.hash,'#tarifas');
+   assert.equal(app.window.location.href,url);
+   assert.deepEqual(Array.from(data),before);
+  });
+  test('Widget y paneles llevan a tarifas sin enviar datos y permiten volver a la agenda',()=>{
+   const before=Array.from(data),url=app.window.location.href;
+   for(const id of ['viewDemoBookingsPlans','clientBookingsPlans','adminBookingsPlans']){
+    assert.ok(html.includes('id="'+id+'" href="#tarifas" hidden'));
+    assert.equal(field(id).hidden,false);
+   }
+   let focused=0,scrolled=0;
+   field('tarifas').focus=()=>focused++;
+   field('tarifas').scrollIntoView=()=>scrolled++;
+   app.window.location.hash='#/admin';execute('restoreSection()');
+   app.window.location.hash='#tarifas';execute('restoreSection()');
+   assert.equal(execute('activeSection'),'home');
+   opener.onclick();
+   let prevented=false;
+   field('viewDemoBookingsPlans').onclick({preventDefault(){prevented=true}});
+   assert.ok(prevented);
+   assert.equal(widget.open,false);
+   assert.equal(focused,2);assert.equal(scrolled,2);
+   assert.equal(app.window.location.href,url);
+   app.window.location.hash='#/admin';execute('restoreSection()');
+   assert.equal(field('adminBookings').childElementCount,1);
+   assert.deepEqual(Array.from(data),before);
+  });
+  test('Repetir la demo con el martes ocupado permite revisar el horario sin cancelar la cita',()=>{
+   execute("show('home')");
+   opener.onclick();
+   execute('offerAgenda()');
+   const review=field('reviewWorkshopHours'),before=Array.from(data);
+   assert.equal(review.hidden,false);
+   assert.match(field('agendaStatus').textContent,/Lunes 09:00/);
+   assert.doesNotMatch(field('agendaStatus').textContent,/Cancela/);
+   assert.equal(field('slot').disabled,true);
+   const hours=form.elements.hours;
+   let focused=false;hours.focus=()=>{focused=true};
+   review.onclick();
+   assert.ok(focused);
+   assert.equal(widget.open,false);
+   assert.equal(execute('activeSection'),'client');
+   assert.match(field('schedulePreview').textContent,/Lunes a viernes de 9 a 18/);
+   assert.equal(hours.value,'Martes de 15 a 18');
+   assert.deepEqual(Array.from(data),before);
+   setHours('Lunes a viernes de 9 a 18');
+   execute("show('demo')");
+   assert.match(field('trialAgenda').textContent,/Hay huecos para simular/);
+   assert.equal(review.hidden,true);
+   assert.equal(field('agendaBox').hidden,false);
+   assert.ok(field('slot').children.some(o=>o.value==='Lunes 09:00'));
+   assert.ok(!field('slot').children.some(o=>o.value==='Martes 16:00'));
+   assert.equal(data.get('iconia_appointments'),new Map(before).get('iconia_appointments'));
+   execute("show('client')");
+   setHours('Martes de 15 a 18');
+  });
+  test('Un horario mal escrito avisa también de la cita afectada antes de guardar',()=>{
+   const before=Array.from(data),original=app.confirm;
+   let prompt='';
+   try{
+    app.confirm=message=>{prompt=message;return false};
+    setHours('Martes de 15 a 18 / error');
+    assert.match(prompt,/bloque 2/);
+    assert.match(prompt,/Martes 16:00/);
+    assert.deepEqual(Array.from(data),before);
+    assert.match(field('configStatus').textContent,/Sin guardar/);
+   }finally{
+    app.confirm=original;
+    form.elements.hours.value=execute('cfg.hours');form.oninput();
+   }
+  });
+  test('Cancelar la reducción de horario conserva cita, configuración y borrador',()=>{
+   execute("show('client')");
+   const before=Array.from(data),original=app.confirm;
+   let prompt='';
+   try{
+    app.confirm=message=>{prompt=message;return false};
+    setHours('Lunes de 9 a 12');
+    assert.match(prompt,/Martes 16:00/);
+    assert.deepEqual(Array.from(data),before);
+    assert.equal(form.elements.hours.value,'Lunes de 9 a 12');
+    assert.match(field('schedulePreview').textContent,/Sin guardar/);
+   }finally{
+    app.confirm=original;
+    form.elements.hours.value=execute('cfg.hours');form.oninput();
+   }
+  });
+  test('Cliente detiene el guardado si otra pestaña libera la hora durante el aviso',()=>{
+   const key='iconia_appointments',saved=data.get(key),config=data.get('iconia_config'),original=app.confirm;
+   try{
+    app.confirm=()=>{
+     const changed=JSON.parse(saved);
+     changed.find(a=>a.slot==='Martes 16:00').status='cancelada';
+     data.set(key,JSON.stringify(changed));
+     return true;
+    };
+    setHours('Lunes de 9 a 12');
+    assert.match(field('configStatus').textContent,/agenda cambió/);
+    assert.equal(data.get('iconia_config'),config);
+    assert.notEqual(data.get(key),saved);
+   }finally{
+    data.set(key,saved);app.confirm=original;
+    form.elements.hours.value=execute('cfg.hours');form.oninput();
+   }
+  });
+  test('Cliente anticipa el efecto del horario sin modificar la agenda ni la configuración',()=>{
+   execute("show('client')");
+   const preview=field('schedulePreview'),before=Array.from(data);
+   assert.match(preview.textContent,/Todos los huecos están ocupados/);
+   form.elements.hours.value='Lunes de 9 a 12';
+   form.oninput();
+   assert.match(preview.textContent,/Sin guardar/);
+   assert.match(preview.textContent,/Lunes 09:00, Lunes 11:30/);
+   assert.match(preview.textContent,/Fuera del horario: 1/);
+   assert.equal(execute('availableSlots().length'),0);
+   assert.deepEqual(Array.from(data),before);
+   app.confirm=()=>true;
+   let focused=false;form.elements.hours.focus=()=>{focused=true};
+   field('undo-hours').onclick();
+   assert.ok(focused);
+   assert.doesNotMatch(preview.textContent,/Sin guardar/);
+   assert.match(preview.textContent,/Todos los huecos están ocupados/);
+  });
+  test('Agenda combina horarios por día sin repetir turnos ni omitir errores',()=>{
+   const parse=value=>execute('workshopHours('+JSON.stringify(value)+')');
+   const hours='Martes de 15 a 18 / Lunes de 9 a 11:30 / Martes de 16 a 17';
+   assert.deepEqual(Array.from(parse(hours)),['Lunes 09:00','Martes 16:00']);
+   assert.deepEqual(Array.from(parse('Sábado de 9 a 10 / Domingo de 8 a 9')),[]);
+   assert.deepEqual(Array.from(parse('Viernes a lunes de 9 a 10/Martes de 15 a 18')),['Lunes 09:00','Martes 16:00']);
+   for(const suffix of ['/', '/ Solo mañanas', '/ Martes de 18 a 15', '// Viernes de 11 a 13']){
+    assert.equal(parse(hours+suffix),null);
+   }
+  });
+  test('Cliente distingue una franja sin huecos de un horario no reconocido',()=>{
+   const preview=field('schedulePreview');
+   form.elements.hours.value='Sábado de 9 a 13';
+   form.oninput();
+   assert.match(preview.textContent,/ningún hueco/);
+   form.elements.hours.value='Solo mañanas';
+   form.oninput();
+   assert.match(preview.textContent,/Formato de horario no reconocido/);
+   assert.match(preview.textContent,/Sin disponibilidad/);
+   assert.equal(execute('appointments.length'),1);
+  });
+  test('Cambiar la franja conserva citas previas y excluye la hora de cierre',()=>{
+   execute("show('client')");
+   form.elements.hours.value='Lunes de 09:00 a 11:30';
+   form.oninput();submit('config');
+   assert.deepEqual(Array.from(execute('availableSlots()')),['Lunes 09:00']);
+   for(const id of ['clientBookings','adminBookings']){
+    const rows=field(id+'Week').children;
+    assert.deepEqual(rows.map(row=>row.children[0].textContent),['Lunes 09:00','Martes 16:00']);
+    assert.match(rows[1].children[1].textContent,/fuera del horario/);
+   }
+   assert.equal(field('adminDailyOccupancy').childElementCount,2);
+   form.elements.hours.value='Martes de 9 a 13';
+   form.oninput();submit('config');
+   assert.equal(execute('availableSlots().length'),0);
+   assert.equal(field('slot').disabled,true);
+   assert.match(field('agendaStatus').textContent,/ningún hueco/i);
+   assert.equal(execute('appointments.length'),1);
+  });
+  function setHours(value){
+   form.elements.hours.value=value;
+   form.oninput();submit('config');
+  }
+  test('Ambos paneles orientan al reprogramar una cita fuera del horario',()=>{
+   for(const id of ['clientBookings','adminBookings']){
+    const detail=()=>field(id).children[0].children[1].textContent;
+    setHours('Lunes de 9 a 12');
+    assert.match(detail(),/Fuera del horario.*Elige otro hueco/);
+    setHours('Sábado de 9 a 12');
+    assert.match(detail(),/Fuera del horario.*Sin huecos/);
+    setHours('Solo mañanas');
+    assert.match(detail(),/Horario no reconocido/);
+    setHours('Martes de 15 a 18');
+    assert.doesNotMatch(detail(),/Fuera del horario|Horario no reconocido/);
+   }
+  });
+  test('El horario semanal filtra el widget, ambos paneles y la ocupación',()=>{
+   setHours('Lunes a miércoles, 10:00–12:00');
+   assert.deepEqual(field('slot').children.map(o=>o.value),['','Lunes 11:30','Miércoles 10:00']);
+   for(const id of ['clientBookings','adminBookings']){
+    const rows=field(id+'Week').children;
+    assert.deepEqual(rows.map(row=>row.children[0].textContent),['Lunes 11:30','Martes 16:00','Miércoles 10:00']);
+    assert.match(rows[1].children[1].textContent,/fuera del horario/);
+   }
+   assert.equal(field('adminDailyOccupancy').childElementCount,3);
+  });
+  test('Turnos partidos, solapados y semana cruzada no duplican ni reabren citas',()=>{
+   setHours('Lunes a viernes de 9 a 11 y 15:00-17:00');
+   assert.deepEqual(Array.from(execute('availableSlots()')),['Lunes 09:00','Miércoles 10:00','Jueves 15:30']);
+   setHours('VIERNES a lunes, 09:00–12:00 y 11:00–13:00');
+   assert.deepEqual(Array.from(execute('availableSlots()')),['Lunes 09:00','Lunes 11:30','Viernes 12:00']);
+  });
+  test('Un horario ambiguo no abre toda la agenda ni elimina citas',()=>{
+   for(const value of ['Cerrado','Lunes de 12 a 9','Lunes a viernes, 9:00–18:00 y 25:00-26:00']){
+    setHours(value);
+    assert.equal(execute('availableSlots().length'),0);
+    assert.equal(field('slot').disabled,true);
+    assert.match(field('agendaHours').textContent,/formato/i);
+    assert.equal(execute('appointments.length'),1);
+   }
+   setHours('Lunes a viernes, 9:00–18:00');
+   assert.equal(execute('availableSlots().length'),5);
+  });
+  test('Una configuración temporal no deja citas en el horario equivocado al recargar',()=>{
+   const before=Array.from(data),write=app.localStorage.setItem;
+   app.localStorage.setItem=(key,value)=>{
+    if(key==='iconia_config')throw Error('Fallo simulado de configuración');
+    write(key,value);
+   };
+   try{
+    setHours('Lunes de 9 a 14');
+    assert.match(field('configStatus').textContent,/temporal/);
+    assert.match(execute("createAppointment('Lunes 09:00')"),/temporal/i);
+    assert.match(execute('offerAgenda()'),/temporal/i);
+    assert.match(field('trialAgenda').textContent,/temporal/i);
+    assert.equal(field('slot').disabled,true);
+    assert.equal(field('bookBtn').disabled,true);
+    for(const panel of ['clientBookings','adminBookings']){
+     const controls=field(panel).children[0].children;
+     const select=controls.at(-4);
+     select.value='Lunes 09:00';select.onchange();
+     assert.equal(controls.at(-3).disabled,true);
+     controls.at(-3).onclick();
+     assert.match(controls.at(-2).textContent,/temporal/i);
+    }
+    assert.deepEqual(Array.from(data),before);
+   }finally{
+    app.localStorage.setItem=write;
+   }
+   submit('config');
+   assert.equal(field('slot').disabled,false);
+   assert.equal(field('clientBookings').children[0].children.at(-3).disabled,false);
+   assert.equal(data.get('iconia_appointments'),new Map(before).get('iconia_appointments'));
+   setHours(JSON.parse(new Map(before).get('iconia_config')).hours);
+  });
+  test('Una pestaña con horario desactualizado no añade ni mueve citas simuladas',()=>{
+   const before=data.get('iconia_appointments'),config=data.get('iconia_config');
+   const controls=field('clientBookings').children[0].children;
+   const select=controls.at(-4);
+   select.value='Lunes 09:00';select.onchange();
+   data.set('iconia_config',JSON.stringify({...JSON.parse(config),hours:'Martes de 15 a 18'}));
+   controls.at(-3).onclick();
+   assert.match(controls.at(-2).textContent,/horario ha cambiado/);
+   assert.equal(execute('appointments[0].slot'),'Martes 16:00');
+   assert.match(execute("createAppointment('Lunes 09:00')"),/horario ha cambiado/);
+   assert.equal(execute('appointments.length'),1);
+   assert.equal(data.get('iconia_appointments'),before);
+   data.set('iconia_config',config);
+  });
+  test('Si desaparece la configuración en otra pestaña se detienen los cambios de turno',()=>{
+   const before=data.get('iconia_appointments'),config=data.get('iconia_config');
+   const controls=field('clientBookings').children[0].children;
+   const select=controls.at(-4);
+   select.value='Lunes 09:00';select.onchange();
+   data.delete('iconia_config');
+   try{
+    controls.at(-3).onclick();
+    assert.match(controls.at(-2).textContent,/nombre del taller ha cambiado/);
+    assert.match(execute("createAppointment('Lunes 09:00')"),/nombre del taller ha cambiado/);
+    assert.equal(data.get('iconia_appointments'),before);
+    assert.equal(data.has('iconia_config'),false);
+   }finally{
+    data.set('iconia_config',config);
+   }
+  });
+  test('Cambiar el nombre no crea otra empresa y cancelar conserva el borrador y la agenda',()=>{
+   const before=Array.from(data),name=form.elements.name;
+   let warning='';
+   name.value='Taller ficticio B';form.oninput();
+   app.confirm=message=>{warning=message;return false};
+   submit('config');
+   assert.match(warning,/mismo taller/i);
+   assert.match(warning,/citas simuladas/i);
+   assert.deepEqual(Array.from(data),before);
+   assert.equal(name.value,'Taller ficticio B');
+   app.confirm=()=>true;
+   submit('config');
+   assert.equal(field('botname').textContent,'Taller ficticio B');
+   assert.equal(data.get('iconia_appointments'),new Map(before).get('iconia_appointments'));
+  });
+  test('Con el nombre anterior y el mismo horario no se crean ni mueven citas',()=>{
+   const config=data.get('iconia_config'),before=data.get('iconia_appointments');
+   const controls=field('clientBookings').children[0].children;
+   const select=controls.at(-4);
+   select.value='Lunes 09:00';select.onchange();
+   data.set('iconia_config',JSON.stringify({...JSON.parse(config),name:'Taller ficticio C'}));
+   controls.at(-3).onclick();
+   assert.match(controls.at(-2).textContent,/nombre del taller ha cambiado/);
+   assert.match(execute("createAppointment('Lunes 09:00')"),/nombre del taller ha cambiado/);
+   assert.equal(data.get('iconia_appointments'),before);
+   data.set('iconia_config',config);
+  });
+  test('El widget distingue el horario actual de las respuestas previas sin perder citas',()=>{
+   const before=data.get('iconia_appointments');
+   const oldCount=field('messages').childElementCount;
+   assert.ok(oldCount>1);
+   const hours=field('workshopCurrentHours'),notice=field('workshopChanged');
+   form.elements.hours.value='Viernes de 10 a 14';
+   form.oninput();submit('config');
+   opener.onclick();
+   assert.match(hours.textContent,/Viernes de 10 a 14/);
+   assert.equal(notice.hidden,false);
+   assert.equal(field('messages').childElementCount,oldCount);
+   field('resetChat').onclick();resetNotice();
+   assert.equal(notice.hidden,true);
+   const current=JSON.parse(data.get('iconia_config'));
+   execute("storageSyncIconia({key:'iconia_config'})");
+   assert.equal(notice.hidden,true);
+   execute("msg('Ejemplo local')");
+   data.set('iconia_config',JSON.stringify({...current,hours:'Martes de 15 a 18'}));
+   execute("storageSyncIconia({key:'iconia_config'})");
+   assert.match(hours.textContent,/Martes de 15 a 18/);
+   assert.equal(notice.hidden,false);
+   assert.equal(data.get('iconia_appointments'),before);
+   field('closeWorkshop').onclick();
+  });
+  test('Sin diálogo nativo se abre la demo completa',()=>{
+   execute("show('home')");
+   delete widget.showModal;
+   opener.onclick();
+   assert.equal(app.window.location.hash,'#/demo');
+   execute("show('home')");
+  });
+ }
  console.log(tests+' comprobaciones superadas');
 })().catch(err=>{console.error(err);process.exitCode=1});
