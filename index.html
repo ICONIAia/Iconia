@@ -146,6 +146,7 @@ nav .draftCount:not([hidden]){display:block;font-size:12px;line-height:1.3;margi
 <div class="widgetBar"><strong id="widgetTitle">Taller · Citas simuladas</strong>
 <button type="button" id="closeWorkshop" autofocus>Cerrar</button></div>
 <p id="widgetGuide" style="margin:12px 14px 0" hidden></p>
+<button type="button" class="secondary" id="widgetReview" aria-controls="client" aria-describedby="widgetGuide" hidden>Revisar el taller en Cliente</button>
 </dialog>
 <details class="card" id="tallerGuide">
 <summary>Probar el recorrido completo de un taller · sin alta ni cobros</summary>
@@ -349,6 +350,9 @@ function updateWidgetGuide(){
   ['visits',trialObstacle||'Escribe «Quiero cita». Si te pide un modelo, responde «No sé». Elige una hora para simular la solicitud.'],
   ['handoff','Escribe «Hablar con una persona». Verás el correo de IconIA. No se envía el chat ni se contacta con el taller.']
  ]);
+ const review=el('widgetReview');
+ review.hidden=goal!=='visits'||!trialObstacle;
+ review.textContent=agendaBlocked||agendaStale?'Revisar la agenda en Cliente':'Revisar el taller en Cliente';
  hint.textContent=examples.get(goal)||'';
  hint.hidden=!hint.textContent;
 }
@@ -655,7 +659,7 @@ function updateTrialGuide(){
 }
 el('trialGoal').onchange=updateTrialGuide;
 updateTrialGuide();
-el('reviewTrial').onclick=()=>{
+el('widgetReview').onclick=el('reviewTrial').onclick=()=>{
  show('client',false,false);
  if(agendaBlocked||agendaStale)return focusAgenda('client');
  const fields=el('config').elements;

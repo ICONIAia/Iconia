@@ -78,7 +78,7 @@ def check_structure(html, mobile_html):
             if dom.controls[form, key] != 1:
                 raise ValueError(f"Revisar {key} en #{form}")
     for button, target in (
-        ("reviewTrial", "client"), ("previewWorkshop", "workshopWidget"), ("tryBeforeSignup", "workshopWidget"),
+        ("reviewTrial", "client"), ("widgetReview", "client"), ("previewWorkshop", "workshopWidget"), ("tryBeforeSignup", "workshopWidget"),
         ("clientTrialVisit", "clientBookings"), ("adminTrialVisit", "adminBookings"),
         ("clientLastVisit", "clientBookings"), ("adminLastVisit", "adminBookings"),
     ):
@@ -559,11 +559,14 @@ def run(browser, width, height, html, mobile_html, live_summary=False, slow_copy
         fresh.reload()
         expect(other_find("#trialAgenda")).to_contain_text("Faltan datos")
         expect(other_find("#trialAgenda")).not_to_contain_text("sin cancelar citas")
+        other_find("#trialGoal").select_option("visits")
         other_find("#tryBeforeSignup").click()
         expect(other_find("#slot")).to_be_disabled()
         expect(other_find("#bookBtn")).to_be_disabled()
-        other_find("#closeWorkshop").click()
-        other_find("#reviewTrial").click()
+        other_find("#question").fill("Mensaje ficticio pendiente")
+        other_find("#widgetReview").click()
+        expect(other_find("#workshopWidget")).to_be_hidden()
+        expect(fresh).to_have_url(URL + "#/client")
         contact = other_find('#config [name="contact"]')
         expect(contact).to_be_focused()
         expect(contact).to_have_value("\u200b\u2800")
@@ -574,6 +577,8 @@ def run(browser, width, height, html, mobile_html, live_summary=False, slow_copy
         expect(other_find("#configStatus")).to_contain_text("Configuración guardada")
         other_find("#returnToTrial").click()
         other_find("#tryBeforeSignup").click()
+        expect(other_find("#widgetReview")).to_be_hidden()
+        expect(other_find("#question")).to_have_value("Mensaje ficticio pendiente")
         expect(other_find("#botname")).to_have_text(other_name)
         for message in ("Horario", "Quiero cita", "No sé"):
             other_find("#question").fill(message)
@@ -616,7 +621,11 @@ def run(browser, width, height, html, mobile_html, live_summary=False, slow_copy
         find("#tryBeforeSignup").click()
         expect(find("#widgetGuide")).to_contain_text("Sin huecos de ejemplo")
         expect(find("#widgetGuide")).not_to_contain_text("Elige una hora")
-        find("#closeWorkshop").click()
+        check_width("#widgetReview")
+        find("#widgetReview").press("Enter")
+        expect(find('#config [name="hours"]')).to_be_focused()
+        find("#returnToTrial").click()
+        expect(find("#trialVisit")).to_be_visible()
         expect(find("#beforeSignup")).to_contain_text("sin alta ni cobros")
         expect(find("#beforeSignup").get_by_text("Elegir un plan no activa un servicio de IA")).to_be_visible()
         expect(find("#beforeSignup")).to_contain_text("La consulta no inicia la prueba")
