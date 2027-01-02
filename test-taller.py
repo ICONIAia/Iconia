@@ -1,5 +1,6 @@
 """python test-taller.py [--pages | --estructura | --motor chromium|webkit] [--publicacion]
 
+--copia-lenta comprueba el cambio de plan mientras se copia el borrador anterior.
 --resumen-en-vivo comprueba además el resumen comercial antes de recargar (#173).
 --sin-red usa Chromium y un servidor temporal en 127.0.0.1 solo para instalar la demo móvil.
 --pages contrasta los GET y el HEAD móvil con Pages sin seguir redirecciones.
@@ -221,7 +222,7 @@ def check_offline(browser):
         context.close()
 
 
-def run(browser, width, height, html, mobile_html, live_summary=False):
+def run(browser, width, height, html, mobile_html, live_summary=False, slow_copy=False):
     from playwright.sync_api import expect
 
     # Solo en el HTML servido en memoria. Si cambia la salida, detenerse antes de pulsar.
@@ -621,6 +622,31 @@ def run(browser, width, height, html, mobile_html, live_summary=False):
         expect(find("#beforeSignup")).to_contain_text("La consulta no inicia la prueba")
         expect(find("#beforeSignup")).to_contain_text("no se sincroniza entre dispositivos")
         expect(find("#beforeSignup")).to_contain_text("no crea una cuenta")
+        def check_copy():
+            # Sustituir la API en esta página antes de pulsar. Nunca usar el portapapeles real.
+            page.evaluate("""() => {
+                const mock = {writeText: async text => { window.copiedDraft = text; }};
+                Object.defineProperty(navigator, 'clipboard', {configurable: true, value: mock});
+                if (navigator.clipboard !== mock) throw Error('Portapapeles sin aislar');
+            }""")
+            copy = find("#copyPlan")
+            status = find("#copyStatus")
+            draft = find("#planText")
+            expect(status).to_be_empty()
+            copy.click()
+            expect(status).to_contain_text("Mensaje copiado")
+            if not draft.evaluate("field => field.value && window.copiedDraft === field.value"):
+                raise AssertionError("El texto copiado no coincide con el plan visible")
+
+            page.evaluate("""() => {
+                navigator.clipboard.writeText = async () => { throw new DOMException('', 'NotAllowedError'); };
+            }""")
+            copy.click()
+            expect(status).to_contain_text("Selecciona Copiar")
+            expect(draft).to_be_focused()
+            if not draft.evaluate("f => f.selectionStart === 0 && f.selectionEnd === f.value.length"):
+                raise AssertionError("Falta seleccionar el mensaje completo para la copia manual")
+
         def check_drafts():
             check_width("#plans")
             expect(find("#plans .card")).to_have_count(3)
@@ -644,8 +670,24 @@ def run(browser, width, height, html, mobile_html, live_summary=False):
                 }""", [plan, NAME, HOURS, SLOT])
                 if not valid:
                     raise AssertionError(f"Borrador incorrecto para {name}")
+                check_copy()
                 expect(page).to_have_url(URL + "#tarifas")
                 expect(find("#trialVisit")).to_be_visible()
+
+            if slow_copy:
+                # Premium sigue pendiente cuando se elige Básico.
+                page.evaluate("""() => {
+                    navigator.clipboard.writeText = text => new Promise(resolve => {
+                        window.finishCopy = () => { window.copiedDraft = text; resolve(); };
+                    });
+                }""")
+                find("#copyPlan").click()
+                find("#plans").get_by_role("button", name="Contratar por correo el plan Básico", exact=True).click()
+                expect(find("#planTitle")).to_contain_text("Básico")
+                page.evaluate("() => window.finishCopy()")
+                if page.evaluate("""() => document.querySelector('#copyStatus').textContent.includes('Mensaje copiado')
+                        && window.copiedDraft !== document.querySelector('#planText').value"""):
+                    raise AssertionError("Básico indica copia correcta aunque se copió Premium")
 
         # Tras la visita a Cliente, probar los planes y volver a la cita en Administración.
         check_width("#trialVisit")
@@ -762,7 +804,10 @@ if __name__ == "__main__":
     parser.add_argument("--resumen-en-vivo", action="store_true",
                         help="Exige actualizar el resumen sin recargar (#173)")
     mode.add_argument("--sin-red", action="store_true", help="Prueba de caché móvil en Chromium")
+    parser.add_argument("--copia-lenta", action="store_true", help="Verificar copia pendiente al cambiar de plan")
     args = parser.parse_args()
+    if args.copia_lenta and (args.pages or args.estructura or args.sin_red):
+        parser.error("--copia-lenta requiere navegador")
     if args.publicacion and (args.pages or args.estructura or args.sin_red):
         parser.error("--publicacion requiere el recorrido en navegador")
     if args.resumen_en_vivo and (args.pages or args.estructura or args.sin_red):
@@ -787,6 +832,6 @@ if __name__ == "__main__":
                     check_offline(browser)
                     raise SystemExit(0)
                 for size in [(375, 812), (1366, 768)]:
-                    run(browser, *size, source, mobile_source, args.resumen_en_vivo)
+                    run(browser, *size, source, mobile_source, args.resumen_en_vivo, args.copia_lenta)
             finally:
                 browser.close()
