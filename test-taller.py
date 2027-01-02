@@ -525,7 +525,21 @@ def run(browser, width, height, html, mobile_html, live_summary=False):
         other_find = fresh.locator
         other_name = "Taller ficticio B"
         other_hours = "Martes de 16 a 17"
+        # Configuración antigua del perfil aislado con un campo sin texto visible.
+        fresh.evaluate("""cfg => localStorage.setItem('iconia_config', JSON.stringify(cfg))""",
+                       {"name": "Taller anterior", "hours": HOURS, "services": "Revisión",
+                        "contact": "\u200b\u2800"})
+        fresh.reload()
+        expect(other_find("#trialAgenda")).to_contain_text("Faltan datos")
+        other_find("#tryBeforeSignup").click()
+        expect(other_find("#slot")).to_be_disabled()
+        expect(other_find("#bookBtn")).to_be_disabled()
+        other_find("#closeWorkshop").click()
         other_find("#reviewTrial").click()
+        contact = other_find('#config [name="contact"]')
+        expect(contact).to_be_focused()
+        expect(contact).to_have_value("\u200b\u2800")
+        contact.fill("Contacto ficticio")
         other_find('#config [name="name"]').fill(other_name)
         other_find('#config [name="hours"]').fill(other_hours)
         other_find('#config button[type="submit"]').click()

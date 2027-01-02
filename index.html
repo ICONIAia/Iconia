@@ -568,7 +568,15 @@ el('config').onsubmit=e=>{e.preventDefault();const candidate=Object.fromEntries(
   e.target.elements[empty].focus?.();
   return;
  }
- if(!validConfig(candidate)){el('configStatus').textContent='Nombre: máximo 80 caracteres; horario y contacto: 160; servicios: 500.';return}
+ if(!validConfig(candidate)){
+  const missing=configKeys.find(key=>!visibleWorkshopValue(candidate[key]));
+  if(missing){
+   el('configStatus').textContent='Completa «'+configLabels[missing]+'» con texto visible para guardar.';
+   e.target.elements[missing].focus?.();
+   e.target.elements[missing].select?.();
+   return;
+  }
+  el('configStatus').textContent='Nombre: máximo 80 caracteres; horario y contacto: 160; servicios: 500.';return}
  if(reviewNewerConfig())return;
  const warnings=[];
  if(configConflict)warnings.push('¿Reemplazar la configuración de la otra pestaña con los cuatro campos de este formulario?');
@@ -647,7 +655,7 @@ el('reviewTrial').onclick=()=>{
  show('client',false,false);
  if(agendaBlocked||agendaStale)return focusAgenda('client');
  const fields=el('config').elements;
- const key=configKeys.find(k=>!fields[k].value.trim())||
+ const key=configKeys.find(k=>!visibleWorkshopValue(fields[k].value))||
   configKeys.find(k=>fields[k].value!==cfg[k])||'hours';
  fields[key].focus?.();
  fields[key].scrollIntoView?.({block:'center'});
@@ -1584,7 +1592,11 @@ el('backupImport').onchange=async e=>{
 function paymentReadiness(service,legal,verified){return service===true&&legal===true&&verified===true}
 
 el('paymentChecklist').onchange=()=>{const f=el('paymentChecklist').elements;el('paymentChecklistStatus').textContent=paymentReadiness(f.service.checked,f.legal.checked,f.verified.checked)?'Simulación completa. Cobros y accesos reales siguen bloqueados.':'Requisitos pendientes. Cobros reales bloqueados.'};
-function validConfig(c){return ['name','hours','services','contact'].every(k=>typeof c[k]==='string'&&c[k].trim().length>0&&c[k].length<=({name:80,hours:160,services:500,contact:160}[k]))}
+// La agenda también valida configuraciones de versiones anteriores.
+function visibleWorkshopValue(value){
+ return typeof value==='string'&&/[^\s\u2800\p{Default_Ignorable_Code_Point}\p{Cf}]/u.test(value);
+}
+function validConfig(c){return ['name','hours','services','contact'].every(k=>visibleWorkshopValue(c[k])&&c[k].length<=({name:80,hours:160,services:500,contact:160}[k]))}
 function leadKey(value){return normalize(String(value)).trim().replace(/\s+/g,' ')}
 function commercialSummary(){const prices={'Básico':15,'Profesional':25,'Premium':50};const interested=leads.filter(l=>l.status==='interesado');return {total:leads.length,interested:interested.length,potential:interested.reduce((sum,l)=>sum+(prices[l.plan]||0),0)}}
 function exportData(){let a=document.createElement('a');let url=URL.createObjectURL(new Blob([JSON.stringify({tipo:'SOLO DATOS FICTICIOS LOCALES',leads,appointments},null,2)],{type:'application/json'}));a.href=url;a.download='iconia-demostracion.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)}
