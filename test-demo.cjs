@@ -2905,6 +2905,21 @@ test('Cliente detecta el horario externo antes del aviso y vuelve a comprobarlo 
    execute("show('client')");
    setHours('Martes de 15 a 18');
   });
+  test('Un horario mal escrito avisa también de la cita afectada antes de guardar',()=>{
+   const before=Array.from(data),original=app.confirm;
+   let prompt='';
+   try{
+    app.confirm=message=>{prompt=message;return false};
+    setHours('Martes de 15 a 18 / error');
+    assert.match(prompt,/bloque 2/);
+    assert.match(prompt,/Martes 16:00/);
+    assert.deepEqual(Array.from(data),before);
+    assert.match(field('configStatus').textContent,/Sin guardar/);
+   }finally{
+    app.confirm=original;
+    form.elements.hours.value=execute('cfg.hours');form.oninput();
+   }
+  });
   test('Cancelar la reducción de horario conserva cita, configuración y borrador',()=>{
    execute("show('client')");
    const before=Array.from(data),original=app.confirm;

@@ -584,6 +584,8 @@ el('config').onsubmit=e=>{e.preventDefault();const candidate=Object.fromEntries(
   el('configStatus').textContent='Nombre: máximo 80 caracteres; horario y contacto: 160; servicios: 500.';return}
  if(reviewNewerConfig())return;
  const warnings=[];
+ const invalidBlock=candidate.hours===cfg.hours?-1:candidate.hours.split('/').findIndex(block=>workshopBlockSlots(block)===null);
+ if(invalidBlock>=0)warnings.push('No se reconoce el bloque '+(invalidBlock+1)+' del horario. Si guardas, la agenda no ofrecerá ningún turno simulado. Pulsa Cancelar para corregirlo o Aceptar para guardar el texto sin turnos.');
  if(configConflict)warnings.push('¿Reemplazar la configuración de la otra pestaña con los cuatro campos de este formulario?');
  if(candidate.name!==cfg.name){
   const latest=get('iconia_appointments',appointments);
@@ -603,7 +605,18 @@ el('config').onsubmit=e=>{e.preventDefault();const candidate=Object.fromEntries(
  if(affected===null)warnings.push('No se pudo comprobar qué citas simuladas quedarían fuera del horario. ¿Guardar de todos modos?');
  else if(affected)warnings.push('Estas citas simuladas quedarán fuera del nuevo horario y seguirán pendientes: '+affected+'. ¿Guardar el horario?');
  if(warnings.length){
-  if(!confirm(warnings.join('\n\n'))||reviewNewerConfig())return;
+  if(!confirm(warnings.join('\n\n'))){
+   if(invalidBlock>=0){
+    const field=e.target.elements.hours;
+    const blocks=field.value.split('/');
+    const start=blocks.slice(0,invalidBlock).reduce((n,block)=>n+block.length+1,0);
+    el('configStatus').textContent='Sin guardar. Revisa el bloque '+(invalidBlock+1)+' del horario.';
+    field.focus?.();
+    field.setSelectionRange?.(start,start+blocks[invalidBlock].length);
+   }
+   return;
+  }
+  if(reviewNewerConfig())return;
   if(displacedSlots()!==affected){
    el('configStatus').textContent='La agenda cambió mientras confirmabas. Revisa las citas simuladas antes de guardar de nuevo.';
    return;

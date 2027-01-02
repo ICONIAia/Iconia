@@ -537,6 +537,22 @@ def run(browser, width, height, html, mobile_html, live_summary=False, slow_copy
         hours_field = fresh.locator('#config [name="hours"]')
         hours_field.fill(mixed + " / error")
         expect(fresh.locator("#schedulePreview")).to_contain_text("Sin disponibilidad")
+        # Una errata tampoco debe desactivar la agenda vacía sin confirmación.
+        notices = []
+        def reject_invalid(dialog):
+            notices.append((dialog.type, dialog.message))
+            dialog.dismiss()
+        fresh.once("dialog", reject_invalid)
+        fresh.locator('#config button[type="submit"]').click()
+        if len(notices) != 1 or notices[0][0] != "confirm" or "bloque 4" not in notices[0][1]:
+            raise AssertionError("Falta el aviso de horario no reconocido")
+        expect(hours_field).to_be_focused()
+        expect(hours_field).to_have_value(mixed + " / error")
+        if not hours_field.evaluate("f => f.value.slice(f.selectionStart, f.selectionEnd).trim() === 'error'"):
+            raise AssertionError("Debe quedar seleccionado solo el bloque incorrecto")
+        expect(fresh.locator("#configStatus")).to_contain_text("Sin guardar")
+        if fresh.evaluate("localStorage.getItem('iconia_config') !== null"):
+            raise AssertionError("Cancelar no debe guardar el horario")
         hours_field.fill(mixed)
         expect(fresh.locator("#schedulePreview")).to_contain_text("Lunes 09:00, Martes 16:00.")
         fresh.locator('#config button[type="submit"]').click()
